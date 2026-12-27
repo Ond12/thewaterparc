@@ -90,7 +90,7 @@ it("embauche, renvoie, et montre l'état de chaque élément", () => {
   expect(game.run("embaucher clown")).toContain("Ce métier n'existe pas");
   game.run("jour");
   expect(game.run("panne 2")).toContain("Fermé : Pataugeoire n° 2, en panne.");
-  expect(game.run("parc")).toContain("fermé, en panne");
+  expect(game.run("parc")).toContain("En panne : fermé");
   expect(game.run("salir 1")).toContain("Fermé : Vestiaires n° 1, trop sale.");
 });
 

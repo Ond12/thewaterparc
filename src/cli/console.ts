@@ -13,7 +13,8 @@ import {
   type ModelId,
 } from "../core/catalog.ts";
 import { wagesOf } from "../core/costs.ts";
-import { closureOf, latestReportOf } from "../core/places.ts";
+import { debuffsOf } from "../core/debuffs.ts";
+import { latestReportOf } from "../core/places.ts";
 import { busyPercentOf, staffAdviceOf } from "../core/staffing.ts";
 import { JOBS, wageOf, type Job } from "../core/staff.ts";
 import { goalOf, pendingGoalsOf } from "../core/goals.ts";
@@ -28,9 +29,9 @@ import { overallRatingOf } from "../core/reputation.ts";
 import { occupancyOf, summarizeVisitors } from "../core/stats.ts";
 import { entryPriceOf, expectedVisitors, snackPriceOf } from "../core/systems/visitors.ts";
 import {
-  closures,
   describeAdvice,
   describeCondition,
+  describeDebuff,
   describeEvent,
   describeGoal,
   describeGoalProgress,
@@ -220,17 +221,17 @@ export class TestConsole {
   #park(): string {
     const { buildings } = this.#session.state;
     const occupancy = occupancyOf(this.#session.state);
+    const debuffs = debuffsOf(this.#session.state);
     if (buildings.length === 0) return "Le parc est vide. Tapez « catalogue » pour voir ce qui s'achète.";
     return buildings
       .map((building) => {
         const { id, model, level } = building;
-        const closure = closureOf(building);
         const upgrade = upgradePriceOf(model, level);
         return [
           `n° ${id} ${models[model]}`,
           isAttraction(model) ? `niveau ${level}` : `niveau ${level} sur ${maxLevelOf(model)}`,
           this.#stats(model, level),
-          ...(closure ? [`fermé, ${closures[closure]}`] : []),
+          ...debuffs.get(id)!.map(describeDebuff),
           describeCondition(building, isAttraction(model)),
           `${occupancy.get(id)?.using ?? 0} dedans, ${occupancy.get(id)?.queue.length ?? 0} en file`,
           upgrade === null ? "niveau maximum" : `amélioration ${formatMoney(upgrade)}`,

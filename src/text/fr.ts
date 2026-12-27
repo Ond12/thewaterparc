@@ -1,6 +1,7 @@
 import balance from "../catalog/balance.json" with { type: "json" };
 import type { RefusalReason } from "../core/commands.ts";
 import type { ModelId, Need } from "../core/catalog.ts";
+import type { Debuff } from "../core/debuffs.ts";
 import type { PeriodUnit } from "../core/history.ts";
 import type { AwayReport, DayReport, GameEvent } from "../core/events.ts";
 import { goalOf, goalProgressOf, type GoalId } from "../core/goals.ts";
@@ -267,6 +268,19 @@ export const describeWork = (percentBusy: number | null): string =>
 
 export const describeCondition = ({ cleanliness, wear }: { cleanliness: number; wear: number }, wears: boolean): string =>
   `propreté ${percent(cleanliness)}${wears ? ` · usure ${percent(wear)}` : ""}`;
+
+/** Un malus et ce qu'il coûte au parc. */
+export function describeDebuff(debuff: Debuff): string {
+  switch (debuff.kind) {
+    case "broken":
+    case "tooDirty":
+      return `${debuff.kind === "broken" ? "En panne" : "Trop sale"} : fermé${debuff.losesVisitors ? ", n'attire plus personne" : ""}`;
+    case "dirty":
+      return `Sale : −${debuff.satisfactionLoss} de satisfaction par visite`;
+    case "unguarded":
+      return `Sans surveillance : −${percent(debuff.visitorsLostPercent)} de visiteurs`;
+  }
+}
 
 const describePurchase = ({ model, building, level }: NextPurchase) =>
   building === null ? models[model] : `${models[model]} niveau ${level}`;

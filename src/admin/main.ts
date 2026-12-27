@@ -15,6 +15,7 @@ import {
   type ModelId,
 } from "../core/catalog.ts";
 import { dailyCostsOf, wagesOf } from "../core/costs.ts";
+import { debuffsOf, type Debuff } from "../core/debuffs.ts";
 import { closureOf, latestReportOf, reportOf, worstPlaceOf } from "../core/places.ts";
 import { busyPercentOf, staffAdviceOf } from "../core/staffing.ts";
 import { JOBS, wageOf, type Job } from "../core/staff.ts";
@@ -32,12 +33,12 @@ import { MIN_AWAY_MS } from "../core/systems/absence.ts";
 import { trendsOf, type Trend } from "../core/trends.ts";
 import { attendanceOf, entryPriceOf, expectedVisitors } from "../core/systems/visitors.ts";
 import {
-  closures,
   complaints,
   describeAbsence,
   describeActivity,
   describeAdvice,
   describeCondition,
+  describeDebuff,
   describeEvent,
   describeGoal,
   describeGoalProgress,
@@ -364,7 +365,10 @@ function renderPark(): void {
     live.id = `occupancy-${id}`;
     const condition = document.createElement("span");
     condition.id = `condition-${id}`;
-    row.querySelector("strong")?.after(live, condition);
+    const debuffs = document.createElement("div");
+    debuffs.id = `debuffs-${id}`;
+    debuffs.className = "debuffs";
+    row.querySelector("strong")?.after(debuffs, live, condition);
     row.append(placeDetails(id, model));
     return row;
   });
@@ -440,14 +444,29 @@ function renderPlaces(): void {
   }
 }
 
+/** Une étiquette par malus, rouge si l'élément est fermé. Refaites seulement quand elles changent. */
+function renderDebuffs(id: number, debuffs: Debuff[]): void {
+  const box = el(`debuffs-${id}`);
+  const signature = JSON.stringify(debuffs);
+  if ((box.dataset.shown ?? "[]") === signature) return;
+  box.dataset.shown = signature;
+  box.replaceChildren(
+    ...debuffs.map((debuff) => {
+      const tag = document.createElement("b");
+      if (debuff.kind === "broken" || debuff.kind === "tooDirty") tag.className = "closed";
+      tag.textContent = describeDebuff(debuff);
+      return tag;
+    }),
+  );
+}
+
 function renderConditions(): void {
   const { buildings } = session.state;
+  const debuffs = debuffsOf(session.state);
   for (const building of buildings) {
     const { id, model } = building;
-    const closure = closureOf(building);
-    const text = describeCondition(building, isAttraction(model));
-    setText(`condition-${id}`, closure ? `Fermé, ${closures[closure]} · ${text}` : text);
-    el(`condition-${id}`).className = closure ? "down" : "";
+    setText(`condition-${id}`, describeCondition(building, isAttraction(model)));
+    renderDebuffs(id, debuffs.get(id) ?? []);
   }
   const closed = buildings.filter(closureOf);
   el("closed-places").hidden = closed.length === 0;

@@ -10,7 +10,7 @@ export const TICKS_PER_DAY = balance.ticksPerDay;
 export const PHASES = ["preparation", "open", "report"] as const;
 export type Phase = (typeof PHASES)[number];
 
-export const SPEEDS = [0, 1, 2, 4] as const;
+export const SPEEDS = [0, 1, 2, 4, 8, 16] as const;
 export type Speed = (typeof SPEEDS)[number];
 
 export type Building = {

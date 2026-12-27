@@ -53,15 +53,43 @@ const setText = (id: string, text: string) => {
 let session: GameSession;
 /** Change à chaque partie commencée ou chargée. */
 let gameNumber = 0;
+/** En mode auto, le jour suivant part tout seul après un court temps pour lire le bilan. */
+const AUTO_DELAY_MS = 1_000;
+let auto = false;
+let autoWaitMs = 0;
 
 function use(next: GameSession): void {
   session = next;
   gameNumber += 1;
+  setAuto(false);
   session.on((event) => {
     log(describeEvent(event));
     if (event.type === "dayEnded") store();
   });
   render();
+}
+
+function setAuto(on: boolean): void {
+  auto = on;
+  // Au clic, le premier jour part tout de suite.
+  autoWaitMs = AUTO_DELAY_MS;
+  el("auto").setAttribute("aria-pressed", String(on));
+}
+
+/** Appelé à chaque image. La pause arrête aussi le mode auto entre deux jours. */
+function runAuto(elapsedMs: number): void {
+  const { phase, speed } = session.state.clock;
+  if (!auto || speed === 0) return;
+  if (phase === "open") {
+    autoWaitMs = 0;
+    return;
+  }
+  autoWaitMs += elapsedMs;
+  if (autoWaitMs < AUTO_DELAY_MS) return;
+  const result = session.dispatch({ type: "startDay" });
+  if (result.ok) return;
+  setAuto(false);
+  report(result, "");
 }
 
 function render(): void {
@@ -466,6 +494,11 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]"
   const speed = Number(button.dataset.speed) as Speed;
   button.addEventListener("click", () => report(session.dispatch({ type: "setSpeed", speed }), ""));
 }
+el("auto").addEventListener("click", () => {
+  setAuto(!auto);
+  const paused = session.state.clock.speed === 0 ? " Choisissez une vitesse pour commencer." : "";
+  say(auto ? `Mode auto : les jours s'enchaînent.${paused}` : "Mode auto arrêté : le jour en cours se termine normalement.");
+});
 const slider = el<HTMLInputElement>("price-slider");
 slider.max = String(ENTRY_PRICE_LIMIT_CENTS / 100);
 // Le prix suit le curseur en direct ; la partie n'est sauvegardée qu'une fois le curseur lâché.
@@ -558,7 +591,9 @@ use(restore());
 
 let last = performance.now();
 requestAnimationFrame(function frame(now) {
-  session.advance(Math.min(Math.max(now - last, 0), MAX_FRAME_MS));
+  const elapsedMs = Math.min(Math.max(now - last, 0), MAX_FRAME_MS);
+  session.advance(elapsedMs);
+  runAuto(elapsedMs);
   last = now;
   render();
   requestAnimationFrame(frame);

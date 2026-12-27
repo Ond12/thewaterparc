@@ -43,7 +43,7 @@ const HELP = `Commandes :
   jour              ouvrir le parc (ou passer au jour suivant)
   avancer <s>       laisser passer un nombre de secondes
   fin               jouer le reste de la journée
-  vitesse <0|1|2|4> changer la vitesse (0 = pause)
+  vitesse <0|1|2|4|8|16> changer la vitesse (0 = pause)
   catalogue         voir ce qui s'achète
   parc              voir ce que vous possédez
   acheter <nom>     acheter un élément, par exemple : acheter toboggan droit

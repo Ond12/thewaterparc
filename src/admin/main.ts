@@ -145,7 +145,7 @@ const entryPriceAfter = (id: number) =>
   });
 
 /** Les centimes ne comptent plus dès 1 000 €. */
-const formatDaily = (cents: number) => `${cents < 100_000 ? formatMoney(cents) : formatEuros(cents)}/j`;
+const formatDaily = (cents: number) => `${cents < 10_000 ? formatMoney(cents) : formatEuros(cents)}/j`;
 
 const describeStats = (model: ModelId, level: number) => {
   const dailyCost = dailyCostOf(session.state.difficulty, model, level);

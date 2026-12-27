@@ -60,9 +60,13 @@ function rates(level: number) {
   };
 }
 
-/** Au-delà du tableau, les montants sont arrondis à l'euro. */
-const amount = (cents: number, rate: number, level: number) =>
-  level <= TOP_LEVEL ? percent(cents, rate) : Math.round((cents * rate) / 10_000) * 100;
+/** Au-delà du tableau, les montants sont arrondis : à l'euro dès 100 €, à dix centimes en dessous. */
+function amount(cents: number, rate: number, level: number): number {
+  const exact = (cents * rate) / 100;
+  if (level <= TOP_LEVEL) return Math.round(exact);
+  const step = exact >= 10_000 ? 100 : 10;
+  return Math.round(exact / step) * step;
+}
 
 const levelPriceOf = (model: ModelId, level: number) => amount(models[model].priceCents, rates(level).pricePercent, level);
 

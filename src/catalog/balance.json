@@ -1,7 +1,7 @@
 {
-  "startCashCents": 2000000,
-  "entryPriceCents": 2000,
-  "startSnackPriceCents": 500,
+  "startCashCents": 100000,
+  "entryPriceCents": 200,
+  "startSnackPriceCents": 50,
   "ticksPerDay": 1800,
   "daysPerMonth": 30,
   "monthsPerYear": 12,

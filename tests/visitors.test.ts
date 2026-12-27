@@ -39,9 +39,9 @@ describe("arrivées", () => {
   it("dépendent des attractions, et un double n'attire personne de plus", () => {
     expect(expectedVisitors(park([]).state)).toBe(0);
     expect(expectedVisitors(park(["toilets"]).state)).toBe(0);
-    expect(expectedVisitors(park(["paddlingPool"]).state)).toBe(39);
-    expect(expectedVisitors(park(["paddlingPool", "paddlingPool"]).state)).toBe(39);
-    expect(expectedVisitors(park(["paddlingPool", "wavePool"]).state)).toBe(112);
+    expect(expectedVisitors(park(["paddlingPool"]).state)).toBe(19);
+    expect(expectedVisitors(park(["paddlingPool", "paddlingPool"]).state)).toBe(19);
+    expect(expectedVisitors(park(["paddlingPool", "wavePool"]).state)).toBe(56);
   });
 
   it("sont plus nombreuses pour une attraction plus chère, à niveau égal", () => {
@@ -56,14 +56,14 @@ describe("arrivées", () => {
       session.dispatch({ type: "upgrade", building: id });
       return expectedVisitors(session.state);
     };
-    expect(upgrade("toilets")).toBe(112);
-    expect(["paddlingPool", "wavePool", "wavePool", "wavePool"].map((model) => upgrade(model as ModelId))).toEqual([129, 160, 192, 223]);
+    expect(upgrade("toilets")).toBe(56);
+    expect(["paddlingPool", "wavePool", "wavePool", "wavePool"].map((model) => upgrade(model as ModelId))).toEqual([64, 80, 96, 112]);
   });
 
   it("un double compte avec son meilleur niveau", () => {
     const session = park(["paddlingPool", "paddlingPool"]);
     session.dispatch({ type: "upgrade", building: session.state.buildings.at(-1)!.id });
-    expect(expectedVisitors(session.state)).toBe(55);
+    expect(expectedVisitors(session.state)).toBe(28);
   });
 
   it("montent toujours à l'achat d'une attraction différente, même à côté d'attractions au maximum", () => {
@@ -77,14 +77,14 @@ describe("arrivées", () => {
       for (let i = 0; i < 3; i++) session.dispatch({ type: "upgrade", building: id });
       before = expectedVisitors(session.state);
     }
-    expect(before).toBe(640);
+    expect(before).toBe(320);
   });
 
   it("restent proches du nombre attendu", () => {
     for (const seed of [1, 2, 3]) {
       const { visitors } = playDay(park(COMFORT, seed));
-      expect(visitors).toBeGreaterThan(65);
-      expect(visitors).toBeLessThan(105);
+      expect(visitors).toBeGreaterThan(32);
+      expect(visitors).toBeLessThan(53);
     }
   });
 
@@ -93,7 +93,7 @@ describe("arrivées", () => {
     const before = session.state.finance.cashCents;
     const report = playDay(session);
     const { today, finance } = session.state;
-    expect(today.entryIncomeCents).toBe(report.visitors * 2_000);
+    expect(today.entryIncomeCents).toBe(report.visitors * 200);
     expect(today.snackIncomeCents).toBeGreaterThan(0);
     expect(finance.cashCents - before).toBe(report.incomeCents - report.dailyCostCents);
   });

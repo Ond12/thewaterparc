@@ -69,9 +69,9 @@ describe("sauvegarde", () => {
     const old =
       '{"version":1,"seed":1,"rng":1,"clock":{"day":2,"tick":64,"phase":"open","speed":4},"finance":{"cashCents":-50000,"entryPriceCents":2550}}';
     const { state } = GameSession.load(old);
-    expect(state).toMatchObject({ version: 14, difficulty: "normal", buildings: [], nextBuildingId: 1, visitors: [] });
+    expect(state).toMatchObject({ version: 15, difficulty: "normal", buildings: [], nextBuildingId: 1, visitors: [] });
     expect(state.clock.day).toBe(2);
-    expect(state.finance).toEqual({ cashCents: 0, snackPriceCents: 500 });
+    expect(state.finance).toEqual({ cashCents: 0, snackPriceCents: 50 });
   });
 
   it("reprend une partie de la version 2, en pleine journée et avec ses achats", () => {
@@ -87,7 +87,8 @@ describe("sauvegarde", () => {
     const { variables, difficulty: _, ...old } = midDay().state;
     const { state } = GameSession.load(JSON.stringify({ ...old, version: 3 }));
     expect(state.variables).toEqual(variables);
-    expect(state.visitors).toEqual(old.visitors);
+    const smaller = old.visitors.map((visitor) => ({ ...visitor, snackBudgetCents: Math.round(visitor.snackBudgetCents / 10) }));
+    expect(state.visitors).toEqual(smaller);
   });
 
   it("reprend une partie de la version 10 avec l'effet de la note activé et les autres réglages gardés", () => {
@@ -96,6 +97,24 @@ describe("sauvegarde", () => {
     const loaded = GameSession.load(JSON.stringify({ ...state, version: 10, variables }));
     expect(loaded.state.variables).toEqual({ ...variables, reputation: true });
     expect(problemOf(JSON.stringify({ ...state, version: 10, variables: null }))).toBe("invalid");
+  });
+
+  it("réduit les montants d'une partie de la version 14, sans toucher au parc", () => {
+    const { state } = midDay();
+    const day = { ...state.today, entryIncomeCents: 40_000, snackIncomeCents: 2_000, dailyCostCents: 10_000 };
+    const old = {
+      ...state,
+      version: 14,
+      finance: { cashCents: 1_234_567, snackPriceCents: 650 },
+      clock: { ...state.clock, day: 2 },
+      yesterday: day,
+      history: [{ resultCents: -5_000, visitors: 60, rating: 4 }],
+    };
+    const loaded = GameSession.load(JSON.stringify(old)).state;
+    expect(loaded.finance).toEqual({ cashCents: 61_728, snackPriceCents: 65 });
+    expect(loaded.yesterday).toMatchObject({ entryIncomeCents: 2_000, snackIncomeCents: 100, dailyCostCents: 500 });
+    expect(loaded.history).toEqual([{ resultCents: -250, visitors: 60, rating: 4 }]);
+    expect(loaded.buildings).toEqual(state.buildings);
   });
 
   it("refuse des visiteurs abîmés", () => {

@@ -5,6 +5,9 @@ import type { DayRecord } from "../src/core/state.ts";
 
 const only = (resultCents: number | null): DayRecord => ({ resultCents, visitors: null, rating: null });
 
+/** Les parties d'avant la version 15 comptaient des montants 20 fois plus grands. */
+const smaller = (day: DayRecord): DayRecord => ({ ...day, resultCents: Math.round(day.resultCents! / 20) });
+
 function played(days: number) {
   const session = GameSession.create(3);
   for (const model of ["changingRooms", "paddlingPool"] as const) session.dispatch({ type: "build", model });
@@ -32,16 +35,17 @@ describe("historique dans la partie", () => {
       const { history: _, ...old } = session.state;
       return GameSession.load(JSON.stringify({ ...old, version: 7 })).state.history;
     };
-    expect(load()).toEqual([only(null), only(null), results[2], results[3]]);
+    expect(load()).toEqual([only(null), only(null), smaller(results[2]!), smaller(results[3]!)]);
     session.dispatch({ type: "startDay" });
-    expect(load()).toEqual([only(null), only(null), only(null), results[3]]);
+    expect(load()).toEqual([only(null), only(null), only(null), smaller(results[3]!)]);
   });
 
   it("garde tous les gains d'une partie de la version 9, avec visiteurs et note des deux derniers jours", () => {
     const { session, results } = played(4);
     const history = results.map(({ resultCents }) => resultCents);
     const { state } = GameSession.load(JSON.stringify({ ...session.state, version: 9, history }));
-    expect(state.history).toEqual([only(history[0]!), only(history[1]!), results[2], results[3]]);
+    const [first, second, third, last] = results.map(smaller);
+    expect(state.history).toEqual([only(first!.resultCents), only(second!.resultCents), third, last]);
   });
 
   it("refuse un historique abîmé", () => {

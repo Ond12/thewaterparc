@@ -21,8 +21,8 @@ function forecastIncome(state: DeepReadonly<GameState>, yesterday: DeepReadonly<
   const dayLeft = 1 - clock.tick / TICKS_PER_DAY;
   const entries = arrivalsLeft(state) * entryPriceOf(state);
   const snacks = dayLeft * (today.arrivals + arrivalsLeft(state)) * snackPerVisitor;
-  // Une prévision au centime près serait trompeuse : la part estimée est arrondie à l'euro.
-  return incomeOf(today) + Math.round((entries + snacks) / 100) * 100;
+  // Une prévision au centime près serait trompeuse : la part estimée est arrondie à dix centimes.
+  return incomeOf(today) + Math.round((entries + snacks) / 10) * 10;
 }
 
 /**

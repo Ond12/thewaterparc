@@ -65,6 +65,8 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
   if (current.version === 12) current = { ...current, version: 13, finance: withoutEntryPrice(current.finance) };
   // Depuis la version 14, la trésorerie n'est jamais négative : une dette est effacée.
   if (current.version === 13) current = { ...current, version: 14, finance: withoutDebt(current.finance) };
+  // La version 15 divise l'entrée et le snack par 10, et tous les autres montants par 20 : le parc attire deux fois moins de monde.
+  if (current.version === 14) current = { ...withSmallerAmounts(current), version: 15 };
   return current;
 }
 
@@ -72,6 +74,30 @@ function withoutEntryPrice(finance: unknown): unknown {
   if (!isRecord(finance)) return finance;
   const { entryPriceCents: _, ...others } = finance;
   return others;
+}
+
+const divided = (value: unknown, by: number) => (typeof value === "number" ? Math.round(value / by) + 0 : value);
+
+function withSmallerAmounts(data: Record<string, unknown>): Record<string, unknown> {
+  const change = (value: unknown, divisors: Record<string, number>) =>
+    isRecord(value)
+      ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, key in divisors ? divided(item, divisors[key]!) : item]))
+      : value;
+  const smallerDay = (day: unknown) => {
+    const changed = change(day, { entryIncomeCents: 20, snackIncomeCents: 20, dailyCostCents: 20 });
+    if (!isRecord(changed) || !isRecord(changed.places)) return changed;
+    const places = Object.entries(changed.places).map(([id, place]) => [id, change(place, { incomeCents: 20 })]);
+    return { ...changed, places: Object.fromEntries(places) };
+  };
+  const { finance, today, yesterday, history, visitors } = data;
+  return {
+    ...data,
+    finance: change(finance, { cashCents: 20, snackPriceCents: 10 }),
+    today: smallerDay(today),
+    yesterday: smallerDay(yesterday),
+    history: Array.isArray(history) ? history.map((day) => change(day, { resultCents: 20 })) : history,
+    visitors: Array.isArray(visitors) ? visitors.map((visitor) => change(visitor, { snackBudgetCents: 10 })) : visitors,
+  };
 }
 
 function withoutDebt(finance: unknown): unknown {

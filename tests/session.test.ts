@@ -15,10 +15,10 @@ function openPark() {
 }
 
 describe("nouvelle partie", () => {
-  it("commence au jour 1, parc fermé, avec 20 000 €", () => {
+  it("commence au jour 1, parc fermé, avec 1 000 €", () => {
     const { clock, finance } = GameSession.create(42, "easy").state;
     expect(clock).toEqual({ day: 1, tick: 0, phase: "preparation", speed: 1 });
-    expect(finance).toEqual({ cashCents: 2_000_000, snackPriceCents: 500 });
+    expect(finance).toEqual({ cashCents: 100_000, snackPriceCents: 50 });
   });
 
   it.each([-1, 1.5, NaN, 2 ** 32])("refuse la graine %s", (seed) => {
@@ -43,7 +43,7 @@ describe("horloge", () => {
       { type: "dayStarted", day: 1 },
       {
         type: "dayEnded",
-        report: { day: 1, visitors: 0, averageRating: null, mainComplaint: null, incomeCents: 0, dailyCostCents: 0, fullCostCents: 3_600 },
+        report: { day: 1, visitors: 0, averageRating: null, mainComplaint: null, incomeCents: 0, dailyCostCents: 0, fullCostCents: 180 },
       },
     ]);
   });

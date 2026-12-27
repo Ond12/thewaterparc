@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TestConsole } from "../src/cli/console.ts";
-import type { ModelId } from "../src/core/catalog.ts";
+import { statsOf, type ModelId } from "../src/core/catalog.ts";
 import { latestReportOf, reportOf, worstPlaceOf } from "../src/core/places.ts";
 import { GameSession } from "../src/core/session.ts";
 import { occupancyOf } from "../src/core/stats.ts";
@@ -31,7 +31,7 @@ describe("mesures d'un élément", () => {
     const place = session.state.today.places[id]!;
     expect(place.openTicks).toBe(ticks);
     expect(place.usedTicks).toBe(used);
-    expect(place.seatTicks).toBe(7 * ticks);
+    expect(place.seatTicks).toBe(statsOf("snackBar", 0).capacity * ticks);
     expect(place.incomeCents).toBe(session.state.today.snackIncomeCents);
     expect(place.visits).toBe(place.incomeCents / session.state.finance.snackPriceCents);
   });

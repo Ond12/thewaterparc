@@ -46,8 +46,7 @@ export function attendanceOf(state: DeepReadonly<GameState>): Attendance {
   const attracted = attractedBy(state);
   const base = attracted.reduce((sum, { visitors }) => sum + visitors, 0);
   const prestige = attracted.reduce((sum, { model, level }) => sum + prestigeOf(model, level), 1);
-  // Arrondi à dix centimes : chaque amélioration se voit.
-  const entryPriceCents = Math.round((balance.entryPriceCents * prestige) / 10) * 10;
+  const entryPriceCents = Math.round(balance.entryPriceCents * prestige);
   const rating = reputationOf(state.history);
   const reputationFactor = state.variables.reputation ? reputationFactorOf(rating) : 1;
   const difficultyFactor = factorsOf(state.difficulty).visitors;

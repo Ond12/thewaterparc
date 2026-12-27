@@ -112,7 +112,7 @@ it("effet de la note coupé : la fréquentation ne suit plus la note", () => {
   set(session, "reputation", true);
   const { departures, ratingSum } = session.state.today;
   expect(Math.sign(expectedVisitors(session.state) - neutral)).toBe(Math.sign(ratingSum / departures - 3.5));
-  expect(neutral).toBe(242);
+  expect(neutral).toBe(121);
 });
 
 it("tout couper laisse la journée se terminer, et le réglage est sauvegardé", () => {

@@ -213,8 +213,8 @@ const shortEuros = new Intl.NumberFormat("fr-FR", {
 export const formatMoneyShort = (cents: number): string => millionsOf(cents) ?? shortEuros.format(cents / 100);
 
 const wholeEuros = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
-/** À l'euro près, pour les cases étroites. */
-export const formatEuros = (cents: number): string => (millionsOf(cents) ?? wholeEuros.format(cents / 100)).replace("-", "−");
+/** Pour les cases étroites : à l'euro près dès 100 €, avec les centimes en dessous. */
+export const formatEuros = (cents: number): string => (Math.abs(cents) < 10_000 ? shortEuros.format(cents / 100) : (millionsOf(cents) ?? wholeEuros.format(cents / 100))).replace("-", "−");
 
 export const formatFactor = (value: number): string => decimal(value, 2);
 

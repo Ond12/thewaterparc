@@ -18,14 +18,14 @@ function park(levels: Partial<Record<ModelId, number>>) {
 describe("prestige", () => {
   it("ne change rien jusqu'au niveau 3, puis fait monter le prix d'entrée sans attirer plus de monde", () => {
     const prices = [0, 3, 4, 10, 20].map((level) => attendanceOf(park({ wavePool: level }).state).entryPriceCents);
-    expect(prices).toEqual([2_000, 2_000, 2_080, 2_870, 7_120]);
+    expect(prices).toEqual([200, 200, 208, 287, 712]);
     expect(visitorsOf("wavePool", 9)).toBe(visitorsOf("wavePool", 3));
     expect(statsOf("wavePool", 9).capacity).toBe(statsOf("wavePool", 3).capacity);
   });
 
   it("monte de 15 % quand les cinq attractions passent ensemble du niveau 3 au niveau 4", () => {
     const all = Object.fromEntries(ATTRACTIONS.map((model) => [model, 4]));
-    expect(attendanceOf(park(all).state).entryPriceCents).toBe(2_300);
+    expect(attendanceOf(park(all).state).entryPriceCents).toBe(230);
   });
 
   it("n'est jamais réduit par un achat ou une amélioration", () => {
@@ -54,7 +54,7 @@ describe("prestige", () => {
     expect(session.state.today.entryIncomeCents).toBe(session.state.today.arrivals * entryPriceCents);
     const { state } = session;
     const old = { ...state, version: 12, finance: { ...state.finance, entryPriceCents: 9_900 } };
-    expect(GameSession.load(JSON.stringify(old)).state).toEqual(state);
+    expect(GameSession.load(JSON.stringify(old)).state.finance).not.toHaveProperty("entryPriceCents");
   });
 
   it("rend toujours plus rentable un parc dont toutes les attractions montent", () => {
@@ -75,7 +75,7 @@ describe("prestige", () => {
       session.advance(60_000);
       return session.state.visitors.map(({ snackBudgetCents }) => snackBudgetCents);
     };
-    expect(Math.max(...budgets(3))).toBeLessThanOrEqual(1_500);
-    expect(Math.max(...budgets(20))).toBeGreaterThan(3_000);
+    expect(Math.max(...budgets(3))).toBeLessThanOrEqual(150);
+    expect(Math.max(...budgets(20))).toBeGreaterThan(300);
   });
 });

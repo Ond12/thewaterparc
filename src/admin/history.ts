@@ -124,7 +124,7 @@ function draw(history: History): void {
   const results = periods.map(({ resultCents }) => resultCents);
   const visitors = periods.map(({ visitorsPerDay }) => visitorsPerDay);
   const known = (values: (number | null)[]) => values.filter((value) => value !== null);
-  drawBars("plot-result", results, ticksOf(known(results), 10_000, 3), formatEuros, (cents) => (cents < 0 ? "loss" : "gain"));
+  drawBars("plot-result", results, ticksOf(known(results), 100, 3), formatEuros, (cents) => (cents < 0 ? "loss" : "gain"));
   drawBars("plot-visitors", visitors, ticksOf(known(visitors), 10, 2), (count) => count.toLocaleString("fr-FR"), () => "count");
   drawLine("plot-rating", periods.map(({ rating }) => rating), [1, 3, 5], String);
 

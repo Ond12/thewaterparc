@@ -6,6 +6,7 @@
   "daysPerMonth": 30,
   "monthsPerYear": 12,
   "resalePercent": 50,
+  "maxCostPercent": 80,
   "levels": [
     {
       "pricePercent": 60,

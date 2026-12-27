@@ -63,6 +63,8 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
   if (current.version === 11) current = { ...current, version: 12 };
   // Depuis la version 13, le prix d'entrée suit le prestige du parc : il n'est plus gardé.
   if (current.version === 12) current = { ...current, version: 13, finance: withoutEntryPrice(current.finance) };
+  // Depuis la version 14, la trésorerie n'est jamais négative : une dette est effacée.
+  if (current.version === 13) current = { ...current, version: 14, finance: withoutDebt(current.finance) };
   return current;
 }
 
@@ -70,6 +72,11 @@ function withoutEntryPrice(finance: unknown): unknown {
   if (!isRecord(finance)) return finance;
   const { entryPriceCents: _, ...others } = finance;
   return others;
+}
+
+function withoutDebt(finance: unknown): unknown {
+  if (!isRecord(finance) || typeof finance.cashCents !== "number") return finance;
+  return { ...finance, cashCents: Math.max(0, finance.cashCents) };
 }
 
 /** Avant la version 10, l'historique ne gardait que le résultat. Les deux derniers jours se complètent avec leurs chiffres. */
@@ -113,7 +120,7 @@ function isGameState(data: Record<string, unknown>): data is GameState {
   if (!(SPEEDS as readonly unknown[]).includes(speed)) return false;
   const { cashCents, snackPriceCents } = finance;
   return (
-    Number.isSafeInteger(cashCents) &&
+    isCount(cashCents) &&
     isCount(snackPriceCents) &&
     Number.isSafeInteger(nextBuildingId) &&
     areBuildings(buildings, nextBuildingId as number) &&

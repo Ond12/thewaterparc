@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ATTRACTIONS, maxLevelOf, resaleValueOf, SERVICES, statsOf, upgradePriceOf, type ModelId } from "../src/core/catalog.ts";
+import { ATTRACTIONS, maxLevelOf, priceOf, resaleValueOf, SERVICES, statsOf, upgradePriceOf, type ModelId } from "../src/core/catalog.ts";
 import type { GameEvent } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
 
@@ -131,6 +131,28 @@ describe("vente", () => {
   });
 });
 
+describe("aide pour rouvrir", () => {
+  it("rend toujours de quoi racheter des vestiaires et une attraction, même après des ventes à perte", () => {
+    const { session, build, sell, cash } = start();
+    // Acheter et revendre sans fin, le pire que le joueur puisse faire.
+    for (let id = 1; id <= 300; id++) {
+      const model = [...ATTRACTIONS, ...SERVICES].filter((m) => priceOf(m) <= cash()).sort((a, b) => priceOf(b) - priceOf(a))[0]!;
+      expect(build(model)).toEqual({ ok: true });
+      expect(sell(id)).toEqual({ ok: true });
+    }
+    expect(build("changingRooms")).toEqual({ ok: true });
+    expect(build("paddlingPool")).toEqual({ ok: true });
+    expect(session.dispatch({ type: "startDay" })).toEqual({ ok: true });
+  });
+
+  it("n'est pas versée quand le joueur peut s'en sortir seul", () => {
+    const { events, build, sell } = start();
+    build("toilets");
+    sell(1);
+    expect(events.at(-1)).toMatchObject({ type: "sold", aidCents: 0 });
+  });
+});
+
 describe("journée", () => {
   it("ne s'ouvre pas sans vestiaires", () => {
     const { session, build } = start();
@@ -139,7 +161,7 @@ describe("journée", () => {
     expect(session.dispatch({ type: "startDay" })).toEqual({ ok: true });
   });
 
-  it("paie les coûts le soir, même sans argent, et une seule fois", () => {
+  it("ne descend jamais sous zéro, même sans argent ni recettes", () => {
     const { session, events, build, cash } = start();
     build("changingRooms");
     build("toilets");
@@ -148,8 +170,8 @@ describe("journée", () => {
     session.advance(100_000);
     expect(cash()).toBe(0);
     session.advance(500_000);
-    expect(cash()).toBe(-5_760);
-    expect(events.at(-1)).toMatchObject({ type: "dayEnded", report: { day: 1, dailyCostCents: 5_760 } });
+    expect(cash()).toBe(0);
+    expect(events.at(-1)).toMatchObject({ type: "dayEnded", report: { day: 1, dailyCostCents: 0, fullCostCents: 5_760 } });
   });
 
   it("permet d'acheter pendant la pause", () => {

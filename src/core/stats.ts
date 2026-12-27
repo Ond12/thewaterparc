@@ -64,7 +64,7 @@ export const resultOf = (day: DeepReadonly<DayStats>): number | null =>
 
 export const averageRatingOf = ({ today }: ReadState): number | null => ratingOf(today);
 
-export function dayReport(state: ReadState, dailyCostCents: number): DayReport {
+export function dayReport(state: ReadState, dailyCostCents: number, fullCostCents: number): DayReport {
   const { today } = state;
   return {
     day: state.clock.day,
@@ -73,5 +73,6 @@ export function dayReport(state: ReadState, dailyCostCents: number): DayReport {
     mainComplaint: mainComplaintOf(today.complaints),
     incomeCents: incomeOf(today),
     dailyCostCents,
+    fullCostCents,
   };
 }

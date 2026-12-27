@@ -57,6 +57,7 @@ describe("sauvegarde", () => {
     ["clock", { phase: "preparation" }],
     ["clock", { speed: 3 }],
     ["finance", { cashCents: null }],
+    ["finance", { cashCents: -1 }],
     ["finance", { snackPriceCents: -1 }],
     ["variables", { queues: "oui" }],
   ] as const)("refuse une valeur abîmée : %s %o", (part, change) => {
@@ -68,9 +69,9 @@ describe("sauvegarde", () => {
     const old =
       '{"version":1,"seed":1,"rng":1,"clock":{"day":2,"tick":64,"phase":"open","speed":4},"finance":{"cashCents":-50000,"entryPriceCents":2550}}';
     const { state } = GameSession.load(old);
-    expect(state).toMatchObject({ version: 13, difficulty: "normal", buildings: [], nextBuildingId: 1, visitors: [] });
+    expect(state).toMatchObject({ version: 14, difficulty: "normal", buildings: [], nextBuildingId: 1, visitors: [] });
     expect(state.clock.day).toBe(2);
-    expect(state.finance).toEqual({ cashCents: -50_000, snackPriceCents: 500 });
+    expect(state.finance).toEqual({ cashCents: 0, snackPriceCents: 500 });
   });
 
   it("reprend une partie de la version 2, en pleine journée et avec ses achats", () => {

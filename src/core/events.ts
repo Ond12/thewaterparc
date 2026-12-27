@@ -8,7 +8,10 @@ export type DayReport = {
   averageRating: number | null;
   mainComplaint: Complaint | null;
   incomeCents: number;
+  /** Coûts payés. */
   dailyCostCents: number;
+  /** Coûts prévus, avant leur limite. */
+  fullCostCents: number;
 };
 
 export type GameEvent =
@@ -16,6 +19,6 @@ export type GameEvent =
   | { type: "dayEnded"; report: DayReport }
   | { type: "built"; building: number; model: ModelId; costCents: number }
   | { type: "upgraded"; building: number; model: ModelId; level: number; costCents: number }
-  | { type: "sold"; building: number; model: ModelId; refundCents: number };
+  | { type: "sold"; building: number; model: ModelId; refundCents: number; aidCents: number };
 
 export type Emit = (event: GameEvent) => void;

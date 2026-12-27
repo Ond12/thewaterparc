@@ -1,3 +1,4 @@
+import balance from "../catalog/balance.json" with { type: "json" };
 import {
   ATTRACTIONS,
   isAttraction,
@@ -338,7 +339,7 @@ function renderOccupancy(): void {
 }
 
 const SAMPLE_SIZE = 8;
-const DAY_FIGURES = ["Attendus", "Arrivés", "Partis", "En activité", "Note", "Recettes", "Perte/gain"];
+const DAY_FIGURES = ["Attendus", "Arrivés", "Partis", "En activité", "Note", "Recettes", "Gain"];
 const ARRIVALS = 1;
 const RATING = 4;
 const INCOME = 5;
@@ -362,7 +363,7 @@ function prepareVisitors(): void {
         trend.setAttribute("role", "img");
         value.append(" ", trend);
       }
-      if (i === RESULT) box.title = "Recettes moins coûts du jour, à la fin de la journée. Les achats et les ventes ne comptent pas.";
+      if (i === RESULT) box.title = `Recettes moins coûts du jour, à la fin de la journée. Jamais négatif : les coûts ne prennent pas plus de ${balance.maxCostPercent} % des recettes. Les achats et les ventes ne comptent pas.`;
       box.append(name, value);
       return box;
     }),

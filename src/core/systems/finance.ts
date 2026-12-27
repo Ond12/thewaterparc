@@ -1,5 +1,7 @@
+import balance from "../../catalog/balance.json" with { type: "json" };
 import { dailyCostOf } from "../difficulty.ts";
 import type { DeepReadonly, GameState } from "../state.ts";
+import { incomeOf } from "../stats.ts";
 
 const isAmount = (cents: number) => Number.isSafeInteger(cents);
 
@@ -24,7 +26,7 @@ export function sellSnack(state: GameState, budgetCents: number): boolean {
 }
 
 export function setCash(state: GameState, cents: number): boolean {
-  if (!isAmount(cents)) return false;
+  if (!isAmount(cents) || cents < 0) return false;
   state.finance.cashCents = cents;
   return true;
 }
@@ -40,12 +42,17 @@ export function earn(state: GameState, cents: number): void {
   state.finance.cashCents += cents;
 }
 
+/** Coûts prévus, avant leur limite. */
 export const dailyCostsOf = ({ buildings, difficulty }: DeepReadonly<GameState>): number =>
   buildings.reduce((sum, { model, level }) => sum + dailyCostOf(difficulty, model, level), 0);
 
-/** Dépense obligatoire du soir : la trésorerie peut devenir négative. Renvoie le montant payé. */
+/** Les coûts ne prennent jamais plus qu'une part des recettes : une journée ne peut pas faire perdre d'argent. */
+export const cappedCostsOf = (costCents: number, incomeCents: number): number =>
+  Math.min(costCents, Math.floor((incomeCents * balance.maxCostPercent) / 100));
+
+/** Dépense obligatoire du soir. Renvoie le montant payé. */
 export function payDailyCosts(state: GameState): number {
-  const cents = dailyCostsOf(state);
+  const cents = cappedCostsOf(dailyCostsOf(state), incomeOf(state.today));
   state.finance.cashCents -= cents;
   return cents;
 }

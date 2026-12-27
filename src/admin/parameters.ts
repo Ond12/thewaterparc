@@ -5,7 +5,7 @@ import { ATTRACTIONS, MIN_LEVEL, NEEDS, prestigeOf, priceOf, reliefOf, SERVICES,
 import { dailyCostOf, DIFFICULTIES, factorsOf } from "../core/difficulty.ts";
 import { reputationFactorOf } from "../core/reputation.ts";
 import { TICK_MS, type DeepReadonly, type GameState } from "../core/state.ts";
-import { dailyCostsOf } from "../core/systems/finance.ts";
+import { cappedCostsOf, dailyCostsOf } from "../core/systems/finance.ts";
 import { attendanceOf } from "../core/systems/visitors.ts";
 import { difficulties, formatFactor, formatMoneyShort as formatMoney, models, needs, placeStatuses } from "../text/fr.ts";
 
@@ -47,7 +47,8 @@ function table(title: string, head: string[], rows: Row[], note?: string): HTMLE
 function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
   const { attracted, base, prestige, entryPriceCents, rating, reputationFactor, difficultyFactor, expected } = attendanceOf(state);
   const income = expected * entryPriceCents;
-  const costs = dailyCostsOf(state);
+  const fullCosts = dailyCostsOf(state);
+  const costs = cappedCostsOf(fullCosts, income);
   const { neutralRating, perStar, days } = settings.reputation;
   const ratingDetail = !state.variables.reputation
     ? "effet de la note coupé"
@@ -64,8 +65,9 @@ function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
       ["Visiteurs attendus", `${number(base)} × ${number(reputationFactor)} × ${number(difficultyFactor)}`, number(expected)],
       ["Prix d'entrée", `${formatMoney(balance.entryPriceCents)} × prestige ${formatFactor(prestige)}`, formatMoney(entryPriceCents)],
       ["Entrées prévues", `${number(expected)} × ${formatMoney(entryPriceCents)}`, formatMoney(income)],
-      ["Coûts du jour", `coûts du parc × ${number(factorsOf(state.difficulty).dailyCosts)}`, `− ${formatMoney(costs)}`],
-      ["Résultat prévu", "par jour, sans compter le snack", formatMoney(income - costs)],
+      ["Coûts du jour", `coûts du parc × ${number(factorsOf(state.difficulty).dailyCosts)}`, `− ${formatMoney(fullCosts)}`],
+      ["Coûts payés", `au plus ${balance.maxCostPercent} % des recettes`, `− ${formatMoney(costs)}`],
+      ["Gain prévu", "par jour, sans compter le snack", formatMoney(income - costs)],
     ],
     "Le nombre réel de visiteurs varie un peu, car chaque arrivée est tirée au hasard.",
   );
@@ -197,6 +199,7 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
       [],
       [
         ["Trésorerie de départ", formatMoney(balance.startCashCents)],
+        ["Coûts payés au maximum", `${balance.maxCostPercent} % des recettes du jour`],
         ["Prix d'entrée de départ", formatMoney(balance.entryPriceCents)],
         ["Prix du snack de départ", formatMoney(balance.startSnackPriceCents)],
         ["Durée d'une journée", seconds(balance.ticksPerDay)],

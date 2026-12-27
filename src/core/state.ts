@@ -3,7 +3,7 @@ import { NEEDS, type ModelId, type Need } from "./catalog.ts";
 import { DEFAULT_DIFFICULTY, type Difficulty } from "./difficulty.ts";
 import { isSeed } from "./lib/random.ts";
 
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 export const TICK_MS = 100;
 export const TICKS_PER_DAY = balance.ticksPerDay;
 
@@ -151,7 +151,7 @@ export type GameState = {
     speed: Speed;
   };
   finance: {
-    /** Peut être négatif. */
+    /** Jamais négatif. */
     cashCents: number;
     snackPriceCents: number;
   };

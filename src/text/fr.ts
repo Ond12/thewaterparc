@@ -175,7 +175,7 @@ function describeReport(report: DayReport): string {
     `Jour ${report.day} : le parc ferme`,
     `${report.visitors} visiteurs`,
     `recettes ${formatMoney(report.incomeCents)}`,
-    `coûts ${formatMoney(report.dailyCostCents)}`,
+    `coûts ${formatMoney(report.dailyCostCents)}${report.dailyCostCents < report.fullCostCents ? ` (réduits, au lieu de ${formatMoney(report.fullCostCents)})` : ""}`,
   ];
   if (report.averageRating !== null) parts.splice(2, 0, `note ${formatRating(report.averageRating)}`);
   if (report.mainComplaint) parts.push(`plainte principale : ${complaints[report.mainComplaint]}`);
@@ -193,7 +193,7 @@ export function describeEvent(event: GameEvent): string {
     case "upgraded":
       return `Amélioration : ${models[event.model]} n° ${event.building} passe au niveau ${event.level}, ${formatMoney(event.costCents)}.`;
     case "sold":
-      return `Vente : ${models[event.model]} n° ${event.building}, ${formatMoney(event.refundCents)} récupérés.`;
+      return `Vente : ${models[event.model]} n° ${event.building}, ${formatMoney(event.refundCents)} récupérés${event.aidCents > 0 ? `, plus une aide de ${formatMoney(event.aidCents)} pour pouvoir rouvrir` : ""}.`;
   }
 }
 

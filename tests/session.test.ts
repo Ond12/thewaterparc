@@ -43,7 +43,7 @@ describe("horloge", () => {
       { type: "dayStarted", day: 1 },
       {
         type: "dayEnded",
-        report: { day: 1, visitors: 0, averageRating: null, mainComplaint: null, incomeCents: 0, dailyCostCents: 3_600 },
+        report: { day: 1, visitors: 0, averageRating: null, mainComplaint: null, incomeCents: 0, dailyCostCents: 0, fullCostCents: 3_600 },
       },
     ]);
   });
@@ -103,10 +103,11 @@ describe("commandes", () => {
 });
 
 describe("commandes d'administration", () => {
-  it("fixe la trésorerie, même négative", () => {
+  it("fixe la trésorerie, jamais négative", () => {
     const { session } = openPark();
-    expect(session.admin({ type: "setCash", cents: -100 })).toEqual({ ok: true });
-    expect(session.state.finance.cashCents).toBe(-100);
+    expect(session.admin({ type: "setCash", cents: 100 })).toEqual({ ok: true });
+    expect(session.admin({ type: "setCash", cents: -100 })).toEqual({ ok: false, reason: "invalidAmount" });
+    expect(session.state.finance.cashCents).toBe(100);
   });
 
   it("finit la journée comme si le temps avait passé, même en pause", () => {

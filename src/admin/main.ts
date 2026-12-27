@@ -14,7 +14,10 @@ import {
   visitorsOf,
   type ModelId,
 } from "../core/catalog.ts";
-import { latestReportOf, reportOf, worstPlaceOf } from "../core/places.ts";
+import { dailyCostsOf, wagesOf } from "../core/costs.ts";
+import { closureOf, latestReportOf, reportOf, worstPlaceOf } from "../core/places.ts";
+import { busyPercentOf, staffAdviceOf } from "../core/staffing.ts";
+import { JOBS, wageOf, type Job } from "../core/staff.ts";
 import { GOALS, goalOf, goalProgressOf, pendingGoalsOf, type GoalId } from "../core/goals.ts";
 import { nextPurchaseOf } from "../core/next.ts";
 import type { Result } from "../core/commands.ts";
@@ -25,24 +28,28 @@ import { GameSession } from "../core/session.ts";
 import { COMPLAINTS, TICKS_PER_DAY, VARIABLES, type Speed, type Variable } from "../core/state.ts";
 import { averageRatingOf, incomeOf, resultOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
 import { MIN_AWAY_MS } from "../core/systems/absence.ts";
-import { dailyCostsOf } from "../core/systems/finance.ts";
 import { trendsOf, type Trend } from "../core/trends.ts";
 import { attendanceOf, entryPriceOf, expectedVisitors } from "../core/systems/visitors.ts";
 import {
+  closures,
   complaints,
   describeAbsence,
   describeActivity,
+  describeAdvice,
+  describeCondition,
   describeEvent,
   describeGoal,
   describeGoalProgress,
   describeNextPurchase,
   describeReputation,
   describeRewards,
+  describeWork,
   formatEuros,
   formatMoneyShort as formatMoney,
   formatRating,
   formatClock,
   formatWait,
+  jobs,
   models,
   parseMoney,
   phases,
@@ -140,6 +147,7 @@ function render(): void {
   setText("present", String(session.state.visitors.length));
   renderNext();
   renderGoals();
+  renderStaff();
   renderPark();
   renderOccupancy();
   renderPlaces();
@@ -240,6 +248,47 @@ function itemRow(title: string, details: string, buttons: HTMLElement[]): HTMLLI
   return row;
 }
 
+function prepareStaff(): void {
+  const change = (type: "hire" | "fire", job: Job) => {
+    const result = session.dispatch({ type, job });
+    report(result, `${jobs[job].many} : ${session.state.staff[job]}.`);
+  };
+  el("staff").append(
+    ...JOBS.map((job) => {
+      const row = itemRow("", "", [
+        button(`fire-${job}`, "−", `Renvoyer : ${jobs[job].one}`, () => change("fire", job)),
+        button(`hire-${job}`, "+", `Embaucher : ${jobs[job].one}`, () => change("hire", job)),
+      ]);
+      row.title = `${jobs[job].one} : ${jobs[job].role}`;
+      row.querySelector("strong")!.id = `staff-name-${job}`;
+      row.querySelector("span")!.id = `staff-info-${job}`;
+      const advice = document.createElement("span");
+      advice.id = `staff-advice-${job}`;
+      row.firstElementChild!.append(advice);
+      return row;
+    }),
+  );
+}
+
+function renderStaff(): void {
+  const { state } = session;
+  const { attracted } = attendanceOf(state);
+  const advice = staffAdviceOf(state);
+  setText("wages", `salaires ${formatMoney(wagesOf(state))}/j`);
+  for (const job of JOBS) {
+    const guarded = `attractions surveillées : ${attracted.filter((item) => item.guarded).length} sur ${attracted.length}`;
+    const work = job === "lifeguard" ? (state.variables.lifeguards ? guarded : "") : describeWork(busyPercentOf(state, job));
+    setText(`staff-name-${job}`, `${jobs[job].many} : ${state.staff[job]}`);
+    setText(`staff-info-${job}`, [`${formatMoney(wageOf(job, entryPriceOf(state)))}/j chacun`, work].filter(Boolean).join(" · "));
+    const found = advice.find((item) => item.job === job);
+    const node = el(`staff-advice-${job}`);
+    node.hidden = !found;
+    node.className = found?.change === 1 ? "down" : "";
+    setText(node.id, found ? describeAdvice(found) : "");
+    document.querySelector<HTMLButtonElement>(`[data-key="fire-${job}"]`)!.disabled = state.staff[job] === 0;
+  }
+}
+
 const cashLeft = () => `Trésorerie : ${formatMoney(session.state.finance.cashCents)}.`;
 
 function fillShop(id: string, list: readonly ModelId[]): void {
@@ -270,10 +319,10 @@ let shownPark = "";
 let shownParameters = "";
 
 function renderParameters(): void {
-  const { buildings, goals, history, variables: switches } = session.state;
+  const { buildings, goals, history, staff, variables: switches } = session.state;
   const panel = el("panel-parameters");
   if (panel.hidden) return;
-  const signature = JSON.stringify([buildings, switches.reputation, history.length, goals.length, gameNumber]);
+  const signature = JSON.stringify([buildings.map(({ id, level }) => [id, level]), staff, switches.reputation, switches.lifeguards, history.length, goals.length, gameNumber]);
   if (signature === shownParameters) return;
   shownParameters = signature;
   panel.replaceChildren(...parameterSections(session.state));
@@ -282,7 +331,7 @@ function renderParameters(): void {
 /** Appelé à chaque image : la liste n'est refaite que si le parc a changé. */
 function renderPark(): void {
   const { buildings } = session.state;
-  const signature = JSON.stringify([gameNumber, buildings]);
+  const signature = JSON.stringify([gameNumber, buildings.map(({ id, level }) => [id, level])]);
   if (signature === shownPark) return;
   shownPark = signature;
 
@@ -312,8 +361,10 @@ function renderPark(): void {
     const row = itemRow(title, details, buttons);
     const live = document.createElement("span");
     live.id = `occupancy-${id}`;
-    row.querySelector("strong")?.after(live);
-    row.append(placeDetails(id));
+    const condition = document.createElement("span");
+    condition.id = `condition-${id}`;
+    row.querySelector("strong")?.after(live, condition);
+    row.append(placeDetails(id, model));
     return row;
   });
 
@@ -325,7 +376,7 @@ function renderPark(): void {
 }
 
 /** Détail d'un élément : une ligne par mesure, la journée en cours et la veille. */
-function placeDetails(id: number): HTMLElement {
+function placeDetails(id: number, model: ModelId): HTMLElement {
   const details = document.createElement("details");
   details.className = "place";
   details.open = openPlaces.has(id);
@@ -353,7 +404,12 @@ function placeDetails(id: number): HTMLElement {
     row.insertCell().id = `place-${id}-${i}-today`;
     row.insertCell().id = `place-${id}-${i}-yesterday`;
   });
-  details.append(summary, table);
+  const tests = document.createElement("div");
+  tests.className = "tests";
+  const test = (type: "soil" | "breakDown", text: string, purpose: string) =>
+    button(`${type}-${id}`, text, `${purpose} ${models[model]} n° ${id}`, () => report(session.admin({ type, building: id }), `${models[model]} n° ${id} : fermé.`));
+  tests.append(test("soil", "Salir (test)", "Rendre trop sale :"), ...(isAttraction(model) ? [test("breakDown", "Panne (test)", "Mettre en panne :")] : []));
+  details.append(summary, table, tests);
   return details;
 }
 
@@ -383,7 +439,22 @@ function renderPlaces(): void {
   }
 }
 
+function renderConditions(): void {
+  const { buildings } = session.state;
+  for (const building of buildings) {
+    const { id, model } = building;
+    const closure = closureOf(building);
+    const text = describeCondition(building, isAttraction(model));
+    setText(`condition-${id}`, closure ? `Fermé, ${closures[closure]} · ${text}` : text);
+    el(`condition-${id}`).className = closure ? "down" : "";
+  }
+  const closed = buildings.filter(closureOf);
+  el("closed-places").hidden = closed.length === 0;
+  setText("closed-places", `Fermé : ${closed.map(({ id, model }) => `${models[model]} n° ${id}`).join(", ")}`);
+}
+
 function renderOccupancy(): void {
+  renderConditions();
   const occupancy = occupancyOf(session.state);
   for (const { id, model, level } of session.state.buildings) {
     const { using, queue } = occupancy.get(id) ?? { using: 0, queue: [] };
@@ -494,6 +565,9 @@ function renderVariables(): void {
     queues: `${summary?.queueing ?? 0} en file`,
     walking: `${summary?.walking ?? 0} en marche`,
     reputation: describeReputation(attendanceOf(state)),
+    lifeguards: `${attendanceOf(state).attracted.filter(({ guarded }) => !guarded).length} sans surveillance`,
+    cleanliness: `${state.buildings.filter(({ tooDirty }) => tooDirty).length} fermés pour saleté`,
+    breakdowns: `${state.buildings.filter(({ repairTicks }) => repairTicks !== null).length} en panne`,
   };
   for (const key of VARIABLES) {
     const average = averages[key];
@@ -727,6 +801,7 @@ document.addEventListener("visibilitychange", () => {
 fillShop("shop-attractions", ATTRACTIONS);
 fillShop("shop-services", SERVICES);
 prepareVisitors();
+prepareStaff();
 prepareVariables();
 prepareHistory();
 use(restore());

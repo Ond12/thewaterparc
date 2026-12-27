@@ -1,4 +1,5 @@
 import type { DayReport, Emit } from "../events.ts";
+import { restoreOvernight } from "./maintenance.ts";
 import { emptyDay, TICKS_PER_DAY, type GameState } from "../state.ts";
 
 /** Ouvre le parc. Depuis le bilan, passe d'abord au jour suivant. */
@@ -8,10 +9,11 @@ export function startDay(state: GameState, emit: Emit): boolean {
   if (clock.phase === "report") {
     clock.day += 1;
     state.yesterday = state.today;
+    restoreOvernight(state);
   }
   clock.tick = 0;
   clock.phase = "open";
-  state.today = emptyDay();
+  state.today = { ...emptyDay(), staff: { ...state.staff } };
   emit({ type: "dayStarted", day: clock.day });
   return true;
 }

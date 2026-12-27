@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TestConsole } from "../src/cli/console.ts";
 import { isAttraction, statsOf, type ModelId } from "../src/core/catalog.ts";
 import { latestReportOf, reportOf, worstPlaceOf } from "../src/core/places.ts";
+import { withoutUpkeep } from "./helpers.ts";
 import { GameSession } from "../src/core/session.ts";
 import { TICK_MS } from "../src/core/state.ts";
 import { occupancyOf } from "../src/core/stats.ts";
@@ -10,7 +11,7 @@ import { snackPriceOf } from "../src/core/systems/visitors.ts";
 const BIG: ModelId[] = ["changingRooms", "paddlingPool", "straightSlide", "lazyRiver", "tubeSlide", "wavePool", "toilets", "snackBar"];
 
 function open(models: ModelId[]) {
-  const session = GameSession.create(3);
+  const session = withoutUpkeep(GameSession.create(3));
   session.admin({ type: "setCash", cents: 100_000_000 });
   for (const model of models) session.dispatch({ type: "build", model });
   session.dispatch({ type: "startDay" });

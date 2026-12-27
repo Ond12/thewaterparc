@@ -5,13 +5,13 @@ import { GameSession } from "../src/core/session.ts";
 import { TICK_MS, type GameState } from "../src/core/state.ts";
 import { occupancyOf } from "../src/core/stats.ts";
 import { expectedVisitors } from "../src/core/systems/visitors.ts";
-import { startWithoutGoals } from "./helpers.ts";
+import { startWithoutGoals, withoutUpkeep } from "./helpers.ts";
 
 const RICH = 100_000_000;
 const COMFORT: ModelId[] = ["paddlingPool", "straightSlide", "toilets", "snackBar", "deckchairs"];
 
 function park(models: ModelId[], seed = 3) {
-  const session = startWithoutGoals(seed);
+  const session = withoutUpkeep(startWithoutGoals(seed));
   session.admin({ type: "setCash", cents: RICH });
   for (const model of ["changingRooms", ...models] as ModelId[]) session.dispatch({ type: "build", model });
   return session;
@@ -144,7 +144,7 @@ describe("files et places", () => {
         satisfaction: 50,
         leaveAt: 1_700,
         lastBuilding: null,
-        complaints: { fun: 0, hunger: 0, rest: 0, hygiene: 0, queue: 0 },
+        complaints: { fun: 0, hunger: 0, rest: 0, hygiene: 0, queue: 0, dirt: 0, breakdown: 0 },
       });
       state.visitors = Array.from({ length: 9 }, (_, i) => ({
         ...person(i + 1),
@@ -176,7 +176,7 @@ describe("besoins", () => {
           activity: { kind: "idle" },
           leaveAt: 1_700,
           lastBuilding: null,
-          complaints: { fun: 0, hunger: 0, rest: 0, hygiene: 0, queue: 0 },
+          complaints: { fun: 0, hunger: 0, rest: 0, hygiene: 0, queue: 0, dirt: 0, breakdown: 0 },
         },
       ];
       state.nextVisitorId = 2;

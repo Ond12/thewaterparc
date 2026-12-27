@@ -1,11 +1,12 @@
 import { expect, it } from "vitest";
+import { withoutUpkeep } from "./helpers.ts";
 import { GameSession } from "../src/core/session.ts";
 import { incomeOf } from "../src/core/stats.ts";
 import { entryPriceOf, expectedVisitors } from "../src/core/systems/visitors.ts";
 import { trendsOf } from "../src/core/trends.ts";
 
 function playedDay() {
-  const session = GameSession.create(3);
+  const session = withoutUpkeep(GameSession.create(3));
   session.admin({ type: "setCash", cents: 300_000 });
   for (const model of ["changingRooms", "paddlingPool", "straightSlide"] as const) session.dispatch({ type: "build", model });
   session.dispatch({ type: "startDay" });

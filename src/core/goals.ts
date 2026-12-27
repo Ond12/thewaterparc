@@ -1,9 +1,11 @@
 import goals from "../catalog/goals.json" with { type: "json" };
 import { isAttraction, type ModelId } from "./catalog.ts";
+import type { Job } from "./staff.ts";
 import type { DeepReadonly, GameState } from "./state.ts";
 
 export type Goal = { rewardCents: number } & (
   | { kind: "own"; model: ModelId }
+  | { kind: "hire"; job: Job }
   | { kind: "attractions"; count: number }
   | { kind: "level"; level: number }
   | { kind: "visitors"; count: number }
@@ -27,6 +29,8 @@ export function goalProgressOf(state: DeepReadonly<GameState>, id: GoalId): Goal
   switch (goal.kind) {
     case "own":
       return { value: buildings.some(({ model }) => model === goal.model) ? 1 : 0, target: 1 };
+    case "hire":
+      return { value: Math.min(1, state.staff[goal.job]), target: 1 };
     case "attractions":
       return { value: new Set(attractions.map(({ model }) => model)).size, target: goal.count };
     case "level":

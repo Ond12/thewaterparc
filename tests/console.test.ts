@@ -79,6 +79,21 @@ it("coupe et remet une variable des visiteurs", () => {
   expect(game.run("desactiver gravité")).toContain("Variable inconnue");
 });
 
+it("embauche, renvoie, et montre l'état de chaque élément", () => {
+  const game = openConsole();
+  game.run("argent 5000");
+  for (const name of ["vestiaires", "pataugeoire"]) game.run(`acheter ${name}`);
+  expect(game.run("personnel")).toContain("Maîtres-nageurs : 0 · 2,00");
+  expect(game.run("embaucher maitre-nageur")).toContain("Maîtres-nageurs : 1");
+  expect(game.run("embaucher agents d'entretien")).toContain("Agents d'entretien : 1");
+  expect(game.run("renvoyer technicien")).toContain("personne à renvoyer");
+  expect(game.run("embaucher clown")).toContain("Ce métier n'existe pas");
+  game.run("jour");
+  expect(game.run("panne 2")).toContain("Fermé : Pataugeoire n° 2, en panne.");
+  expect(game.run("parc")).toContain("fermé, en panne");
+  expect(game.run("salir 1")).toContain("Fermé : Vestiaires n° 1, trop sale.");
+});
+
 it("montre les objectifs, le prochain achat, et simule une absence", () => {
   const game = openConsole();
   expect(game.run("objectifs")).toContain("Acheter : Vestiaires · +15,00");

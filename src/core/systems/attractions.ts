@@ -1,27 +1,29 @@
 import settings from "../../catalog/visitors.json" with { type: "json" };
 import { NEEDS, reliefOf, satisfactionFactorOf, statsOf, useTicksOf } from "../catalog.ts";
-import { placeOf } from "../places.ts";
+import type { Emit } from "../events.ts";
+import { closureOf, placeOf } from "../places.ts";
 import type { Building, GameState, Visitor } from "../state.ts";
 import { occupancyOf } from "../stats.ts";
 import { sellSnack } from "./finance.ts";
+import { dislikeDirt, wearOut } from "./maintenance.ts";
 import { changeSatisfaction, snackPriceOf } from "./visitors.ts";
 
 /** Fait sortir ceux qui ont fini, puis entrer les premiers de chaque file. */
-export function updateAttractions(state: GameState): void {
+export function updateAttractions(state: GameState, emit: Emit): void {
   const buildings = new Map(state.buildings.map((building) => [building.id, building]));
   for (const visitor of state.visitors) {
     const { activity } = visitor;
     if (activity.kind !== "using") continue;
     activity.ticksLeft -= 1;
     const building = buildings.get(activity.building);
-    if (activity.ticksLeft <= 0 && building) finishUse(state, visitor, building);
+    if (activity.ticksLeft <= 0 && building) finishUse(state, visitor, building, emit);
   }
 
   const visitors = new Map(state.visitors.map((visitor) => [visitor.id, visitor]));
   const occupancy = occupancyOf(state);
   for (const building of state.buildings) {
     const place = occupancy.get(building.id);
-    if (!place) continue;
+    if (!place || closureOf(building)) continue;
     // Quand les files sont coupées, tout le monde entre, même au-delà de la capacité.
     const { capacity } = statsOf(building.model, building.level);
     let free = state.variables.queues ? capacity - place.using : Infinity;
@@ -62,7 +64,8 @@ function startUse(state: GameState, visitor: Visitor, { id, model }: Building): 
   visitor.activity = { kind: "using", building: id, ticksLeft: useTicksOf(model) };
 }
 
-function finishUse(state: GameState, visitor: Visitor, { id, model }: Building): void {
+function finishUse(state: GameState, visitor: Visitor, building: Building, emit: Emit): void {
+  const { id, model } = building;
   const relief = reliefOf(model);
   let relieved = 0;
   for (const need of NEEDS) {
@@ -71,6 +74,8 @@ function finishUse(state: GameState, visitor: Visitor, { id, model }: Building):
     relieved += amount;
   }
   changeSatisfaction(state, visitor, relieved * settings.satisfactionPerRelief * satisfactionFactorOf(model));
+  dislikeDirt(state, visitor, building);
   visitor.lastBuilding = id;
   visitor.activity = { kind: "idle" };
+  wearOut(state, building, emit);
 }

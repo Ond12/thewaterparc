@@ -1,9 +1,13 @@
-import { isModelId, maxLevelOf, type ModelId } from "./catalog.ts";
+import { isAttraction, isModelId, maxLevelOf, type ModelId } from "./catalog.ts";
 import type { Emit } from "./events.ts";
+import { isJob, type Job } from "./staff.ts";
+import { closureOf } from "./places.ts";
 import { VARIABLES, SPEEDS, type GameState, type Speed, type Variable } from "./state.ts";
 import { build, hasChangingRooms, sell, upgrade } from "./systems/building.ts";
 import { setCash } from "./systems/finance.ts";
 import { updateGoals } from "./systems/goals.ts";
+import { breakDown, clearMaintenance, soil } from "./systems/maintenance.ts";
+import { fire, hire } from "./systems/staff.ts";
 import { startDay } from "./systems/time.ts";
 import { setVariable } from "./systems/visitors.ts";
 
@@ -13,12 +17,16 @@ export type Command =
   | { type: "setSpeed"; speed: Speed }
   | { type: "build"; model: ModelId }
   | { type: "upgrade"; building: number }
-  | { type: "sell"; building: number };
+  | { type: "sell"; building: number }
+  | { type: "hire"; job: Job }
+  | { type: "fire"; job: Job };
 
 /** Réservé aux tests : le jeu final n'appelle jamais ces commandes. */
 export type AdminCommand =
   | { type: "setCash"; cents: number }
   | { type: "finishDay" }
+  | { type: "breakDown"; building: number }
+  | { type: "soil"; building: number }
   | { type: "setVariable"; variable: Variable; on: boolean };
 
 export type RefusalReason =
@@ -31,7 +39,13 @@ export type RefusalReason =
   | "unknownBuilding"
   | "maxLevel"
   | "notEnoughCash"
-  | "unknownVariable";
+  | "unknownVariable"
+  | "unknownJob"
+  | "staffFull"
+  | "nobodyToFire"
+  | "alreadyClosed"
+  | "neverBreaks"
+  | "variableOff";
 export type Result = { ok: true } | { ok: false; reason: RefusalReason };
 
 const OK: Result = { ok: true };
@@ -63,10 +77,16 @@ function execute(state: GameState, command: Command, emit: Emit): Result {
     }
     case "sell":
       return result(sell(state, command.building, emit), "unknownBuilding");
+    case "hire":
+      if (!isJob(command.job)) return result(false, "unknownJob");
+      return result(hire(state, command.job, emit), "staffFull");
+    case "fire":
+      if (!isJob(command.job)) return result(false, "unknownJob");
+      return result(fire(state, command.job, emit), "nobodyToFire");
   }
 }
 
-export function applyAdminCommand(state: GameState, command: AdminCommand, tick: () => void): Result {
+export function applyAdminCommand(state: GameState, command: AdminCommand, tick: () => void, emit: Emit): Result {
   switch (command.type) {
     case "setCash":
       return result(setCash(state, command.cents), "invalidAmount");
@@ -75,9 +95,21 @@ export function applyAdminCommand(state: GameState, command: AdminCommand, tick:
       // On joue les tours restants au lieu de sauter l'horloge : le résultat est celui d'une vraie journée.
       while (state.clock.phase === "open") tick();
       return OK;
+    case "breakDown":
+    case "soil": {
+      const building = state.buildings.find(({ id }) => id === command.building);
+      if (!building) return result(false, "unknownBuilding");
+      if (command.type === "breakDown" && !isAttraction(building.model)) return result(false, "neverBreaks");
+      if (!state.variables[command.type === "soil" ? "cleanliness" : "breakdowns"]) return result(false, "variableOff");
+      if (closureOf(building)) return result(false, "alreadyClosed");
+      if (command.type === "breakDown") breakDown(state, building, emit);
+      else soil(state, building, 100, emit);
+      return OK;
+    }
     case "setVariable":
       if (!VARIABLES.includes(command.variable)) return result(false, "unknownVariable");
       setVariable(state, command.variable, command.on);
+      if (!command.on && (command.variable === "cleanliness" || command.variable === "breakdowns")) clearMaintenance(state, command.variable);
       return OK;
   }
 }

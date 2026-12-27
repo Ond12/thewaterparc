@@ -12,7 +12,10 @@ import {
   visitorsOf,
   type ModelId,
 } from "../core/catalog.ts";
-import { latestReportOf } from "../core/places.ts";
+import { wagesOf } from "../core/costs.ts";
+import { closureOf, latestReportOf } from "../core/places.ts";
+import { busyPercentOf, staffAdviceOf } from "../core/staffing.ts";
+import { JOBS, wageOf, type Job } from "../core/staff.ts";
 import { goalOf, pendingGoalsOf } from "../core/goals.ts";
 import { nextPurchaseOf } from "../core/next.ts";
 import type { Result } from "../core/commands.ts";
@@ -24,16 +27,22 @@ import { SPEEDS, TICK_MS, TICKS_PER_DAY, VARIABLES, type Speed, type Variable } 
 import { averageRatingOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
 import { entryPriceOf, expectedVisitors, snackPriceOf } from "../core/systems/visitors.ts";
 import {
+  closures,
+  describeAdvice,
+  describeCondition,
   describeEvent,
   describeGoal,
   describeGoalProgress,
   describeNextPurchase,
+  describeWork,
+  findJob,
   findModel,
   findVariable,
   formatMoney,
   formatRating,
   formatClock,
   formatSpeed,
+  jobs,
   models,
   needs,
   parseMoney,
@@ -59,6 +68,11 @@ const HELP = `Commandes :
   details <n°>      visites, attente et files d'un élément
   ameliorer <n°>    passer un élément au niveau suivant
   vendre <n°>       vendre un élément
+  personnel         voir l'équipe et ses salaires
+  embaucher <métier> par exemple : embaucher technicien
+  renvoyer <métier> renvoyer un employé
+  panne <n°>        mettre une attraction en panne (test)
+  salir <n°>        rendre un élément trop sale (test)
   objectifs         voir les objectifs à atteindre et leur récompense
   absence <heures>  simuler une absence, jeu fermé (test)
   visiteurs         voir qui est dans le parc
@@ -125,6 +139,17 @@ export class TestConsole {
         return this.#report(this.#session.dispatch({ type: "upgrade", building: Number(arg) }));
       case "vendre":
         return this.#report(this.#session.dispatch({ type: "sell", building: Number(arg) }));
+      case "personnel":
+        return this.#staff();
+      case "embaucher":
+      case "renvoyer": {
+        const result = this.#session.dispatch({ type: name === "embaucher" ? "hire" : "fire", job: findJob(arg) as Job });
+        return result.ok ? this.#staff() : refusals[result.reason];
+      }
+      case "panne":
+        return this.#report(this.#session.admin({ type: "breakDown", building: Number(arg) }));
+      case "salir":
+        return this.#report(this.#session.admin({ type: "soil", building: Number(arg) }));
       case "objectifs":
         return this.#goals();
       case "absence": {
@@ -196,18 +221,40 @@ export class TestConsole {
     const occupancy = occupancyOf(this.#session.state);
     if (buildings.length === 0) return "Le parc est vide. Tapez « catalogue » pour voir ce qui s'achète.";
     return buildings
-      .map(({ id, model, level }) => {
+      .map((building) => {
+        const { id, model, level } = building;
+        const closure = closureOf(building);
         const upgrade = upgradePriceOf(model, level);
         return [
           `n° ${id} ${models[model]}`,
           isAttraction(model) ? `niveau ${level}` : `niveau ${level} sur ${maxLevelOf(model)}`,
           this.#stats(model, level),
+          ...(closure ? [`fermé, ${closures[closure]}`] : []),
+          describeCondition(building, isAttraction(model)),
           `${occupancy.get(id)?.using ?? 0} dedans, ${occupancy.get(id)?.queue.length ?? 0} en file`,
           upgrade === null ? "niveau maximum" : `amélioration ${formatMoney(upgrade)}`,
           `revente ${formatMoney(resaleValueOf(model, level))}`,
         ].join(" · ");
       })
       .join("\n");
+  }
+
+  #staff(): string {
+    const { state } = this.#session;
+    const advice = staffAdviceOf(state);
+    return [
+      ...JOBS.map((job) =>
+        [
+          `${jobs[job].many} : ${state.staff[job]}`,
+          `${formatMoney(wageOf(job, entryPriceOf(state)))} par jour chacun`,
+          describeWork(busyPercentOf(state, job)),
+          ...advice.filter((item) => item.job === job).map(describeAdvice),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      ),
+      `Salaires : ${formatMoney(wagesOf(state))} par jour`,
+    ].join("\n");
   }
 
   #goals(): string {

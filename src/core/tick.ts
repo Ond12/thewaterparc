@@ -1,10 +1,12 @@
+import { dailyCostsOf } from "./costs.ts";
 import type { Emit } from "./events.ts";
 import { recordOf } from "./history.ts";
 import type { GameState } from "./state.ts";
 import { dayReport } from "./stats.ts";
 import { updateAttractions } from "./systems/attractions.ts";
-import { dailyCostsOf, payDailyCosts } from "./systems/finance.ts";
+import { payDailyCosts } from "./systems/finance.ts";
 import { updateGoals } from "./systems/goals.ts";
+import { updateMaintenance } from "./systems/maintenance.ts";
 import { advanceClock, closeDay, isClosingTime } from "./systems/time.ts";
 import { sendEveryoneHome, updateArrivals, updateVisitors } from "./systems/visitors.ts";
 
@@ -12,7 +14,8 @@ import { sendEveryoneHome, updateArrivals, updateVisitors } from "./systems/visi
 export function runTick(state: GameState, emit: Emit): void {
   advanceClock(state);
   updateArrivals(state);
-  updateAttractions(state);
+  updateAttractions(state, emit);
+  updateMaintenance(state, emit);
   updateVisitors(state);
   if (isClosingTime(state)) endDay(state, emit);
   updateGoals(state, emit);
@@ -21,7 +24,7 @@ export function runTick(state: GameState, emit: Emit): void {
 function endDay(state: GameState, emit: Emit): void {
   sendEveryoneHome(state);
   const fullCostCents = dailyCostsOf(state);
-  const dailyCostCents = payDailyCosts(state);
+  const dailyCostCents = payDailyCosts(state, fullCostCents);
   state.today.dailyCostCents = dailyCostCents;
   state.history.push(recordOf(state.today));
   closeDay(state, dayReport(state, dailyCostCents, fullCostCents), emit);

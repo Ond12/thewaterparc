@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { goalOf, type GoalId } from "../src/core/goals.ts";
 import { SaveError } from "../src/core/save.ts";
 import { GameSession } from "../src/core/session.ts";
-import { TICK_MS } from "../src/core/state.ts";
+import { newBuilding, TICK_MS, type DeepReadonly, type GameState } from "../src/core/state.ts";
 
 const rewardsOf = (goals: readonly GoalId[]) => goals.reduce((sum, id) => sum + goalOf(id).rewardCents, 0);
 
@@ -15,6 +15,13 @@ const problemOf = (text: string) => {
   }
   return null;
 };
+
+/** Ce que devient une partie d'avant la version 20 : un parc propre et réparé, avec une équipe pour une attraction et un service. */
+const equipped = (state: DeepReadonly<GameState>) => ({
+  ...state,
+  staff: { lifeguard: 1, cleaner: 1, technician: 0 },
+  buildings: state.buildings.map((building) => ({ ...building, cleanliness: 100, wear: 0 })),
+});
 
 function midDay() {
   const session = GameSession.create(7);
@@ -72,7 +79,7 @@ describe("sauvegarde", () => {
     const old =
       '{"version":1,"seed":1,"rng":1,"clock":{"day":2,"tick":64,"phase":"open","speed":4},"finance":{"cashCents":-50000,"entryPriceCents":2550}}';
     const { state } = GameSession.load(old);
-    expect(state).toMatchObject({ version: 19, goals: [], buildings: [], nextBuildingId: 1, visitors: [] });
+    expect(state).toMatchObject({ version: 20, goals: [], buildings: [], nextBuildingId: 1, visitors: [] });
     expect(state.clock.day).toBe(2);
     expect(state.finance).toEqual({ cashCents: 0 });
   });
@@ -106,7 +113,7 @@ describe("sauvegarde", () => {
     for (const difficulty of ["easy", "expert"]) {
       const loaded = GameSession.load(JSON.stringify({ ...state, version: 16, difficulty })).state;
       const cashCents = state.finance.cashCents + rewardsOf(loaded.goals);
-      expect(loaded).toEqual({ ...state, goals: loaded.goals, finance: { ...state.finance, cashCents } });
+      expect(loaded).toEqual({ ...equipped(state), goals: loaded.goals, finance: { ...state.finance, cashCents } });
     }
   });
 
@@ -125,7 +132,7 @@ describe("sauvegarde", () => {
     expect(loaded.finance).toEqual({ cashCents: 61_728 + rewardsOf(loaded.goals) });
     expect(loaded.yesterday).toMatchObject({ entryIncomeCents: 2_000, snackIncomeCents: 100, dailyCostCents: 500 });
     expect(loaded.history).toEqual([{ resultCents: -250, visitors: 60, rating: 4 }]);
-    expect(loaded.buildings).toEqual(state.buildings);
+    expect(loaded.buildings).toEqual(equipped(state).buildings);
   });
 
   it("reprend une partie de la version 17, puis paie les objectifs déjà remplis", () => {
@@ -135,10 +142,10 @@ describe("sauvegarde", () => {
     session.on((event) => {
       if (event.type === "goalReached") announced.push(event.goal);
     });
-    expect([...session.state.goals].sort()).toEqual([...goals].sort());
-    expect(session.state.finance.cashCents).toBe(old.finance.cashCents + rewardsOf(goals));
+    expect([...session.state.goals].sort()).toEqual([...goals, "lifeguard", "cleaner"].sort());
+    expect(session.state.finance.cashCents).toBe(old.finance.cashCents + rewardsOf(session.state.goals));
     session.advance(TICK_MS);
-    expect([...announced].sort()).toEqual([...goals].sort());
+    expect([...announced].sort()).toEqual([...session.state.goals].sort());
   });
 
   it("retire d'une partie de la version 18 tout ce qui réglait le prix du snack", () => {
@@ -153,7 +160,10 @@ describe("sauvegarde", () => {
       yesterday: withComplaint(state.today),
       visitors: state.visitors.map((visitor) => ({ ...withComplaint(visitor), snackBudgetCents: 80 })),
     };
-    expect(GameSession.load(JSON.stringify(old)).state).toEqual({ ...state, yesterday: state.today });
+    const loaded = GameSession.load(JSON.stringify(old)).state;
+    const paid = loaded.goals.filter((goal) => !state.goals.includes(goal));
+    const cashCents = state.finance.cashCents + rewardsOf(paid);
+    expect(loaded).toEqual({ ...equipped(state), yesterday: state.today, goals: [...state.goals, ...paid], finance: { cashCents } });
   });
 
   it.each([[0, 0], [1, 1], [16, 1], [32, 1], [64, 2]])("convertit l'ancienne vitesse x%s en x%s", (before, after) => {
@@ -187,12 +197,35 @@ describe("sauvegarde", () => {
     expect(problemOf(JSON.stringify({ ...state, clock: { ...state.clock, tick: 1_800, phase: "report" } }))).toBe("invalid");
   });
 
-  const slide = { id: 1, model: "straightSlide", level: 1 };
+  it("donne une équipe à la taille d'un parc d'avant la version 20", () => {
+    const { staff: _, ...state } = midDay().state;
+    const old = {
+      ...state,
+      version: 19,
+      buildings: state.buildings.map(({ id, model, level }) => ({ id, model, level })),
+      today: { ...state.today, staff: undefined, work: undefined },
+    };
+    const session = GameSession.load(JSON.stringify(old));
+    expect(session.state.staff).toEqual({ lifeguard: 1, cleaner: 1, technician: 0 });
+    session.admin({ type: "finishDay" });
+    expect(problemOf(session.save())).toBeNull();
+  });
+
+  it.each([
+    ["staff", { lifeguard: -1, cleaner: 0, technician: 0 }],
+    ["staff", { lifeguard: 0, cleaner: 0 }],
+    ["buildings", [{ id: 1, model: "toilets", level: 0, cleanliness: 101, tooDirty: false, wear: 0, repairTicks: null }]],
+    ["buildings", [{ id: 1, model: "toilets", level: 0, cleanliness: 50, tooDirty: false, wear: 0, repairTicks: 10 }]],
+  ])("refuse un personnel ou un état abîmé : %s %o", (part, value) => {
+    expect(problemOf(JSON.stringify({ ...GameSession.create(1).state, nextBuildingId: 2, [part]: value }))).toBe("invalid");
+  });
+
+  const slide = newBuilding(1, "straightSlide", 1);
   it.each([
     ["liste absente", undefined, 2],
     ["modèle inconnu", [{ ...slide, model: "toString" }], 2],
     ["niveau trop haut", [{ ...slide, level: 91 }], 2],
-    ["service au-delà du niveau 3", [{ id: 1, model: "toilets", level: 4 }], 2],
+    ["service au-delà du niveau 3", [newBuilding(1, "toilets", 4)], 2],
     ["niveau négatif", [{ ...slide, level: -1 }], 2],
     ["numéro en double", [slide, slide], 2],
     ["prochain numéro déjà pris", [slide], 1],

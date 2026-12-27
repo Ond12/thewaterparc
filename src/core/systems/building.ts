@@ -1,8 +1,8 @@
 import { ATTRACTIONS, isAttraction, MIN_LEVEL, priceOf, resaleValueOf, upgradePriceOf, type ModelId } from "../catalog.ts";
 import type { Emit } from "../events.ts";
-import type { Building, GameState } from "../state.ts";
+import { newBuilding, type Building, type GameState } from "../state.ts";
 import { earn, spend } from "./finance.ts";
-import { releaseVisitorsOf } from "./visitors.ts";
+import { evacuate } from "./visitors.ts";
 
 // Sans plan du parc pour l'instant : un achat n'a pas de position.
 
@@ -10,7 +10,7 @@ export function build(state: GameState, model: ModelId, emit: Emit): boolean {
   const costCents = priceOf(model);
   if (!spend(state, costCents)) return false;
   const id = state.nextBuildingId++;
-  state.buildings.push({ id, model, level: MIN_LEVEL });
+  state.buildings.push(newBuilding(id, model, MIN_LEVEL));
   emit({ type: "built", building: id, model, costCents });
   return true;
 }
@@ -30,7 +30,7 @@ export function sell(state: GameState, id: number, emit: Emit): boolean {
   if (!building) return false;
   const refundCents = resaleValueOf(building.model, building.level);
   state.buildings.splice(index, 1);
-  releaseVisitorsOf(state, id);
+  evacuate(state, id);
   earn(state, refundCents);
   const aidCents = missingToReopen(state);
   earn(state, aidCents);

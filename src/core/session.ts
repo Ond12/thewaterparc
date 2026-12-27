@@ -49,7 +49,7 @@ export class GameSession {
   }
 
   admin(command: AdminCommand): Result {
-    const result = applyAdminCommand(this.#state, command, () => runTick(this.#state, this.#queue));
+    const result = applyAdminCommand(this.#state, command, () => runTick(this.#state, this.#queue), this.#queue);
     this.#publish();
     return result;
   }

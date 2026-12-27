@@ -3,10 +3,10 @@ import { forecastOf } from "../src/core/forecast.ts";
 import { nextPurchaseOf } from "../src/core/next.ts";
 import type { GameSession } from "../src/core/session.ts";
 import type { ModelId } from "../src/core/catalog.ts";
-import { startWithoutGoals } from "./helpers.ts";
+import { startWithoutGoals, withoutUpkeep } from "./helpers.ts";
 
 function rich(...models: ModelId[]) {
-  const session = startWithoutGoals(1);
+  const session = withoutUpkeep(startWithoutGoals(1));
   session.admin({ type: "setCash", cents: 100_000_000 });
   for (const model of models) session.dispatch({ type: "build", model });
   return session;

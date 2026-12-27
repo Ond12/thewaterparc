@@ -1,0 +1,18 @@
+{
+  "dirtPerUse": 5,
+  "unpleasantBelow": 60,
+  "unpleasantPenalty": 4,
+  "unpleasantWeightTicks": 80,
+  "closeBelow": 30,
+  "reopenAt": 60,
+  "cleanBelow": 90,
+  "cleaningPerTick": 0.1,
+  "nightCleaningPercent": 50,
+  "wearPerUse": 1.2,
+  "maxBreakdownPerTick": 0.0015,
+  "breakdownPenalty": 8,
+  "breakdownWeightTicks": 300,
+  "repairTicks": 120,
+  "upkeepAboveWear": 10,
+  "upkeepPerTick": 0.014
+}

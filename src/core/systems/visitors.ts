@@ -1,7 +1,8 @@
 import balance from "../../catalog/balance.json" with { type: "json" };
+import staffing from "../../catalog/staff.json" with { type: "json" };
 import settings from "../../catalog/visitors.json" with { type: "json" };
 import { isAttraction, NEEDS, prestigeOf, reliefOf, statsOf, useTicksOf, visitorsOf, type ModelId } from "../catalog.ts";
-import { placeOf } from "../places.ts";
+import { closureOf, placeOf } from "../places.ts";
 import { nextRandom } from "../lib/random.ts";
 import { reputationFactorOf, reputationOf } from "../reputation.ts";
 import {
@@ -18,7 +19,7 @@ import { sellEntry } from "./finance.ts";
 
 export type Attendance = {
   /** Le meilleur exemplaire de chaque attraction différente, et les visiteurs qu'il attire. */
-  attracted: { model: ModelId; level: number; visitors: number }[];
+  attracted: { model: ModelId; level: number; visitors: number; guarded: boolean }[];
   base: number;
   /** 1 au départ, plus ce qu'apporte chaque attraction au-delà du niveau 3. */
   prestige: number;
@@ -30,13 +31,35 @@ export type Attendance = {
   expected: number;
 };
 
-/** Un double n'attire personne de plus : seul le meilleur niveau de chaque attraction compte. */
+/**
+ * Un double n'attire personne de plus : seul le meilleur niveau de chaque attraction compte.
+ * Les maîtres-nageurs vont d'abord aux attractions les plus attirantes. Sans surveillance, une attraction reçoit moins de monde.
+ */
 function attractedBy(state: DeepReadonly<GameState>): Attendance["attracted"] {
   const levels = new Map<ModelId, number>();
   for (const { model, level } of state.buildings) {
     if (isAttraction(model)) levels.set(model, Math.max(level, levels.get(model) ?? level));
   }
-  return [...levels].map(([model, level]) => ({ model, level, visitors: visitorsOf(model, level) }));
+  const attracted = [...levels].map(([model, level]) => ({ model, level, visitors: visitorsOf(model, level) }));
+  const guarded = new Set(
+    [...attracted]
+      .sort((a, b) => b.visitors - a.visitors)
+      .slice(0, state.variables.lifeguards ? state.staff.lifeguard : undefined)
+      .map(({ model }) => model),
+  );
+  return attracted.map((item) =>
+    guarded.has(item.model)
+      ? { ...item, guarded: true }
+      : { ...item, guarded: false, visitors: Math.round((item.visitors * staffing.unguardedVisitorsPercent) / 100) },
+  );
+}
+
+/** Part de la fréquentation attirée par les attractions ouvertes en ce moment. */
+function openShareOf(state: GameState): number {
+  if (!state.buildings.some(closureOf)) return 1;
+  const { attracted, base } = attendanceOf(state);
+  const open = new Set(state.buildings.filter((building) => !closureOf(building)).map(({ model }) => model));
+  return base === 0 ? 0 : attracted.reduce((sum, { model, visitors }) => sum + (open.has(model) ? visitors : 0), 0) / base;
 }
 
 /** Détail du calcul des visiteurs attendus sur une journée entière. */
@@ -60,7 +83,7 @@ export const expectedVisitors = (state: DeepReadonly<GameState>): number => atte
 
 export function updateArrivals(state: GameState): void {
   if (state.clock.tick > settings.arrivalsStopAtTick) return;
-  const perTick = expectedVisitors(state) / settings.arrivalsStopAtTick;
+  const perTick = (expectedVisitors(state) * openShareOf(state)) / settings.arrivalsStopAtTick;
   if (perTick === 0) return;
   let count = Math.floor(perTick);
   if (nextRandom(state) < perTick - count) count += 1;
@@ -86,7 +109,7 @@ function welcome(state: GameState): void {
   };
   // La visite commence toujours par les vestiaires, les moins chargés s'il y en a plusieurs.
   const occupancy = occupancyOf(state);
-  const rooms = state.buildings.filter(({ model }) => model === "changingRooms");
+  const rooms = state.buildings.filter(({ model }) => model === "changingRooms").filter((building) => !closureOf(building));
   const first = best(rooms, (room) => -waitAt(state, room, occupancy.get(room.id)));
   if (first) walkTo(state, visitor, first);
   state.visitors.push(visitor);
@@ -112,10 +135,11 @@ export function sendEveryoneHome(state: GameState): void {
   state.visitors = [];
 }
 
-/** Un élément vient d'être vendu : ceux qui y étaient ou y allaient cherchent autre chose. */
-export function releaseVisitorsOf(state: GameState, building: number): void {
+/** Un élément ferme ou vient d'être vendu : ceux qui y étaient ou y allaient cherchent autre chose. */
+export function evacuate(state: GameState, building: number, react: (visitor: Visitor) => void = () => {}): void {
   for (const visitor of state.visitors) {
     if ("building" in visitor.activity && visitor.activity.building === building) {
+      if (visitor.activity.kind !== "walking") react(visitor);
       visitor.activity = { kind: "idle" };
     }
   }
@@ -146,9 +170,10 @@ export function setVariable(state: GameState, variable: Variable, on: boolean): 
   if (need && !on) for (const visitor of state.visitors) visitor.needs[need] = 0;
 }
 
-function suffer(state: GameState, visitor: Visitor, complaint: Complaint, penalty: number): void {
+/** `ticks` : poids de la gêne face aux autres plaintes, en tours. Un incident pèse plus qu'un tour d'attente. */
+export function suffer(state: GameState, visitor: Visitor, complaint: Complaint, penalty: number, ticks = 1): void {
   changeSatisfaction(state, visitor, -penalty);
-  visitor.complaints[complaint] += 1;
+  visitor.complaints[complaint] += ticks;
 }
 
 function act(state: GameState, visitor: Visitor, occupancy: Map<number, Occupancy>): void {
@@ -202,7 +227,7 @@ function choose(state: GameState, visitor: Visitor, occupancy: Map<number, Occup
     (a, b) => visitor.needs[b] - visitor.needs[a],
   );
   for (const need of urgentFirst) {
-    const useful = state.buildings.filter(({ model }) => reliefOf(model)[need] !== undefined);
+    const useful = state.buildings.filter(({ model }) => reliefOf(model)[need] !== undefined).filter((building) => !closureOf(building));
     const target = pick(state, useful, (building) => {
       const relief = Math.min(visitor.needs[need], reliefOf(building.model)[need] ?? 0);
       const wait = waitAt(state, building, occupancy.get(building.id));

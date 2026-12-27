@@ -1,7 +1,8 @@
-import { isModelId, maxLevelOf, MIN_LEVEL, NEEDS } from "./catalog.ts";
+import { isAttraction, isModelId, maxLevelOf, MIN_LEVEL, NEEDS } from "./catalog.ts";
 import { isGoalId } from "./goals.ts";
 import { recordOf } from "./history.ts";
 import { isSeed } from "./lib/random.ts";
+import { JOBS, MAX_PER_JOB, noStaff } from "./staff.ts";
 import { resultOf } from "./stats.ts";
 import { allVariablesOn, COMPLAINTS, emptyDay, emptyPlace, PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type Building, type DayRecord, type DayStats, type GameState, type Visitor, VARIABLES } from "./state.ts";
 
@@ -76,7 +77,34 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
   if (current.version === 17) current = { ...current, version: 18, goals: [] };
   // Depuis la version 19, le prix du snack suit l'entrée : le réglage, les budgets et leur plainte disparaissent. L'ancienne vitesse x32 devient x1.
   if (current.version === 18) current = { ...withoutSnackPrice(current), version: 19 };
+  // La version 20 ajoute le personnel, la propreté et les pannes. Le parc reçoit une équipe à sa taille pour continuer comme avant.
+  if (current.version === 19) current = { ...withStaff(current), version: 20 };
   return current;
+}
+
+function withStaff(data: Record<string, unknown>): Record<string, unknown> {
+  const { buildings, today, yesterday, visitors, variables } = data;
+  const list = Array.isArray(buildings) ? buildings.filter(isRecord) : [];
+  const attractions = new Set(list.map(({ model }) => model).filter((model) => isModelId(model) && isAttraction(model))).size;
+  const withComplaints = (item: unknown) =>
+    isRecord(item) && isRecord(item.complaints) ? { ...item, complaints: { ...item.complaints, dirt: 0, breakdown: 0 } } : item;
+  const withDay = (day: unknown) => {
+    const changed = withComplaints(day);
+    if (!isRecord(changed) || !isRecord(changed.places)) return changed;
+    const places = Object.entries(changed.places).map(([id, place]) => [id, isRecord(place) ? { ...place, dirtyTicks: 0, brokenTicks: 0 } : place]);
+    return { ...changed, places: Object.fromEntries(places), staff: noStaff(), work: noStaff() };
+  };
+  return {
+    ...data,
+    staff: { lifeguard: attractions, cleaner: Math.ceil(list.length / 4), technician: Math.floor(attractions / 3) },
+    buildings: Array.isArray(buildings)
+      ? buildings.map((item) => (isRecord(item) ? { ...item, cleanliness: 100, tooDirty: false, wear: 0, repairTicks: null } : item))
+      : buildings,
+    today: withDay(today),
+    yesterday: withDay(yesterday),
+    visitors: Array.isArray(visitors) ? visitors.map(withComplaints) : visitors,
+    variables: isRecord(variables) ? { ...variables, lifeguards: true, cleanliness: true, breakdowns: true } : variables,
+  };
 }
 
 function withoutEntryPrice(finance: unknown): unknown {
@@ -196,6 +224,7 @@ function isGameState(data: Record<string, unknown>): data is GameState {
     data.history.length === closedDaysOf(clock) &&
     data.history.every(isDayRecord) &&
     areGoals(data.goals) &&
+    hasAll(data.staff, JOBS, (count) => isCount(count) && (count as number) <= MAX_PER_JOB) &&
     hasAll(variables, VARIABLES, (value) => typeof value === "boolean")
   );
 }
@@ -208,7 +237,7 @@ const hasAll = (value: unknown, keys: readonly string[], check: (item: unknown) 
   isRecord(value) && keys.every((key) => check(value[key]));
 
 function isDayStats(value: unknown): value is DayStats {
-  return hasDayFigures(value) && isRecord(value.places) && Object.values(value.places).every(isPlace);
+  return hasDayFigures(value) && isRecord(value.places) && Object.values(value.places).every(isPlace) && hasAll(value.staff, JOBS, isCount) && hasAll(value.work, JOBS, isCount);
 }
 
 const isDayRecord = (value: unknown) =>
@@ -270,6 +299,8 @@ function areBuildings(list: unknown, nextId: number): list is Building[] {
     const { id, level } = item as { id: number; level: number };
     if (!Number.isSafeInteger(id) || id <= previous) return false;
     if (!Number.isInteger(level) || level < MIN_LEVEL || level > maxLevelOf(item.model)) return false;
+    if (!isLevel(item.cleanliness) || !isLevel(item.wear) || typeof item.tooDirty !== "boolean") return false;
+    if (item.repairTicks !== null && !(isCount(item.repairTicks) && isAttraction(item.model))) return false;
     previous = id;
   }
   return nextId > previous;

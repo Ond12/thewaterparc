@@ -5,3 +5,9 @@ import { GameSession } from "../src/core/session.ts";
 export function startWithoutGoals(seed: number): GameSession {
   return GameSession.load(JSON.stringify({ ...GameSession.create(seed).state, goals: GOALS }));
 }
+
+/** Coupe le personnel, la propreté et les pannes, pour tester le reste sans eux. */
+export function withoutUpkeep(session: GameSession): GameSession {
+  for (const variable of ["lifeguards", "cleanliness", "breakdowns"] as const) session.admin({ type: "setVariable", variable, on: false });
+  return session;
+}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ATTRACTIONS, maxLevelOf, priceOf, resaleValueOf, SERVICES, statsOf, upgradePriceOf, visitorsOf, type ModelId } from "../src/core/catalog.ts";
 import type { GameEvent } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
-import { TICK_MS } from "../src/core/state.ts";
+import { newBuilding, TICK_MS } from "../src/core/state.ts";
 import { startWithoutGoals } from "./helpers.ts";
 
 const START = 30_000;
@@ -25,7 +25,7 @@ describe("achat", () => {
   it("ajoute l'élément au niveau 0 et retire son prix", () => {
     const { session, events, build, cash } = start();
     expect(build("paddlingPool")).toEqual({ ok: true });
-    expect(session.state.buildings).toEqual([{ id: 1, model: "paddlingPool", level: 0 }]);
+    expect(session.state.buildings).toEqual([newBuilding(1, "paddlingPool", 0)]);
     expect(cash()).toBe(START - 10_800);
     expect(events).toEqual([{ type: "built", building: 1, model: "paddlingPool", costCents: 10_800 }]);
   });
@@ -96,10 +96,10 @@ describe("amélioration", () => {
 
   it("augmente la capacité et le coût par jour", () => {
     expect([0, 1, 2, 3].map((level) => statsOf("lazyRiver", level))).toEqual([
-      { capacity: 11, dailyCostCents: 1_080 },
-      { capacity: 16, dailyCostCents: 1_350 },
-      { capacity: 21, dailyCostCents: 1_620 },
-      { capacity: 26, dailyCostCents: 1_890 },
+      { capacity: 11, dailyCostCents: 864 },
+      { capacity: 16, dailyCostCents: 1_080 },
+      { capacity: 21, dailyCostCents: 1_296 },
+      { capacity: 26, dailyCostCents: 1_512 },
     ]);
   });
 
@@ -190,7 +190,7 @@ describe("journée", () => {
     expect(cash()).toBe(0);
     session.advance(5000 * TICK_MS);
     expect(cash()).toBe(0);
-    expect(events.at(-1)).toMatchObject({ type: "dayEnded", report: { day: 1, dailyCostCents: 0, fullCostCents: 288 } });
+    expect(events.at(-1)).toMatchObject({ type: "dayEnded", report: { day: 1, dailyCostCents: 0, fullCostCents: 232 } });
   });
 
   it("permet d'acheter pendant la pause", () => {

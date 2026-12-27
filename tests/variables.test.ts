@@ -99,6 +99,7 @@ it("files coupées : personne n'attend, et la capacité s'applique de nouveau un
 it("effet de la note coupé : la fréquentation ne suit plus la note", () => {
   const session = openPark();
   session.admin({ type: "finishDay" });
+  set(session, "lifeguards", false);
   set(session, "reputation", false);
   const neutral = expectedVisitors(session.state);
   set(session, "reputation", true);

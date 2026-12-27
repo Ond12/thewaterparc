@@ -1,0 +1,108 @@
+import settings from "../../catalog/maintenance.json" with { type: "json" };
+import { isAttraction, statsOf } from "../catalog.ts";
+import type { Emit } from "../events.ts";
+import { nextRandom } from "../lib/random.ts";
+import { closureOf, placeOf } from "../places.ts";
+import type { Building, GameState, Visitor } from "../state.ts";
+import { evacuate, suffer } from "./visitors.ts";
+
+/** Un tour d'entretien : pannes, réparations, puis nettoyage. */
+export function updateMaintenance(state: GameState, emit: Emit): void {
+  const closedBefore = new Set(state.buildings.filter(closureOf).map(({ id }) => id));
+  if (state.variables.breakdowns) drawBreakdowns(state, emit);
+  sendTechnicians(state);
+  sendCleaners(state);
+  for (const building of state.buildings) {
+    const closure = closureOf(building);
+    if (closure === "broken") placeOf(state, building.id).brokenTicks += 1;
+    if (closure === "dirty") placeOf(state, building.id).dirtyTicks += 1;
+    if (!closure && closedBefore.has(building.id)) emit({ type: "reopened", building: building.id, model: building.model });
+  }
+}
+
+function drawBreakdowns(state: GameState, emit: Emit): void {
+  for (const building of state.buildings) {
+    if (building.repairTicks !== null || building.wear === 0) continue;
+    if (nextRandom(state) < breakdownRiskOf(building.wear)) breakDown(state, building, emit);
+  }
+}
+
+/** Risque de panne à chaque tour : très faible au début, il monte de plus en plus vite avec l'usure. */
+export const breakdownRiskOf = (wear: number): number => (wear / 100) ** 2 * settings.maxBreakdownPerTick;
+
+export function breakDown(state: GameState, building: Building, emit: Emit): void {
+  building.repairTicks = settings.repairTicks;
+  evacuate(state, building.id, (visitor) => suffer(state, visitor, "breakdown", settings.breakdownPenalty, settings.breakdownWeightTicks));
+  emit({ type: "closed", building: building.id, model: building.model, cause: "broken" });
+}
+
+/** Un technicien par panne, la plus avancée d'abord. Les autres entretiennent les attractions les plus usées. */
+function sendTechnicians(state: GameState): void {
+  let free = state.staff.technician;
+  const broken = state.buildings.filter((building) => building.repairTicks !== null);
+  broken.sort((a, b) => a.repairTicks! - b.repairTicks! || a.id - b.id);
+  for (const building of broken.slice(0, free)) {
+    building.repairTicks! -= 1;
+    if (building.repairTicks! <= 0) repair(building);
+  }
+  free -= Math.min(free, broken.length);
+  const worn = state.buildings.filter(({ repairTicks, wear }) => repairTicks === null && wear > settings.upkeepAboveWear);
+  worn.sort((a, b) => b.wear - a.wear || a.id - b.id);
+  for (const building of worn.slice(0, free)) building.wear = Math.max(0, building.wear - settings.upkeepPerTick);
+  state.today.work.technician += Math.min(state.staff.technician, broken.length + worn.length);
+}
+
+function repair(building: Building): void {
+  building.repairTicks = null;
+  building.wear = 0;
+}
+
+/** Chaque agent va au plus sale. */
+function sendCleaners(state: GameState): void {
+  const dirty = state.buildings.filter(({ cleanliness }) => cleanliness < settings.cleanBelow);
+  dirty.sort((a, b) => a.cleanliness - b.cleanliness || a.id - b.id);
+  for (const building of dirty.slice(0, state.staff.cleaner)) {
+    building.cleanliness += settings.cleaningPerTick;
+    if (building.cleanliness >= settings.reopenAt) building.tooDirty = false;
+  }
+  state.today.work.cleaner += Math.min(state.staff.cleaner, dirty.length);
+}
+
+/** Une utilisation salit et use l'élément. Avec plus de places, chaque visite se voit moins. */
+export function wearOut(state: GameState, building: Building, emit: Emit): void {
+  const { capacity } = statsOf(building.model, building.level);
+  if (state.variables.breakdowns && isAttraction(building.model)) {
+    building.wear = Math.min(100, building.wear + settings.wearPerUse / capacity);
+  }
+  if (state.variables.cleanliness) soil(state, building, settings.dirtPerUse / capacity, emit);
+}
+
+export function soil(state: GameState, building: Building, dirt: number, emit: Emit): void {
+  building.cleanliness = Math.max(0, building.cleanliness - dirt);
+  if (building.tooDirty || building.cleanliness >= settings.closeBelow) return;
+  building.tooDirty = true;
+  evacuate(state, building.id, (visitor) => suffer(state, visitor, "dirt", settings.unpleasantPenalty, settings.unpleasantWeightTicks));
+  emit({ type: "closed", building: building.id, model: building.model, cause: "dirty" });
+}
+
+/** Un lieu mal tenu déplaît à ceux qui l'utilisent. */
+export function dislikeDirt(state: GameState, visitor: Visitor, { cleanliness }: Building): void {
+  if (cleanliness < settings.unpleasantBelow) suffer(state, visitor, "dirt", settings.unpleasantPenalty, settings.unpleasantWeightTicks);
+}
+
+/** Chaque nuit, une équipe extérieure répare tout et nettoie en partie : même sans personnel, tout rouvre le matin. */
+export function restoreOvernight(state: GameState): void {
+  for (const building of state.buildings) {
+    if (building.repairTicks !== null) repair(building);
+    building.cleanliness += ((100 - building.cleanliness) * settings.nightCleaningPercent) / 100;
+    building.tooDirty = false;
+  }
+}
+
+/** Variable coupée : tout redevient neuf aussitôt. */
+export function clearMaintenance(state: GameState, variable: "cleanliness" | "breakdowns"): void {
+  for (const building of state.buildings) {
+    if (variable === "breakdowns") repair(building);
+    else Object.assign(building, { cleanliness: 100, tooDirty: false });
+  }
+}

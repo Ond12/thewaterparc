@@ -4,8 +4,10 @@ import type { ModelId, Need } from "../core/catalog.ts";
 import type { PeriodUnit } from "../core/history.ts";
 import type { AwayReport, DayReport, GameEvent } from "../core/events.ts";
 import { goalOf, goalProgressOf, type GoalId } from "../core/goals.ts";
+import type { StaffAdvice } from "../core/staffing.ts";
+import type { Job } from "../core/staff.ts";
 import type { NextPurchase } from "../core/next.ts";
-import type { PlaceReport, PlaceStatus } from "../core/places.ts";
+import type { Closure, PlaceReport, PlaceStatus } from "../core/places.ts";
 import type { SaveProblem } from "../core/save.ts";
 import { type Activity, type Complaint, type DeepReadonly, type GameState, type Phase, type Variable } from "../core/state.ts";
 
@@ -30,11 +32,26 @@ export const models: Record<ModelId, string> = {
   snackBar: "Snack",
 };
 
+export const jobs: Record<Job, { one: string; many: string; role: string }> = {
+  lifeguard: { one: "Maître-nageur", many: "Maîtres-nageurs", role: "chacun surveille une attraction, qui attire alors plus de monde" },
+  cleaner: { one: "Agent d'entretien", many: "Agents d'entretien", role: "chacun nettoie l'endroit le plus sale" },
+  technician: { one: "Technicien", many: "Techniciens", role: "chacun répare une panne, sinon entretient l'attraction la plus usée" },
+};
+
+/** « en panne » ou « trop sale », après le mot « fermé ». */
+export const closures: Record<Closure, string> = { broken: "en panne", dirty: "trop sale" };
+
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
 export function findVariable(name: string): Variable | null {
   const entries = Object.entries(variables) as [Variable, { name: string }][];
   return entries.find(([, label]) => plain(label.name) === plain(name))?.[0] ?? null;
+}
+
+/** Retrouve un métier par son nom, au singulier ou au pluriel. */
+export function findJob(name: string): Job | null {
+  const entries = Object.entries(jobs) as [Job, { one: string; many: string }][];
+  return entries.find(([, { one, many }]) => [one, many].some((label) => plain(label) === plain(name)))?.[0] ?? null;
 }
 
 /** Retrouve un modèle par son nom, sans tenir compte des accents ni des majuscules. */
@@ -54,6 +71,12 @@ export const refusals: Record<RefusalReason, string> = {
   maxLevel: "Cet élément est déjà au niveau maximum.",
   notEnoughCash: "Il n'y a pas assez d'argent.",
   unknownVariable: "Variable inconnue : tapez « variables » pour voir la liste.",
+  unknownJob: "Ce métier n'existe pas : tapez « personnel » pour voir la liste.",
+  staffFull: "Il y a déjà le maximum d'employés pour ce métier.",
+  nobodyToFire: "Il n'y a personne à renvoyer pour ce métier.",
+  alreadyClosed: "Cet élément est déjà fermé.",
+  neverBreaks: "Un service ne tombe jamais en panne.",
+  variableOff: "Cette variable est coupée : activez-la d'abord.",
 };
 
 export const saveProblems: Record<SaveProblem, string> = {
@@ -79,7 +102,7 @@ export const placeStatuses: Record<PlaceStatus, string> = {
 };
 
 const decimal = (value: number, digits = 1) => value.toLocaleString("fr-FR", { maximumFractionDigits: digits });
-const percent = (value: number) => `${decimal(value, 0)} %`;
+const percent = (value: number) => `${decimal(value, 0)} %`;
 const count = (value: number, unit: string) => `${value} ${unit}${value > 1 ? "s" : ""}`;
 /** Durée dans le parc, où une journée va de 9 h à 19 h : « 12 min » ou « 2 h 15 min ». */
 export function formatWait(ticks: number): string {
@@ -114,6 +137,7 @@ export const placeRows: { label: string; hint: string; value: (report: DeepReado
   { label: "File maximum", hint: "Le plus de personnes en attente en même temps", value: ({ longestQueue }) => count(longestQueue, "personne") },
   { label: "Temps avec une file", hint: "Part de la journée où quelqu'un attend", value: ({ queuePercent }) => percent(queuePercent) },
   { label: "Abandons", hint: "Visiteurs partis de la file, lassés d'attendre", value: ({ gaveUp }) => String(gaveUp) },
+  { label: "Temps fermé", hint: "Part de la journée en panne ou trop sale", value: ({ closedPercent }) => percent(closedPercent) },
 ];
 
 const needOff = "Reste à 0 : plus de plainte, et plus personne ne cherche à le satisfaire.";
@@ -127,6 +151,9 @@ export const variables: Record<Variable, { name: string; whenOff: string }> = {
   queues: { name: "Files d'attente", whenOff: "Tout le monde entre aussitôt, même au-delà des places." },
   walking: { name: "Temps de marche", whenOff: "Les visiteurs vont d'un lieu à l'autre sans délai." },
   reputation: { name: "Effet de la note", whenOff: "La note du parc ne change plus le nombre de visiteurs." },
+  lifeguards: { name: "Surveillance", whenOff: "Les attractions attirent autant de monde sans maître-nageur." },
+  cleanliness: { name: "Propreté", whenOff: "Tout redevient propre et le reste." },
+  breakdowns: { name: "Pannes", whenOff: "Tout est réparé, plus rien ne s'use." },
 };
 
 /** Ce que fait un visiteur, avec le nom du lieu quand il y en a un. */
@@ -153,6 +180,8 @@ export const complaints: Record<Complaint, string> = {
   rest: "pas d'endroit pour se reposer",
   hygiene: "pas de toilettes disponibles",
   queue: "trop d'attente",
+  dirt: "trop de saleté",
+  breakdown: "une attraction en panne",
 };
 
 export const formatRating = (rating: number | null): string =>
@@ -182,6 +211,8 @@ export function describeGoal(id: GoalId): string {
   switch (goal.kind) {
     case "own":
       return `Acheter : ${models[goal.model]}`;
+    case "hire":
+      return `Embaucher : ${jobs[goal.job].one}`;
     case "attractions":
       return goal.count === 1 ? "Acheter une attraction" : `Avoir ${goal.count} attractions différentes`;
     case "level":
@@ -210,6 +241,28 @@ export function describeGoalProgress(state: DeepReadonly<GameState>, id: GoalId)
   // Arrondi vers le bas : une note de 2,96 ne doit pas s'afficher comme un 3 déjà atteint.
   return target === 1 ? "" : `${decimal(Math.floor(value * 10) / 10)} sur ${decimal(target)}`;
 }
+
+/** Ce qui manque ou ce qui est de trop dans l'équipe, en une phrase. */
+export function describeAdvice({ reason, count: number }: StaffAdvice): string {
+  const places = (unit: string) => count(number, unit);
+  switch (reason) {
+    case "unguarded":
+      return `Il en manque : ${places("attraction")} sans surveillance`;
+    case "spare":
+      return `${number} de trop : une seule personne par attraction suffit`;
+    case "dirty":
+      return `Il en manque : ${places("fermeture")} pour saleté`;
+    case "broken":
+      return `Il en manque : ${places("attraction")} en panne`;
+  }
+}
+
+/** Occupation d'un métier : attractions surveillées, ou part du temps de travail. */
+export const describeWork = (percentBusy: number | null): string =>
+  percentBusy === null ? "" : `occupés ${percent(percentBusy)} du temps`;
+
+export const describeCondition = ({ cleanliness, wear }: { cleanliness: number; wear: number }, wears: boolean): string =>
+  `propreté ${percent(cleanliness)}${wears ? ` · usure ${percent(wear)}` : ""}`;
 
 const describePurchase = ({ model, building, level }: NextPurchase) =>
   building === null ? models[model] : `${models[model]} niveau ${level}`;
@@ -262,6 +315,14 @@ export function describeEvent(event: GameEvent): string {
       return `Amélioration : ${models[event.model]} n° ${event.building} passe au niveau ${event.level}, ${formatMoney(event.costCents)}.`;
     case "sold":
       return `Vente : ${models[event.model]} n° ${event.building}, ${formatMoney(event.refundCents)} récupérés${event.aidCents > 0 ? `, plus une aide de ${formatMoney(event.aidCents)} pour pouvoir rouvrir` : ""}.`;
+    case "hired":
+      return `Embauche : ${jobs[event.job].one}, ${event.count} en tout.`;
+    case "fired":
+      return `Renvoi : ${jobs[event.job].one}, ${event.count} en tout.`;
+    case "closed":
+      return `Fermé : ${models[event.model]} n° ${event.building}, ${closures[event.cause]}.`;
+    case "reopened":
+      return `Rouvert : ${models[event.model]} n° ${event.building}.`;
     case "goalReached":
       return describeRewards([event]);
     case "cameBack":

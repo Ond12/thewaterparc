@@ -1,0 +1,10 @@
+{
+  "jobs": {
+    "lifeguard": { "wagePercent": 200 },
+    "cleaner": { "wagePercent": 150 },
+    "technician": { "wagePercent": 230 }
+  },
+  "maxPerJob": 99,
+  "unguardedVisitorsPercent": 70,
+  "attractionsPerTechnician": 3
+}

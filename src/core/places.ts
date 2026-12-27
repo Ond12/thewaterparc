@@ -7,6 +7,12 @@ export function placeOf(state: GameState, building: number): PlaceStats {
   return (state.today.places[building] ??= emptyPlace());
 }
 
+export type Closure = "broken" | "dirty";
+
+/** Pourquoi un élément est fermé, ou null s'il est ouvert. La panne passe avant la saleté. */
+export const closureOf = ({ repairTicks, tooDirty }: DeepReadonly<Building>): Closure | null =>
+  repairTicks !== null ? "broken" : tooDirty ? "dirty" : null;
+
 /** Bloquant : on attend trop. Chargé : souvent une file. Peu utilisé : presque vide. */
 export type PlaceStatus = "blocked" | "busy" | "smooth" | "quiet";
 
@@ -23,6 +29,8 @@ export type PlaceReport = {
   queuePercent: number;
   gaveUp: number;
   incomeCents: number;
+  /** Part de la journée où l'élément était fermé, sale ou en panne. */
+  closedPercent: number;
   status: PlaceStatus;
 };
 
@@ -45,6 +53,7 @@ export function reportOf(state: ReadState, day: DeepReadonly<DayStats> | null, b
     queuePercent: (100 * place.queueTicks) / place.openTicks,
     gaveUp: place.gaveUp,
     incomeCents: place.incomeCents,
+    closedPercent: (100 * (place.dirtyTicks + place.brokenTicks)) / (place.openTicks + place.dirtyTicks + place.brokenTicks),
   };
   return { ...figures, status: statusOf(figures) };
 }

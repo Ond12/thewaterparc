@@ -1,5 +1,7 @@
 import type { ModelId } from "./catalog.ts";
 import type { GoalId } from "./goals.ts";
+import type { Closure } from "./places.ts";
+import type { Job } from "./staff.ts";
 import type { Complaint } from "./state.ts";
 
 export type DayReport = {
@@ -32,6 +34,10 @@ export type GameEvent =
   | { type: "built"; building: number; model: ModelId; costCents: number }
   | { type: "upgraded"; building: number; model: ModelId; level: number; costCents: number }
   | { type: "sold"; building: number; model: ModelId; refundCents: number; aidCents: number }
+  | { type: "hired"; job: Job; count: number }
+  | { type: "fired"; job: Job; count: number }
+  | { type: "closed"; building: number; model: ModelId; cause: Closure }
+  | { type: "reopened"; building: number; model: ModelId }
   | { type: "goalReached"; goal: GoalId; rewardCents: number }
   | { type: "cameBack"; report: AwayReport };
 

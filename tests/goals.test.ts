@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import { GOALS, goalOf, goalProgressOf, pendingGoalsOf } from "../src/core/goals.ts";
 import type { GameEvent } from "../src/core/events.ts";
+import { withoutUpkeep } from "./helpers.ts";
+import { JOBS } from "../src/core/staff.ts";
 import { GameSession } from "../src/core/session.ts";
 import { TICK_MS } from "../src/core/state.ts";
 import { incomeOf, resultOf } from "../src/core/stats.ts";
@@ -49,6 +51,7 @@ it("les visiteurs comptent depuis le début de la partie, sans compter deux fois
 it("la récompense reste en dehors des recettes et du gain du jour", () => {
   const { session, cash } = start();
   for (const model of ["changingRooms", "paddlingPool"] as const) session.dispatch({ type: "build", model });
+  withoutUpkeep(session);
   const before = cash();
   const paidBefore = session.state.goals.length;
   session.dispatch({ type: "startDay" });
@@ -68,6 +71,7 @@ it("tous les objectifs peuvent être atteints", () => {
     session.dispatch({ type: "build", model });
     for (let level = 0; level < 3; level++) session.dispatch({ type: "upgrade", building: i + 1 });
   });
+  for (const job of JOBS) for (let i = 0; i < 6; i++) session.dispatch({ type: "hire", job });
   for (let day = 0; day < 8 && pendingGoalsOf(session.state).length > 0; day++) {
     session.dispatch({ type: "startDay" });
     session.admin({ type: "finishDay" });

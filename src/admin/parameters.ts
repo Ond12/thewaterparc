@@ -1,14 +1,19 @@
 import thresholds from "../catalog/analysis.json" with { type: "json" };
 import balance from "../catalog/balance.json" with { type: "json" };
+import maintenance from "../catalog/maintenance.json" with { type: "json" };
+import staffing from "../catalog/staff.json" with { type: "json" };
 import settings from "../catalog/visitors.json" with { type: "json" };
 import { ATTRACTIONS, MIN_LEVEL, NEEDS, prestigeOf, priceOf, reliefOf, satisfactionFactorOf, SERVICES, statsOf, TOP_LEVEL, useTicksOf, visitorsOf, type ModelId } from "../core/catalog.ts";
 import { forecastOf } from "../core/forecast.ts";
 import { GOALS, goalOf } from "../core/goals.ts";
 import { reputationFactorOf } from "../core/reputation.ts";
 import { TICK_MS, type DeepReadonly, type GameState } from "../core/state.ts";
-import { cappedCostsOf, dailyCostsOf } from "../core/systems/finance.ts";
+import { buildingCostsOf, wagesOf } from "../core/costs.ts";
+import { JOBS, wageOf } from "../core/staff.ts";
+import { cappedCostsOf } from "../core/systems/finance.ts";
+import { breakdownRiskOf } from "../core/systems/maintenance.ts";
 import { attendanceOf, snackPriceOf } from "../core/systems/visitors.ts";
-import { describeGoal, formatClock, formatFactor, formatMoneyShort as formatMoney, formatWait, models, needs, placeStatuses } from "../text/fr.ts";
+import { describeGoal, formatClock, formatFactor, formatMoneyShort as formatMoney, formatWait, jobs, models, needs, placeStatuses } from "../text/fr.ts";
 
 type Row = [label: string, ...values: string[]];
 
@@ -47,7 +52,7 @@ function table(title: string, head: string[], rows: Row[], note?: string): HTMLE
 function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
   const { attracted, base, prestige, entryPriceCents, rating, reputationFactor, expected } = attendanceOf(state);
   const income = expected * entryPriceCents;
-  const fullCosts = dailyCostsOf(state);
+  const fullCosts = buildingCostsOf(state) + wagesOf(state);
   const costs = cappedCostsOf(fullCosts, income);
   const { neutralRating, perStar, days } = settings.reputation;
   const ratingDetail = !state.variables.reputation
@@ -59,12 +64,12 @@ function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
     "Calcul de votre parc",
     ["Étape", "Calcul", "Résultat"],
     [
-      ["Visiteurs attirés", attracted.map(({ model, visitors }) => `${models[model]} ${number(visitors)}`).join(" + ") || "aucune attraction", number(base)],
+      ["Visiteurs attirés", attracted.map(({ model, visitors, guarded }) => `${models[model]} ${number(visitors)}${guarded ? "" : " (sans surveillance)"}`).join(" + ") || "aucune attraction", number(base)],
       ["Effet de la note", ratingDetail, `× ${number(reputationFactor)}`],
       ["Visiteurs attendus", `${number(base)} × ${number(reputationFactor)}`, number(expected)],
       ["Prix d'entrée", `${formatMoney(balance.entryPriceCents)} × prestige ${formatFactor(prestige)}`, formatMoney(entryPriceCents)],
       ["Entrées prévues", `${number(expected)} × ${formatMoney(entryPriceCents)}`, formatMoney(income)],
-      ["Coûts du jour", "somme des installations", `− ${formatMoney(fullCosts)}`],
+      ["Coûts du jour", `installations ${formatMoney(buildingCostsOf(state))} + salaires ${formatMoney(wagesOf(state))}`, `− ${formatMoney(fullCosts)}`],
       ["Coûts payés", `au plus ${balance.maxCostPercent} % des recettes`, `− ${formatMoney(costs)}`],
       ["Gain prévu", "par jour, sans compter le snack", formatMoney(income - costs)],
     ],
@@ -96,6 +101,7 @@ function catalogTable(): HTMLElement {
 
 /** Tout ce que le moteur utilise pour ses calculs, lu directement dans les fichiers du catalogue. */
 export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[] {
+  const { entryPriceCents } = attendanceOf(state);
   return [
     liveCalculation(state),
     catalogTable(),
@@ -182,6 +188,42 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
       `Calculé sur la veille pendant les ${formatWait(thresholds.minTicks)} qui suivent l'ouverture.`,
     ),
     table(
+      "Personnel",
+      ["Métier", "Salaire", "Par jour"],
+      JOBS.map((job) => [
+        jobs[job].one,
+        `${formatFactor(staffing.jobs[job].wagePercent / 100)} × l'entrée`,
+        formatMoney(wageOf(job, entryPriceCents)),
+      ]),
+      `${JOBS.map((job) => `${jobs[job].one} : ${jobs[job].role}.`).join(" ")} Sans maître-nageur, une attraction attire ${100 - staffing.unguardedVisitorsPercent} % de visiteurs en moins. Embaucher ne coûte rien, mais une journée commencée est due. Les salaires comptent dans les coûts du jour, donc dans leur limite. Au plus ${staffing.maxPerJob} employés par métier.`,
+    ),
+    table(
+      "Propreté, de 0 à 100",
+      [],
+      [
+        ["Perte par utilisation", `${number(maintenance.dirtPerUse)} ÷ nombre de places`],
+        ["Un lieu déplaît sous", `${maintenance.unpleasantBelow}, −${maintenance.unpleasantPenalty} de satisfaction par passage, plainte comptée comme ${formatWait(maintenance.unpleasantWeightTicks)} de gêne`],
+        ["Fermeture sous", number(maintenance.closeBelow)],
+        ["Réouverture à partir de", number(maintenance.reopenAt)],
+        ["Un agent nettoie", `+${perMinute(maintenance.cleaningPerTick)}, sous ${maintenance.cleanBelow}`],
+        ["Chaque nuit", `${maintenance.nightCleaningPercent} % de la saleté disparaît, tout rouvre`],
+      ],
+      "Chaque agent va à l'endroit le plus sale. Les services se salissent aussi.",
+    ),
+    table(
+      "Pannes des attractions",
+      [],
+      [
+        ["Usure par utilisation", `${number(maintenance.wearPerUse)} ÷ nombre de places`],
+        ["Risque de panne, sur une journée entière", [20, 50, 100].map((wear) => `${number(Math.round(1000 * (1 - (1 - breakdownRiskOf(wear)) ** balance.ticksPerDay)) / 10)} % à ${wear} d'usure`).join(", ")],
+        ["Réparation par un technicien", `${formatWait(maintenance.repairTicks)}, usure remise à 0`],
+        ["Entretien par un technicien", `−${perMinute(maintenance.upkeepPerTick)} d'usure, au-dessus de ${maintenance.upkeepAboveWear}`],
+        ["Visiteurs présents lors d'une panne", `−${maintenance.breakdownPenalty} de satisfaction, plainte comptée comme ${formatWait(maintenance.breakdownWeightTicks)} de gêne`],
+        ["Sans technicien", "réparée pendant la nuit"],
+      ],
+      "Une attraction fermée n'attire plus personne tant qu'elle n'a pas rouvert.",
+    ),
+    table(
       "Objectifs",
       ["Objectif", "Récompense", "État"],
       GOALS.map((id) => [describeGoal(id), formatMoney(goalOf(id).rewardCents), state.goals.includes(id) ? "atteint ✓" : "à faire"]),
@@ -196,7 +238,7 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
         ["Durée maximum", "aucune"],
         ["Gain par jour", formatMoney(forecastOf(state).gainCents)],
       ],
-      "Entrées attendues et snack au rythme du dernier jour terminé, moins les coûts payés. Le numéro du jour, l'historique et les objectifs ne bougent pas. Compte aussi quand l'onglet est caché ou l'ordinateur en veille.",
+      "Entrées attendues, fermetures et snack comme le dernier jour terminé, moins les coûts payés. Le numéro du jour, l'historique et les objectifs ne bougent pas. Compte aussi quand l'onglet est caché ou l'ordinateur en veille.",
     ),
     table(
       "Départ et journée",

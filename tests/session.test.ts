@@ -34,7 +34,7 @@ describe("horloge", () => {
     expect(session.state.clock.tick).toBe(0);
   });
 
-  it("termine une journée en 3 minutes à vitesse normale", () => {
+  it("termine une journée en 1 800 tours", () => {
     const { session, events } = openPark();
     session.advance(DAY_MS - 1);
     expect(session.state.clock.phase).toBe("open");
@@ -44,7 +44,7 @@ describe("horloge", () => {
       { type: "dayStarted", day: 1 },
       {
         type: "dayEnded",
-        report: { day: 1, visitors: 0, averageRating: null, mainComplaint: null, incomeCents: 0, dailyCostCents: 0, fullCostCents: 180 },
+        report: { day: 1, visitors: 0, averageRating: null, mainComplaint: null, incomeCents: 0, dailyCostCents: 0, fullCostCents: 144 },
       },
     ]);
   });

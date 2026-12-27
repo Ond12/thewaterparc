@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ATTRACTIONS, statsOf, visitorsOf, type ModelId } from "../src/core/catalog.ts";
 import { GameSession } from "../src/core/session.ts";
 import { TICK_MS } from "../src/core/state.ts";
-import { dailyCostsOf } from "../src/core/systems/finance.ts";
+import { dailyCostsOf } from "../src/core/costs.ts";
 import { attendanceOf, entryPriceOf, snackPriceOf } from "../src/core/systems/visitors.ts";
 
 function park(levels: Partial<Record<ModelId, number>>) {

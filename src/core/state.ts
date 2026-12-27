@@ -2,8 +2,9 @@ import balance from "../catalog/balance.json" with { type: "json" };
 import { NEEDS, type ModelId, type Need } from "./catalog.ts";
 import type { GoalId } from "./goals.ts";
 import { isSeed } from "./lib/random.ts";
+import { noStaff, type Staff } from "./staff.ts";
 
-export const SAVE_VERSION = 19;
+export const SAVE_VERSION = 20;
 /** Durée réelle d'un tour à la vitesse normale : une journée dure 5,6 secondes. */
 export const TICK_MS = 3.125;
 export const TICKS_PER_DAY = balance.ticksPerDay;
@@ -19,7 +20,26 @@ export type Building = {
   model: ModelId;
   /** De `MIN_LEVEL` à `maxLevelOf(model)`. */
   level: number;
+  /** De 0 à 100 (impeccable). */
+  cleanliness: number;
+  /** Fermé pour saleté, jusqu'à ce qu'il soit assez propre. */
+  tooDirty: boolean;
+  /** De 0 (neuf) à 100. Une attraction usée risque la panne. */
+  wear: number;
+  /** Travail restant pour réparer la panne, ou null si tout marche. */
+  repairTicks: number | null;
 };
+
+/** Un élément neuf. */
+export const newBuilding = (id: number, model: ModelId, level: number): Building => ({
+  id,
+  model,
+  level,
+  cleanliness: 100,
+  tooDirty: false,
+  wear: 0,
+  repairTicks: null,
+});
 
 /** Ce que fait un visiteur. Les files et les places occupées se déduisent d'ici, sans copie ailleurs. */
 export type Activity =
@@ -30,7 +50,7 @@ export type Activity =
   | { kind: "strolling"; ticksLeft: number }
   | { kind: "leaving"; ticksLeft: number };
 
-export const COMPLAINTS = [...NEEDS, "queue"] as const;
+export const COMPLAINTS = [...NEEDS, "queue", "dirt", "breakdown"] as const;
 export type Complaint = (typeof COMPLAINTS)[number];
 
 export type Visitor = {
@@ -49,7 +69,7 @@ export type Visitor = {
 };
 
 /** Ce que le panneau admin peut couper chez les visiteurs, pour tester chaque variable séparément. */
-export const VARIABLES = ["satisfaction", ...NEEDS, "queues", "walking", "reputation"] as const;
+export const VARIABLES = ["satisfaction", ...NEEDS, "queues", "walking", "reputation", "lifeguards", "cleanliness", "breakdowns"] as const;
 export type Variable = (typeof VARIABLES)[number];
 
 export const allVariablesOn = (): Record<Variable, boolean> => ({
@@ -61,6 +81,9 @@ export const allVariablesOn = (): Record<Variable, boolean> => ({
   queues: true,
   walking: true,
   reputation: true,
+  lifeguards: true,
+  cleanliness: true,
+  breakdowns: true,
 });
 
 /** Ce qui s'est passé dans un élément du parc pendant une journée. Les durées sont en tours. */
@@ -79,6 +102,9 @@ export type PlaceStats = {
   usedTicks: number;
   seatTicks: number;
   incomeCents: number;
+  /** Tours de fermeture, selon la cause. */
+  dirtyTicks: number;
+  brokenTicks: number;
 };
 
 export const emptyPlace = (): PlaceStats => ({
@@ -92,6 +118,8 @@ export const emptyPlace = (): PlaceStats => ({
   usedTicks: 0,
   seatTicks: 0,
   incomeCents: 0,
+  dirtyTicks: 0,
+  brokenTicks: 0,
 });
 
 /** Bilan d'un jour terminé. Null : chiffre inconnu, car le jour a été joué avant qu'on le garde, ou sans aucune note. */
@@ -113,6 +141,10 @@ export type DayStats = {
   complaints: Record<Complaint, number>;
   /** Par numéro d'élément. */
   places: Record<number, PlaceStats>;
+  /** Employés présents ce jour-là, au plus fort de la journée : tous sont payés. */
+  staff: Staff;
+  /** Tours de travail cumulés par métier. La surveillance ne se mesure pas ainsi. */
+  work: Staff;
 };
 
 export const noComplaints = (): Record<Complaint, number> => ({
@@ -121,6 +153,8 @@ export const noComplaints = (): Record<Complaint, number> => ({
   rest: 0,
   hygiene: 0,
   queue: 0,
+  dirt: 0,
+  breakdown: 0,
 });
 
 export const emptyDay = (): DayStats => ({
@@ -132,6 +166,8 @@ export const emptyDay = (): DayStats => ({
   dailyCostCents: null,
   complaints: noComplaints(),
   places: {},
+  staff: noStaff(),
+  work: noStaff(),
 });
 
 /** Toutes les données d'une partie. Uniquement des données simples : ce bloc est sauvegardé tel quel. */
@@ -154,6 +190,7 @@ export type GameState = {
   /** Attractions et services achetés, du plus ancien au plus récent. */
   buildings: Building[];
   nextBuildingId: number;
+  staff: Staff;
   /** Visiteurs présents, du plus ancien au plus récent. */
   visitors: Visitor[];
   nextVisitorId: number;
@@ -182,6 +219,7 @@ export function createState(seed: number): GameState {
     },
     buildings: [],
     nextBuildingId: 1,
+    staff: noStaff(),
     visitors: [],
     nextVisitorId: 1,
     today: emptyDay(),

@@ -1,8 +1,9 @@
 import { isModelId, MAX_LEVEL, MIN_LEVEL, NEEDS } from "./catalog.ts";
 import { DEFAULT_DIFFICULTY, isDifficulty } from "./difficulty.ts";
+import { recordOf } from "./history.ts";
 import { isSeed } from "./lib/random.ts";
 import { resultOf } from "./stats.ts";
-import { allVariablesOn, COMPLAINTS, emptyDay, emptyPlace, PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type Building, type DayStats, type GameState, type Visitor, VARIABLES } from "./state.ts";
+import { allVariablesOn, COMPLAINTS, emptyDay, emptyPlace, PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type Building, type DayRecord, type DayStats, type GameState, type Visitor, VARIABLES } from "./state.ts";
 
 export type SaveProblem = "unreadable" | "newerVersion" | "invalid";
 
@@ -53,7 +54,20 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
     const withPlaces = (day: unknown) => (isRecord(day) ? { ...day, places: {} } : day);
     current = { ...current, version: 9, today: withPlaces(current.today), yesterday: withPlaces(current.yesterday) };
   }
+  if (current.version === 9) current = { ...current, version: 10, history: recordsBefore(current) };
   return current;
+}
+
+/** Avant la version 10, l'historique ne gardait que le résultat. Les deux derniers jours se complètent avec leurs chiffres. */
+function recordsBefore({ clock, history, today, yesterday }: Record<string, unknown>): unknown {
+  if (!Array.isArray(history)) return history;
+  const records = history.map((resultCents: unknown) => ({ resultCents, visitors: null, rating: null }) as DayRecord);
+  const recent = isRecord(clock) && clock.phase === "report" ? [today, yesterday] : [yesterday];
+  recent.forEach((day, i) => {
+    const record = records.at(-1 - i);
+    if (record && isDayStats(day)) Object.assign(record, recordOf(day), { resultCents: record.resultCents });
+  });
+  return records;
 }
 
 /** Les jours passés sont inconnus, sauf ceux dont la partie garde encore les chiffres. */
@@ -97,7 +111,7 @@ function isGameState(data: Record<string, unknown>): data is GameState {
     (data.yesterday === null || isDayStats(data.yesterday)) &&
     Array.isArray(data.history) &&
     data.history.length === closedDaysOf(clock) &&
-    data.history.every((result) => result === null || Number.isSafeInteger(result)) &&
+    data.history.every(isDayRecord) &&
     hasAll(variables, VARIABLES, (value) => typeof value === "boolean")
   );
 }
@@ -110,6 +124,12 @@ const hasAll = (value: unknown, keys: readonly string[], check: (item: unknown) 
 function isDayStats(value: unknown): value is DayStats {
   return hasDayFigures(value) && isRecord(value.places) && Object.values(value.places).every(isPlace);
 }
+
+const isDayRecord = (value: unknown) =>
+  isRecord(value) &&
+  (value.resultCents === null || Number.isSafeInteger(value.resultCents)) &&
+  (value.visitors === null || isCount(value.visitors)) &&
+  (value.rating === null || (typeof value.rating === "number" && value.rating >= 1 && value.rating <= 5));
 
 const isPlace = (value: unknown) => hasAll(value, Object.keys(emptyPlace()), isCount);
 

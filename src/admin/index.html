@@ -57,7 +57,7 @@
   </section>
 
   <section>
-    <h2>Gains et pertes
+    <h2>Historique
       <span class="speeds" role="group" aria-label="Durée de chaque barre">
         <button data-period="day">Jour</button>
         <button data-period="month">Mois</button>
@@ -67,8 +67,13 @@
     <p id="history-outlook"><strong id="history-verdict"></strong> <span id="history-total" class="hint"></span></p>
     <p id="history-value" aria-live="polite"></p>
     <div id="history">
-      <div id="history-grid" aria-hidden="true"></div>
-      <div id="history-bars" tabindex="0" role="group" aria-label="Histogramme des gains et pertes. Flèches gauche et droite pour lire chaque barre."></div>
+      <h3>Gains et pertes</h3>
+      <div id="plot-result" class="plot"></div>
+      <h3>Visiteurs par jour</h3>
+      <div id="plot-visitors" class="plot small"></div>
+      <h3>Note sur 5</h3>
+      <div id="plot-rating" class="plot small"></div>
+      <div id="history-bars" tabindex="0" role="group" aria-label="Historique des gains, des visiteurs et de la note. Flèches gauche et droite pour lire chaque période."></div>
     </div>
     <details id="history-details"><summary>Voir les chiffres</summary><ol id="history-rows"></ol></details>
   </section>

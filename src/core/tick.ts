@@ -1,6 +1,7 @@
 import type { Emit } from "./events.ts";
+import { recordOf } from "./history.ts";
 import type { GameState } from "./state.ts";
-import { dayReport, resultOf } from "./stats.ts";
+import { dayReport } from "./stats.ts";
 import { updateAttractions } from "./systems/attractions.ts";
 import { payDailyCosts } from "./systems/finance.ts";
 import { advanceClock, closeDay, isClosingTime } from "./systems/time.ts";
@@ -16,6 +17,6 @@ export function runTick(state: GameState, emit: Emit): void {
   sendEveryoneHome(state);
   const dailyCostCents = payDailyCosts(state);
   state.today.dailyCostCents = dailyCostCents;
-  state.history.push(resultOf(state.today));
+  state.history.push(recordOf(state.today));
   closeDay(state, dayReport(state, dailyCostCents), emit);
 }

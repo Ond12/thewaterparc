@@ -3,7 +3,7 @@ import { NEEDS, type ModelId, type Need } from "./catalog.ts";
 import { DEFAULT_DIFFICULTY, type Difficulty } from "./difficulty.ts";
 import { isSeed } from "./lib/random.ts";
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 export const TICK_MS = 100;
 export const TICKS_PER_DAY = balance.ticksPerDay;
 
@@ -95,6 +95,13 @@ export const emptyPlace = (): PlaceStats => ({
   incomeCents: 0,
 });
 
+/** Bilan d'un jour terminé. Null : chiffre inconnu, car le jour a été joué avant qu'on le garde, ou sans aucune note. */
+export type DayRecord = {
+  resultCents: number | null;
+  visitors: number | null;
+  rating: number | null;
+};
+
 export type DayStats = {
   arrivals: number;
   departures: number;
@@ -158,8 +165,8 @@ export type GameState = {
   today: DayStats;
   /** Chiffres du jour précédent, ou null s'il n'y en a pas. */
   yesterday: DayStats | null;
-  /** Résultat de chaque jour terminé depuis le jour 1, en centimes. Null : jour joué avant que l'historique existe. */
-  history: (number | null)[];
+  /** Un relevé par jour terminé depuis le jour 1. */
+  history: DayRecord[];
   variables: Record<Variable, boolean>;
   difficulty: Difficulty;
 };

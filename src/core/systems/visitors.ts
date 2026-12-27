@@ -1,5 +1,5 @@
 import settings from "../../catalog/visitors.json" with { type: "json" };
-import { isAttraction, NEEDS, reliefOf, statsOf, useTicksOf, type Need } from "../catalog.ts";
+import { attractivenessOf, isAttraction, NEEDS, reliefOf, statsOf, useTicksOf, type ModelId, type Need } from "../catalog.ts";
 import { factorsOf } from "../difficulty.ts";
 import { nextRandom } from "../lib/random.ts";
 import {
@@ -20,21 +20,33 @@ export const ENTRY_PRICE_LIMIT_CENTS = settings.entryPriceLimitCents;
 export type Attendance = {
   variety: number;
   byVariety: number;
+  levelFactor: number;
   priceFactor: number;
   difficultyFactor: number;
   expected: number;
 };
 
+/** Le meilleur niveau de chaque attraction différente : un double moins amélioré ne fait fuir personne. */
+function bestLevels(state: DeepReadonly<GameState>): number[] {
+  const levels = new Map<ModelId, number>();
+  for (const { model, level } of state.buildings) {
+    if (isAttraction(model)) levels.set(model, Math.max(level, levels.get(model) ?? level));
+  }
+  return [...levels.values()];
+}
+
 /** Détail du calcul des visiteurs attendus sur une journée entière. */
 export function attendanceOf(state: DeepReadonly<GameState>): Attendance {
-  const variety = new Set(state.buildings.map(({ model }) => model).filter(isAttraction)).size;
+  const levels = bestLevels(state);
+  const variety = levels.length;
+  const levelFactor = variety === 0 ? 1 : levels.reduce((sum, level) => sum + attractivenessOf(level), 0) / variety;
   const byVariety = settings.expectedByVariety[variety] ?? 0;
   const priceFactor = state.variables.price
     ? Math.max(0, settings.freeEntryFactor * (1 - state.finance.entryPriceCents / ENTRY_PRICE_LIMIT_CENTS))
     : 1;
   const difficultyFactor = factorsOf(state.difficulty).visitors;
-  const expected = Math.round(byVariety * priceFactor * difficultyFactor);
-  return { variety, byVariety, priceFactor, difficultyFactor, expected };
+  const expected = Math.round(byVariety * levelFactor * priceFactor * difficultyFactor);
+  return { variety, byVariety, levelFactor, priceFactor, difficultyFactor, expected };
 }
 
 export const expectedVisitors = (state: DeepReadonly<GameState>): number => attendanceOf(state).expected;

@@ -8,21 +8,25 @@
     {
       "pricePercent": 60,
       "capacityPercent": 70,
+      "visitorsPercent": 70,
       "dailyCostPercent": 80
     },
     {
       "pricePercent": 40,
       "capacityPercent": 100,
+      "visitorsPercent": 100,
       "dailyCostPercent": 100
     },
     {
       "pricePercent": 60,
       "capacityPercent": 130,
+      "visitorsPercent": 130,
       "dailyCostPercent": 120
     },
     {
       "pricePercent": 80,
       "capacityPercent": 160,
+      "visitorsPercent": 160,
       "dailyCostPercent": 140
     }
   ]

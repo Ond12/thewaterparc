@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { statsOf, type ModelId } from "../src/core/catalog.ts";
+import { ATTRACTIONS, statsOf, type ModelId } from "../src/core/catalog.ts";
 import type { DayReport } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
 import type { GameState } from "../src/core/state.ts";
@@ -39,9 +39,40 @@ describe("arrivées", () => {
   it("dépendent de la variété des attractions, pas de leur nombre", () => {
     expect(expectedVisitors(park([]).state)).toBe(0);
     expect(expectedVisitors(park(["toilets"]).state)).toBe(0);
-    expect(expectedVisitors(park(["paddlingPool"]).state)).toBe(60);
-    expect(expectedVisitors(park(["paddlingPool", "paddlingPool"]).state)).toBe(60);
-    expect(expectedVisitors(park(["paddlingPool", "wavePool"]).state)).toBe(130);
+    expect(expectedVisitors(park(["paddlingPool"]).state)).toBe(42);
+    expect(expectedVisitors(park(["paddlingPool", "paddlingPool"]).state)).toBe(42);
+    expect(expectedVisitors(park(["paddlingPool", "wavePool"]).state)).toBe(91);
+  });
+
+  it("montent avec le niveau des attractions, pas avec celui des services", () => {
+    const session = park(["paddlingPool", "wavePool", "toilets"]);
+    const upgrade = (model: ModelId) => {
+      const { id } = session.state.buildings.find((building) => building.model === model)!;
+      session.dispatch({ type: "upgrade", building: id });
+      return expectedVisitors(session.state);
+    };
+    expect(upgrade("toilets")).toBe(91);
+    expect(["paddlingPool", "wavePool", "wavePool", "wavePool"].map((model) => upgrade(model as ModelId))).toEqual([111, 130, 150, 169]);
+  });
+
+  it("un double compte avec son meilleur niveau", () => {
+    const session = park(["paddlingPool", "paddlingPool"]);
+    session.dispatch({ type: "upgrade", building: session.state.buildings.at(-1)!.id });
+    expect(expectedVisitors(session.state)).toBe(60);
+  });
+
+  it("montent toujours à l'achat d'une attraction différente, même à côté d'attractions au maximum", () => {
+    const session = park([]);
+    let before = 0;
+    for (const model of ATTRACTIONS) {
+      session.dispatch({ type: "build", model });
+      const expected = expectedVisitors(session.state);
+      expect(expected, model).toBeGreaterThan(before);
+      const { id } = session.state.buildings.at(-1)!;
+      for (let i = 0; i < 3; i++) session.dispatch({ type: "upgrade", building: id });
+      before = expectedVisitors(session.state);
+    }
+    expect(before).toBe(640);
   });
 
   it("baissent quand le prix d'entrée monte, jusqu'à zéro", () => {
@@ -50,7 +81,7 @@ describe("arrivées", () => {
       session.dispatch({ type: "setPrice", item: "entry", cents });
       return expectedVisitors(session.state);
     };
-    expect([0, 2_000, 4_000, 6_000, 9_000].map(at)).toEqual([90, 60, 30, 0, 0]);
+    expect([0, 2_000, 4_000, 6_000, 9_000].map(at)).toEqual([63, 42, 21, 0, 0]);
   });
 
   it("restent proches du nombre attendu", () => {

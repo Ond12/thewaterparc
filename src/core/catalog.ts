@@ -57,6 +57,9 @@ export function statsOf(model: ModelId, level: number): { capacity: number; dail
   };
 }
 
+/** Part des visiteurs qu'une attraction de ce niveau fait venir, 1 au niveau de référence. */
+export const attractivenessOf = (level: number): number => rates(level).visitorsPercent / 100;
+
 /** Prix pour passer de ce niveau au suivant, ou null au niveau maximum. */
 export function upgradePriceOf(model: ModelId, level: number): number | null {
   return level >= MAX_LEVEL ? null : levelPriceOf(model, level + 1);

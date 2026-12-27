@@ -101,7 +101,7 @@ it("prix coupé : ni l'entrée ni le snack ne font fuir", () => {
   session.dispatch({ type: "setPrice", item: "snack", cents: 100_000 });
   expect(expectedVisitors(session.state)).toBe(0);
   set(session, "price", false);
-  expect(expectedVisitors(session.state)).toBe(300);
+  expect(expectedVisitors(session.state)).toBe(210);
   session.admin({ type: "finishDay" });
   expect(session.state.today.snackIncomeCents).toBeGreaterThan(0);
   expect(session.state.today.complaints.snackPrice).toBe(0);

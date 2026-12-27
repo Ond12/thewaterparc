@@ -43,7 +43,7 @@ function table(title: string, head: string[], rows: Row[], note?: string): HTMLE
 }
 
 function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
-  const { variety, byVariety, priceFactor, difficultyFactor, expected } = attendanceOf(state);
+  const { variety, byVariety, levelFactor, priceFactor, difficultyFactor, expected } = attendanceOf(state);
   const { entryPriceCents } = state.finance;
   const income = expected * entryPriceCents;
   const costs = dailyCostsOf(state);
@@ -55,9 +55,10 @@ function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
     ["Étape", "Calcul", "Résultat"],
     [
       ["Visiteurs de base", `attractions différentes : ${variety}`, number(byVariety)],
+      ["Effet des niveaux", "moyenne de vos attractions", `× ${number(levelFactor)}`],
       ["Effet du prix", priceDetail, `× ${number(priceFactor)}`],
       ["Effet de la difficulté", difficulties[state.difficulty], `× ${number(difficultyFactor)}`],
-      ["Visiteurs attendus", `${number(byVariety)} × ${number(priceFactor)} × ${number(difficultyFactor)}`, number(expected)],
+      ["Visiteurs attendus", `${number(byVariety)} × ${number(levelFactor)} × ${number(priceFactor)} × ${number(difficultyFactor)}`, number(expected)],
       ["Entrées prévues", `${number(expected)} × ${formatMoney(entryPriceCents)}`, formatMoney(income)],
       ["Coûts du jour", `coûts du parc × ${number(factorsOf(state.difficulty).dailyCosts)}`, `− ${formatMoney(costs)}`],
       ["Résultat prévu", "par jour, sans compter le snack", formatMoney(income - costs)],
@@ -105,12 +106,13 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
     ),
     table(
       "Améliorations et vente",
-      ["Niveau", "Prix", "Places", "Coût par jour"],
-      balance.levels.map(({ pricePercent, capacityPercent, dailyCostPercent }, i) => [
+      ["Niveau", "Prix", "Places", "Coût par jour", "Visiteurs"],
+      balance.levels.map(({ pricePercent, capacityPercent, dailyCostPercent, visitorsPercent }, i) => [
         i === MIN_LEVEL ? `${i} (achat)` : String(i),
         `${pricePercent} %`,
         `${capacityPercent} %`,
         `${dailyCostPercent} %`,
+        `${visitorsPercent} %`,
       ]),
       `100 % = prix d'une installation de niveau 1, achat et première amélioration compris. La vente rend ${balance.resalePercent} % de tout ce qui a été dépensé pour l'élément.`,
     ),
@@ -118,7 +120,7 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
       "Visiteurs de base",
       ["Attractions différentes", "Visiteurs par jour"],
       settings.expectedByVariety.map((count, variety) => [String(variety), String(count)]),
-      "Deux fois la même attraction ne compte qu'une fois.",
+      "Deux fois la même attraction ne compte qu'une fois, avec son meilleur niveau. Le niveau des services ne change pas la fréquentation.",
     ),
     table(
       "Besoins, de 0 à 100",

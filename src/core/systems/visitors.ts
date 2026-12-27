@@ -13,12 +13,15 @@ import {
 import { mainComplaintOf, occupancyOf, type Occupancy } from "../stats.ts";
 import { sellEntry } from "./finance.ts";
 
+/** À partir de ce prix d'entrée, plus personne ne vient. */
+export const ENTRY_PRICE_LIMIT_CENTS = settings.entryPriceLimitCents;
+
 /** Visiteurs attendus sur une journée entière, selon la variété des attractions et le prix d'entrée. */
 export function expectedVisitors({ buildings, finance, variables }: DeepReadonly<GameState>): number {
   const variety = new Set(buildings.map(({ model }) => model).filter(isAttraction)).size;
   const byVariety = settings.expectedByVariety[variety] ?? 0;
   if (!variables.price) return byVariety;
-  const priceFactor = settings.freeEntryFactor * (1 - finance.entryPriceCents / settings.entryPriceLimitCents);
+  const priceFactor = settings.freeEntryFactor * (1 - finance.entryPriceCents / ENTRY_PRICE_LIMIT_CENTS);
   return Math.round(byVariety * Math.max(0, priceFactor));
 }
 

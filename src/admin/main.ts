@@ -15,7 +15,7 @@ import { SaveError } from "../core/save.ts";
 import { GameSession } from "../core/session.ts";
 import { COMPLAINTS, TICKS_PER_DAY, VARIABLES, type Speed } from "../core/state.ts";
 import { averageRatingOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
-import { expectedVisitors } from "../core/systems/visitors.ts";
+import { ENTRY_PRICE_LIMIT_CENTS, expectedVisitors } from "../core/systems/visitors.ts";
 import {
   complaints,
   describeActivity,
@@ -70,6 +70,7 @@ function render(): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]")) {
     button.setAttribute("aria-pressed", String(Number(button.dataset.speed) === clock.speed));
   }
+  el<HTMLInputElement>("price-slider").value = String(finance.entryPriceCents / 100);
   setText("snack-price", formatMoney(finance.snackPriceCents));
   setText("present", String(session.state.visitors.length));
   renderPark();
@@ -384,6 +385,14 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]"
   const speed = Number(button.dataset.speed) as Speed;
   button.addEventListener("click", () => report(session.dispatch({ type: "setSpeed", speed }), ""));
 }
+const slider = el<HTMLInputElement>("price-slider");
+slider.max = String(ENTRY_PRICE_LIMIT_CENTS / 100);
+// Le prix suit le curseur en direct ; la partie n'est sauvegardée qu'une fois le curseur lâché.
+slider.addEventListener("input", () => {
+  session.dispatch({ type: "setPrice", item: "entry", cents: Math.round(Number(slider.value) * 100) });
+  render();
+});
+slider.addEventListener("change", () => report({ ok: true }, "Prix d'entrée modifié."));
 onAmount("price-form", "price-input", (cents) =>
   report(session.dispatch({ type: "setPrice", item: "entry", cents }), "Prix d'entrée modifié."),
 );

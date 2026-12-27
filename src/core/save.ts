@@ -1,10 +1,11 @@
+import { isAnimationId } from "./animations.ts";
 import { isAttraction, isModelId, maxLevelOf, MIN_LEVEL, NEEDS } from "./catalog.ts";
 import { isGoalId } from "./goals.ts";
 import { recordOf } from "./history.ts";
 import { isSeed } from "./lib/random.ts";
 import { JOBS, MAX_PER_JOB, noStaff } from "./staff.ts";
 import { resultOf } from "./stats.ts";
-import { allVariablesOn, COMPLAINTS, emptyDay, emptyPlace, PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type Building, type DayRecord, type DayStats, type GameState, type Visitor, VARIABLES } from "./state.ts";
+import { allVariablesOn, COMPLAINTS, emptyDay, emptyPlace, newActions, newAnimations, PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type Building, type DayRecord, type DayStats, type GameState, type Visitor, VARIABLES } from "./state.ts";
 
 export type SaveProblem = "unreadable" | "newerVersion" | "invalid";
 
@@ -79,6 +80,8 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
   if (current.version === 18) current = { ...withoutSnackPrice(current), version: 19 };
   // La version 20 ajoute le personnel, la propreté et les pannes. Le parc reçoit une équipe à sa taille pour continuer comme avant.
   if (current.version === 19) current = { ...withStaff(current), version: 20 };
+  // La version 21 ajoute les animations, avec une jauge pleine, les pourboires et le coup de main.
+  if (current.version === 20) current = { ...current, version: 21, animations: newAnimations(), ...newActions() };
   return current;
 }
 
@@ -224,12 +227,25 @@ function isGameState(data: Record<string, unknown>): data is GameState {
     data.history.length === closedDaysOf(clock) &&
     data.history.every(isDayRecord) &&
     areGoals(data.goals) &&
+    areAnimations(data.animations) &&
+    areTips(data.tips) &&
+    hasAll(data.help, ["waitTicks"], isCount) &&
     hasAll(data.staff, JOBS, (count) => isCount(count) && (count as number) <= MAX_PER_JOB) &&
     hasAll(variables, VARIABLES, (value) => typeof value === "boolean")
   );
 }
 
 const areGoals = (list: unknown) => Array.isArray(list) && list.every(isGoalId) && new Set(list).size === list.length;
+
+const areAnimations = (value: unknown) =>
+  isRecord(value) &&
+  isCount(value.chargeTicks) &&
+  (value.running === null || (isRecord(value.running) && isAnimationId(value.running.kind) && isCount(value.running.ticksLeft) && value.running.ticksLeft !== 0));
+
+const areTips = (value: unknown) =>
+  isRecord(value) &&
+  isCount(value.waitTicks) &&
+  (value.offered === null || (hasAll(value.offered, ["cents", "ticksLeft"], isCount) && (value.offered as { ticksLeft: number }).ticksLeft > 0));
 
 const isCount = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0;
 const isLevel = (value: unknown) => typeof value === "number" && value >= 0 && value <= 100;

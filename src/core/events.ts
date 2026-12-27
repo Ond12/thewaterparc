@@ -1,3 +1,4 @@
+import type { AnimationId } from "./animations.ts";
 import type { ModelId } from "./catalog.ts";
 import type { GoalId } from "./goals.ts";
 import type { Closure } from "./places.ts";
@@ -38,6 +39,12 @@ export type GameEvent =
   | { type: "fired"; job: Job; count: number }
   | { type: "closed"; building: number; model: ModelId; cause: Closure }
   | { type: "reopened"; building: number; model: ModelId }
+  | { type: "animationReady" }
+  | { type: "animationStarted"; kind: AnimationId }
+  | { type: "animationEnded"; kind: AnimationId }
+  | { type: "tipOffered"; cents: number }
+  | { type: "tipCaught"; cents: number }
+  | { type: "tipLost" }
   | { type: "goalReached"; goal: GoalId; rewardCents: number }
   | { type: "cameBack"; report: AwayReport };
 

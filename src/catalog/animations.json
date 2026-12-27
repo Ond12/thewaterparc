@@ -1,0 +1,8 @@
+{
+  "chargeDays": 5,
+  "kinds": {
+    "advertising": { "days": 1, "visitorsPercent": 30, "satisfaction": 0, "cleans": false },
+    "show": { "days": 2, "visitorsPercent": 0, "satisfaction": 20, "cleans": false },
+    "cleanup": { "days": 2, "visitorsPercent": 0, "satisfaction": 10, "cleans": true }
+  }
+}

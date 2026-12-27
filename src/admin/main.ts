@@ -19,6 +19,7 @@ import { debuffsOf, type Debuff } from "../core/debuffs.ts";
 import { closureOf, latestReportOf, reportOf, worstPlaceOf } from "../core/places.ts";
 import { busyPercentOf, staffAdviceOf } from "../core/staffing.ts";
 import { JOBS, wageOf, type Job } from "../core/staff.ts";
+import { animationOf, ANIMATIONS, CHARGE_TICKS, isAnimationReady } from "../core/animations.ts";
 import { GOALS, goalOf, goalProgressOf, pendingGoalsOf, type GoalId } from "../core/goals.ts";
 import { nextPurchaseOf } from "../core/next.ts";
 import type { Result } from "../core/commands.ts";
@@ -29,15 +30,19 @@ import { GameSession } from "../core/session.ts";
 import { COMPLAINTS, TICKS_PER_DAY, VARIABLES, type Speed, type Variable } from "../core/state.ts";
 import { overallRatingOf } from "../core/reputation.ts";
 import { incomeOf, resultOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
+import { helpNeededBy } from "../core/systems/maintenance.ts";
 import { MIN_AWAY_MS } from "../core/systems/absence.ts";
 import { trendsOf, type Trend } from "../core/trends.ts";
 import { attendanceOf, entryPriceOf, expectedVisitors } from "../core/systems/visitors.ts";
 import {
+  animations,
   complaintNames,
   complaints,
   describeAbsence,
   describeActivity,
   describeAdvice,
+  describeAnimation,
+  describeCharge,
   describeCondition,
   describeDebuff,
   describeEvent,
@@ -155,6 +160,7 @@ function render(): void {
   renderNext();
   renderGoals();
   renderStaff();
+  renderActions();
   renderPark();
   renderAffordable();
   renderOccupancy();
@@ -265,6 +271,47 @@ function itemRow(title: string, details: string, buttons: HTMLElement[]): HTMLLI
   return row;
 }
 
+function prepareActions(): void {
+  const row = (id: string, title: string, details: string, text: string, onClick: () => void) => {
+    const item = itemRow(title, details, [button(id, text, title, onClick)]);
+    item.querySelector("span")!.className = "cut";
+    item.querySelector("span")!.title = details;
+    return item;
+  };
+  const tip = row("catch-tip", "Pourboire", "", "Attraper", () => report(session.dispatch({ type: "catchTip" }), "Pourboire attrapé !"));
+  tip.querySelector("span")!.id = "tip-text";
+  el("actions").append(
+    ...ANIMATIONS.map((kind) =>
+      row(`launch-${kind}`, animations[kind], describeAnimation(kind), "Lancer", () =>
+        report(session.dispatch({ type: "launchAnimation", kind }), `${animations[kind]} : ${describeAnimation(kind)}.`),
+      ),
+    ),
+    tip,
+  );
+  el("charge-animations").addEventListener("click", () => report(session.admin({ type: "chargeAnimations" }), "La jauge est pleine."));
+  el("offer-tip").addEventListener("click", () => report(session.admin({ type: "offerTip" }), "Un pourboire est apparu."));
+}
+
+function renderActions(): void {
+  const { animations: gauge, tips, buildings } = session.state;
+  const { running } = gauge;
+  setText(
+    "animation-status",
+    running
+      ? `${animations[running.kind]} en cours, ${percentLeft(running.ticksLeft, animationOf(running.kind).days * TICKS_PER_DAY)}`
+      : `animation ${describeCharge(CHARGE_TICKS - gauge.chargeTicks)}`,
+  );
+  el<HTMLProgressElement>("animation-bar").value = Math.min(1, gauge.chargeTicks / CHARGE_TICKS);
+  const canLaunch = isAnimationReady(session.state) && buildings.some(({ model }) => isAttraction(model));
+  for (const kind of ANIMATIONS) document.querySelector<HTMLButtonElement>(`[data-key="launch-${kind}"]`)!.disabled = !canLaunch;
+  const catching = document.querySelector<HTMLButtonElement>('[data-key="catch-tip"]')!;
+  catching.disabled = !tips.offered;
+  catching.classList.toggle("main", tips.offered !== null);
+  setText("tip-text", tips.offered ? `+${formatMoney(tips.offered.cents)}, disparaît dans ${formatWait(tips.offered.ticksLeft)}` : "Un visiteur content en laisse parfois un");
+}
+
+const percentLeft = (left: number, total: number) => `encore ${Math.ceil((100 * left) / total)} %`;
+
 function prepareStaff(): void {
   const change = (type: "hire" | "fire", job: Job) => {
     const result = session.dispatch({ type, job });
@@ -336,10 +383,10 @@ let shownPark = "";
 let shownParameters = "";
 
 function renderParameters(): void {
-  const { buildings, goals, history, staff, variables: switches } = session.state;
+  const { animations, buildings, goals, history, staff, variables: switches } = session.state;
   const panel = el("panel-parameters");
   if (panel.hidden) return;
-  const signature = JSON.stringify([buildings.map(({ id, level }) => [id, level]), staff, switches.reputation, switches.lifeguards, history.length, goals.length, gameNumber]);
+  const signature = JSON.stringify([buildings.map(({ id, level }) => [id, level]), staff, switches.reputation, switches.lifeguards, history.length, goals.length, animations.running?.kind, gameNumber]);
   if (signature === shownParameters) return;
   shownParameters = signature;
   panel.replaceChildren(...parameterSections(session.state));
@@ -386,7 +433,15 @@ function renderPark(): void {
     debuffs.id = `debuffs-${id}`;
     debuffs.className = "debuffs";
     row.querySelector("strong")?.after(live, condition);
-    row.append(debuffs, placeDetails(id, model));
+    const upkeep = document.createElement("div");
+    upkeep.className = "upkeep";
+    upkeep.append(
+      debuffs,
+      button(`help-${id}`, "Nettoyer", `Coup de main : ${models[model]} n° ${id}`, () =>
+        report(session.dispatch({ type: "help", building: id }), `Coup de main : ${models[model]} n° ${id}.`),
+      ),
+    );
+    row.append(upkeep, placeDetails(id, model));
     return row;
   });
 
@@ -487,6 +542,10 @@ function renderConditions(): void {
     const { id, model } = building;
     setText(`condition-${id}`, describeCondition(building, isAttraction(model)));
     renderDebuffs(id, debuffs.get(id) ?? []);
+    const need = helpNeededBy(building);
+    const help = document.querySelector<HTMLButtonElement>(`[data-key="help-${id}"]`)!;
+    if (need) help.textContent = need === "repair" ? "Réparer" : "Nettoyer";
+    help.disabled = !need || session.state.clock.phase !== "open" || session.state.help.waitTicks > 0;
   }
   const closed = buildings.filter(closureOf);
   el("closed-places").classList.toggle("down", closed.length > 0);
@@ -867,6 +926,7 @@ fillShop("shop-attractions", ATTRACTIONS);
 fillShop("shop-services", SERVICES);
 prepareVisitors();
 prepareStaff();
+prepareActions();
 prepareVariables();
 prepareHistory();
 use(restore());

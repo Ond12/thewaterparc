@@ -14,5 +14,8 @@
   "breakdownWeightTicks": 300,
   "repairTicks": 120,
   "upkeepAboveWear": 10,
-  "upkeepPerTick": 0.014
+  "upkeepPerTick": 0.014,
+  "helpCleaning": 25,
+  "helpRepairTicks": 60,
+  "helpWaitTicks": 450
 }

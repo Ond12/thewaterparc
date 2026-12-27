@@ -144,12 +144,14 @@ section { border-top: 2px solid var(--ink); padding-top: 4px; }
 .items li > div:first-child { flex: 1 1 150px; }
 .items span { display: block; color: var(--soft); font-size: 13px; line-height: 1.3; }
 
-.debuffs { flex: 1 0 100%; display: flex; align-items: center; gap: 4px; height: 21px; color: var(--soft); font-size: 13px; }
+.upkeep { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; }
+.upkeep button { min-width: 84px; }
+.debuffs { flex: 1; display: flex; align-items: center; gap: 4px; height: 21px; color: var(--soft); font-size: 13px; }
 .debuffs b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 6px; border: 1px solid currentColor; border-radius: 4px; color: var(--warn); font-size: 12px; line-height: 1.4; }
 .debuffs b::before { content: "▼ " / ""; }
 .debuffs .closed { border-color: var(--down); background: var(--down); color: var(--bg); }
 
-#goals-count, #wages { margin: 0; font-weight: 400; }
+#goals-count, #wages, #animation-status { margin: 0; font-weight: 400; }
 #goals.pending { min-height: 141px; }
 #goals li { display: grid; grid-template-columns: minmax(0, 1fr) 3em 4em; height: 47px; align-content: center; }
 #goals li > :first-child, #goals span { grid-column: span 2; }
@@ -170,6 +172,9 @@ section { border-top: 2px solid var(--ink); padding-top: 4px; }
 
 .tests { display: flex; gap: 6px; margin-bottom: 4px; }
 #staff button { min-width: 36px; }
+#animation-bar { border: 1px solid var(--soft); }
+#actions button { min-width: 82px; }
+#actions + .tests { margin-top: 6px; }
 
 .owned { color: var(--owned); }
 

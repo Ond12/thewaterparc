@@ -3,10 +3,12 @@ import type { Emit } from "./events.ts";
 import { recordOf } from "./history.ts";
 import type { GameState } from "./state.ts";
 import { dayReport } from "./stats.ts";
+import { updateAnimations } from "./systems/animations.ts";
 import { updateAttractions } from "./systems/attractions.ts";
 import { payDailyCosts } from "./systems/finance.ts";
 import { updateGoals } from "./systems/goals.ts";
 import { updateMaintenance } from "./systems/maintenance.ts";
+import { updateTips } from "./systems/tips.ts";
 import { advanceClock, closeDay, isClosingTime } from "./systems/time.ts";
 import { sendEveryoneHome, updateArrivals, updateVisitors } from "./systems/visitors.ts";
 
@@ -16,7 +18,9 @@ export function runTick(state: GameState, emit: Emit): void {
   updateArrivals(state);
   updateAttractions(state, emit);
   updateMaintenance(state, emit);
-  updateVisitors(state);
+  const ratings = updateVisitors(state);
+  updateTips(state, ratings, emit);
+  updateAnimations(state, emit);
   if (isClosingTime(state)) endDay(state, emit);
   updateGoals(state, emit);
 }

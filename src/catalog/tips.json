@@ -1,0 +1,7 @@
+{
+  "waitDays": 1.5,
+  "minRating": 4,
+  "incomePercent": 6,
+  "minCents": 100,
+  "staysDays": 1
+}

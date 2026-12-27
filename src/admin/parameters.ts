@@ -1,9 +1,12 @@
 import thresholds from "../catalog/analysis.json" with { type: "json" };
+import animationSettings from "../catalog/animations.json" with { type: "json" };
 import balance from "../catalog/balance.json" with { type: "json" };
 import maintenance from "../catalog/maintenance.json" with { type: "json" };
 import staffing from "../catalog/staff.json" with { type: "json" };
+import tipSettings from "../catalog/tips.json" with { type: "json" };
 import settings from "../catalog/visitors.json" with { type: "json" };
 import { ATTRACTIONS, MIN_LEVEL, NEEDS, prestigeOf, priceOf, reliefOf, satisfactionFactorOf, SERVICES, statsOf, TOP_LEVEL, useTicksOf, visitorsOf, type ModelId } from "../core/catalog.ts";
+import { ANIMATIONS, animationOf, runningAnimationOf } from "../core/animations.ts";
 import { forecastOf } from "../core/forecast.ts";
 import { GOALS, goalOf } from "../core/goals.ts";
 import { reputationFactorOf } from "../core/reputation.ts";
@@ -12,8 +15,9 @@ import { buildingCostsOf, wagesOf } from "../core/costs.ts";
 import { JOBS, wageOf } from "../core/staff.ts";
 import { cappedCostsOf } from "../core/systems/finance.ts";
 import { breakdownRiskOf } from "../core/systems/maintenance.ts";
+import { tipValueOf } from "../core/tips.ts";
 import { attendanceOf, snackPriceOf } from "../core/systems/visitors.ts";
-import { describeGoal, formatClock, formatFactor, formatMoneyShort as formatMoney, formatWait, jobs, models, needs, placeStatuses } from "../text/fr.ts";
+import { animations, describeGoal, formatClock, formatFactor, formatMoneyShort as formatMoney, formatWait, jobs, models, needs, placeStatuses } from "../text/fr.ts";
 
 type Row = [label: string, ...values: string[]];
 
@@ -50,7 +54,7 @@ function table(title: string, head: string[], rows: Row[], note?: string): HTMLE
 }
 
 function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
-  const { attracted, base, prestige, entryPriceCents, rating, reputationFactor, expected } = attendanceOf(state);
+  const { attracted, base, prestige, entryPriceCents, rating, reputationFactor, animationFactor, expected } = attendanceOf(state);
   const income = expected * entryPriceCents;
   const fullCosts = buildingCostsOf(state) + wagesOf(state);
   const costs = cappedCostsOf(fullCosts, income);
@@ -66,7 +70,8 @@ function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
     [
       ["Visiteurs attirés", attracted.map(({ model, visitors, guarded }) => `${models[model]} ${number(visitors)}${guarded ? "" : " (sans surveillance)"}`).join(" + ") || "aucune attraction", number(base)],
       ["Effet de la note", ratingDetail, `× ${number(reputationFactor)}`],
-      ["Visiteurs attendus", `${number(base)} × ${number(reputationFactor)}`, number(expected)],
+      ["Effet de l'animation", runningAnimationOf(state) ? animations[state.animations.running!.kind] : "aucune en cours", `× ${number(animationFactor)}`],
+      ["Visiteurs attendus", `${number(base)} × ${number(reputationFactor)} × ${number(animationFactor)}`, number(expected)],
       ["Prix d'entrée", `${formatMoney(balance.entryPriceCents)} × prestige ${formatFactor(prestige)}`, formatMoney(entryPriceCents)],
       ["Entrées prévues", `${number(expected)} × ${formatMoney(entryPriceCents)}`, formatMoney(income)],
       ["Coûts du jour", `installations ${formatMoney(buildingCostsOf(state))} + salaires ${formatMoney(wagesOf(state))}`, `− ${formatMoney(fullCosts)}`],
@@ -222,6 +227,41 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
         ["Sans technicien", "réparée pendant la nuit"],
       ],
       "Une attraction fermée n'attire plus personne tant qu'elle n'a pas rouvert.",
+    ),
+    table(
+      "Animations",
+      ["Animation", "Effet", "Durée"],
+      ANIMATIONS.map((id) => {
+        const { days, visitorsPercent, satisfaction, cleans } = animationOf(id);
+        const effects = [
+          ...(visitorsPercent > 0 ? [`${visitorsPercent} % de visiteurs en plus`] : []),
+          ...(cleans ? ["tout est réparé et propre"] : []),
+          ...(satisfaction > 0 ? [`+${satisfaction} de satisfaction par visiteur`] : []),
+        ];
+        return [animations[id], effects.join(", "), `${number(days)} j`];
+      }),
+      `La jauge se remplit en ${number(animationSettings.chargeDays)} jours d'ouverture et sert à une seule animation. Elle est pleine au début de la partie. Le jeu fermé, les animations ne comptent pas.`,
+    ),
+    table(
+      "Pourboires",
+      [],
+      [
+        ["Valeur", `${tipSettings.incomePercent} % des recettes d'une journée ordinaire, au moins ${formatMoney(tipSettings.minCents)} : ${formatMoney(tipValueOf(state))}`],
+        ["Laissé par", `un visiteur qui part avec une note de ${tipSettings.minRating} ou plus`],
+        ["Attente entre deux", `${number(tipSettings.waitDays)} jour d'ouverture`],
+        ["Reste à attraper pendant", `${number(tipSettings.staysDays)} jour d'ouverture`],
+      ],
+      "Cet argent ne compte pas dans les recettes du jour.",
+    ),
+    table(
+      "Coup de main du joueur",
+      [],
+      [
+        ["Nettoyer", `+${maintenance.helpCleaning} de propreté, sous ${maintenance.cleanBelow}`],
+        ["Réparer", `${formatWait(maintenance.helpRepairTicks)} de travail sur ${formatWait(maintenance.repairTicks)}`],
+        ["Attente entre deux", formatWait(maintenance.helpWaitTicks)],
+      ],
+      "Seulement quand le parc est ouvert.",
     ),
     table(
       "Objectifs",

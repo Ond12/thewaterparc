@@ -1,13 +1,16 @@
+import { CHARGE_TICKS, isAnimationId, type AnimationId } from "./animations.ts";
 import { isAttraction, isModelId, maxLevelOf, type ModelId } from "./catalog.ts";
 import type { Emit } from "./events.ts";
 import { isJob, type Job } from "./staff.ts";
 import { closureOf } from "./places.ts";
 import { VARIABLES, SPEEDS, type GameState, type Speed, type Variable } from "./state.ts";
+import { launchAnimation } from "./systems/animations.ts";
 import { build, hasChangingRooms, sell, upgrade } from "./systems/building.ts";
 import { setCash } from "./systems/finance.ts";
 import { updateGoals } from "./systems/goals.ts";
-import { breakDown, clearMaintenance, soil } from "./systems/maintenance.ts";
+import { breakDown, clearMaintenance, giveHelp, helpNeededBy, soil } from "./systems/maintenance.ts";
 import { fire, hire } from "./systems/staff.ts";
+import { catchTip, offerTip } from "./systems/tips.ts";
 import { startDay } from "./systems/time.ts";
 import { setVariable } from "./systems/visitors.ts";
 
@@ -19,12 +22,17 @@ export type Command =
   | { type: "upgrade"; building: number }
   | { type: "sell"; building: number }
   | { type: "hire"; job: Job }
-  | { type: "fire"; job: Job };
+  | { type: "fire"; job: Job }
+  | { type: "launchAnimation"; kind: AnimationId }
+  | { type: "catchTip" }
+  | { type: "help"; building: number };
 
 /** Réservé aux tests : le jeu final n'appelle jamais ces commandes. */
 export type AdminCommand =
   | { type: "setCash"; cents: number }
   | { type: "finishDay" }
+  | { type: "chargeAnimations" }
+  | { type: "offerTip" }
   | { type: "breakDown"; building: number }
   | { type: "soil"; building: number }
   | { type: "setVariable"; variable: Variable; on: boolean };
@@ -45,7 +53,14 @@ export type RefusalReason =
   | "nobodyToFire"
   | "alreadyClosed"
   | "neverBreaks"
-  | "variableOff";
+  | "variableOff"
+  | "unknownAnimation"
+  | "animationNotReady"
+  | "noAttraction"
+  | "noTip"
+  | "tipAlreadyThere"
+  | "nothingToFix"
+  | "helpNotReady";
 export type Result = { ok: true } | { ok: false; reason: RefusalReason };
 
 const OK: Result = { ok: true };
@@ -83,6 +98,21 @@ function execute(state: GameState, command: Command, emit: Emit): Result {
     case "fire":
       if (!isJob(command.job)) return result(false, "unknownJob");
       return result(fire(state, command.job, emit), "nobodyToFire");
+    case "launchAnimation":
+      if (!isAnimationId(command.kind)) return result(false, "unknownAnimation");
+      if (!state.buildings.some(({ model }) => isAttraction(model))) return result(false, "noAttraction");
+      return result(launchAnimation(state, command.kind, emit), "animationNotReady");
+    case "catchTip":
+      return result(catchTip(state, emit), "noTip");
+    case "help": {
+      const building = state.buildings.find(({ id }) => id === command.building);
+      if (!building) return result(false, "unknownBuilding");
+      if (state.clock.phase !== "open") return result(false, "notOpen");
+      if (!helpNeededBy(building)) return result(false, "nothingToFix");
+      if (state.help.waitTicks > 0) return result(false, "helpNotReady");
+      giveHelp(state, building, emit);
+      return OK;
+    }
   }
 }
 
@@ -94,6 +124,13 @@ export function applyAdminCommand(state: GameState, command: AdminCommand, tick:
       if (state.clock.phase !== "open") return result(false, "notOpen");
       // On joue les tours restants au lieu de sauter l'horloge : le résultat est celui d'une vraie journée.
       while (state.clock.phase === "open") tick();
+      return OK;
+    case "chargeAnimations":
+      state.animations.chargeTicks = CHARGE_TICKS;
+      return OK;
+    case "offerTip":
+      if (state.tips.offered) return result(false, "tipAlreadyThere");
+      offerTip(state, emit);
       return OK;
     case "breakDown":
     case "soil": {

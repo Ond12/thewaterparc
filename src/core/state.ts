@@ -1,10 +1,12 @@
+import animationSettings from "../catalog/animations.json" with { type: "json" };
 import balance from "../catalog/balance.json" with { type: "json" };
+import type { AnimationId } from "./animations.ts";
 import { NEEDS, type ModelId, type Need } from "./catalog.ts";
 import type { GoalId } from "./goals.ts";
 import { isSeed } from "./lib/random.ts";
 import { noStaff, type Staff } from "./staff.ts";
 
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 21;
 /** Durée réelle d'un tour à la vitesse normale : une journée dure 5,6 secondes. */
 export const TICK_MS = 3.125;
 export const TICKS_PER_DAY = balance.ticksPerDay;
@@ -170,6 +172,15 @@ export const emptyDay = (): DayStats => ({
   work: noStaff(),
 });
 
+/** Une partie commence avec la jauge pleine : le joueur découvre tout de suite les animations. */
+export const newAnimations = (): GameState["animations"] => ({
+  chargeTicks: animationSettings.chargeDays * TICKS_PER_DAY,
+  running: null,
+});
+
+/** Pourboires et coup de main, disponibles tout de suite. */
+export const newActions = (): Pick<GameState, "tips" | "help"> => ({ tips: { waitTicks: 0, offered: null }, help: { waitTicks: 0 } });
+
 /** Toutes les données d'une partie. Uniquement des données simples : ce bloc est sauvegardé tel quel. */
 export type GameState = {
   version: number;
@@ -202,6 +213,19 @@ export type GameState = {
   history: DayRecord[];
   /** Objectifs atteints et payés. */
   goals: GoalId[];
+  animations: {
+    /** Remplissage de la jauge, en tours d'ouverture. */
+    chargeTicks: number;
+    running: { kind: AnimationId; ticksLeft: number } | null;
+  };
+  tips: {
+    /** Temps d'ouverture avant qu'un visiteur puisse laisser un pourboire. */
+    waitTicks: number;
+    /** Pourboire à attraper avant qu'il disparaisse. */
+    offered: { cents: number; ticksLeft: number } | null;
+  };
+  /** Temps d'ouverture avant le prochain coup de main du joueur. */
+  help: { waitTicks: number };
   variables: Record<Variable, boolean>;
 };
 
@@ -226,6 +250,8 @@ export function createState(seed: number): GameState {
     yesterday: null,
     history: [],
     goals: [],
+    animations: newAnimations(),
+    ...newActions(),
     variables: allVariablesOn(),
   };
 }

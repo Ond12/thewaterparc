@@ -3,12 +3,13 @@ import { isAttraction, statsOf } from "../catalog.ts";
 import type { Emit } from "../events.ts";
 import { nextRandom } from "../lib/random.ts";
 import { closureOf, placeOf } from "../places.ts";
-import type { Building, GameState, Visitor } from "../state.ts";
+import type { Building, DeepReadonly, GameState, Visitor } from "../state.ts";
 import { evacuate, suffer } from "./visitors.ts";
 
 /** Un tour d'entretien : pannes, réparations, puis nettoyage. */
 export function updateMaintenance(state: GameState, emit: Emit): void {
   const closedBefore = new Set(state.buildings.filter(closureOf).map(({ id }) => id));
+  if (state.help.waitTicks > 0) state.help.waitTicks -= 1;
   if (state.variables.breakdowns) drawBreakdowns(state, emit);
   sendTechnicians(state);
   sendCleaners(state);
@@ -42,14 +43,18 @@ function sendTechnicians(state: GameState): void {
   const broken = state.buildings.filter((building) => building.repairTicks !== null);
   broken.sort((a, b) => a.repairTicks! - b.repairTicks! || a.id - b.id);
   for (const building of broken.slice(0, free)) {
-    building.repairTicks! -= 1;
-    if (building.repairTicks! <= 0) repair(building);
+    advanceRepair(building, 1);
   }
   free -= Math.min(free, broken.length);
   const worn = state.buildings.filter(({ repairTicks, wear }) => repairTicks === null && wear > settings.upkeepAboveWear);
   worn.sort((a, b) => b.wear - a.wear || a.id - b.id);
   for (const building of worn.slice(0, free)) building.wear = Math.max(0, building.wear - settings.upkeepPerTick);
   state.today.work.technician += Math.min(state.staff.technician, broken.length + worn.length);
+}
+
+function advanceRepair(building: Building, ticks: number): void {
+  building.repairTicks = Math.max(0, building.repairTicks! - ticks);
+  if (building.repairTicks === 0) repair(building);
 }
 
 function repair(building: Building): void {
@@ -62,10 +67,28 @@ function sendCleaners(state: GameState): void {
   const dirty = state.buildings.filter(({ cleanliness }) => cleanliness < settings.cleanBelow);
   dirty.sort((a, b) => a.cleanliness - b.cleanliness || a.id - b.id);
   for (const building of dirty.slice(0, state.staff.cleaner)) {
-    building.cleanliness += settings.cleaningPerTick;
-    if (building.cleanliness >= settings.reopenAt) building.tooDirty = false;
+    clean(building, settings.cleaningPerTick);
   }
   state.today.work.cleaner += Math.min(state.staff.cleaner, dirty.length);
+}
+
+function clean(building: Building, amount: number): void {
+  building.cleanliness = Math.min(100, building.cleanliness + amount);
+  if (building.cleanliness >= settings.reopenAt) building.tooDirty = false;
+}
+
+/** Ce que le joueur peut faire de ses mains sur un élément : réparer d'abord, nettoyer ensuite, ou rien. */
+export function helpNeededBy({ repairTicks, cleanliness }: DeepReadonly<Building>): "repair" | "clean" | null {
+  return repairTicks !== null ? "repair" : cleanliness < settings.cleanBelow ? "clean" : null;
+}
+
+/** Un coup de main du joueur, puis une attente avant le suivant. */
+export function giveHelp(state: GameState, building: Building, emit: Emit): void {
+  const wasClosed = closureOf(building) !== null;
+  if (helpNeededBy(building) === "repair") advanceRepair(building, settings.helpRepairTicks);
+  else clean(building, settings.helpCleaning);
+  state.help.waitTicks = settings.helpWaitTicks;
+  if (wasClosed && !closureOf(building)) emit({ type: "reopened", building: building.id, model: building.model });
 }
 
 /** Une utilisation salit et use l'élément. Avec plus de places, chaque visite se voit moins. */
@@ -97,6 +120,14 @@ export function restoreOvernight(state: GameState): void {
     building.cleanliness += ((100 - building.cleanliness) * settings.nightCleaningPercent) / 100;
     building.tooDirty = false;
   }
+}
+
+/** Grand ménage : tout est réparé, propre, et rouvre aussitôt. */
+export function restoreEverything(state: GameState, emit: Emit): void {
+  const closed = state.buildings.filter(closureOf);
+  clearMaintenance(state, "cleanliness");
+  clearMaintenance(state, "breakdowns");
+  for (const { id, model } of closed) emit({ type: "reopened", building: id, model });
 }
 
 /** Variable coupée : tout redevient neuf aussitôt. */

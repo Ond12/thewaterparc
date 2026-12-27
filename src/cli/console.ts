@@ -17,6 +17,7 @@ import { debuffsOf } from "../core/debuffs.ts";
 import { latestReportOf } from "../core/places.ts";
 import { busyPercentOf, staffAdviceOf } from "../core/staffing.ts";
 import { JOBS, wageOf, type Job } from "../core/staff.ts";
+import { ANIMATIONS, CHARGE_TICKS, type AnimationId } from "../core/animations.ts";
 import { goalOf, pendingGoalsOf } from "../core/goals.ts";
 import { nextPurchaseOf } from "../core/next.ts";
 import type { Result } from "../core/commands.ts";
@@ -29,7 +30,10 @@ import { overallRatingOf } from "../core/reputation.ts";
 import { occupancyOf, summarizeVisitors } from "../core/stats.ts";
 import { entryPriceOf, expectedVisitors, snackPriceOf } from "../core/systems/visitors.ts";
 import {
+  animations,
   describeAdvice,
+  describeAnimation,
+  describeCharge,
   describeCondition,
   describeDebuff,
   describeEvent,
@@ -37,6 +41,7 @@ import {
   describeGoalProgress,
   describeNextPurchase,
   describeWork,
+  findAnimation,
   findJob,
   findModel,
   findVariable,
@@ -73,6 +78,12 @@ const HELP = `Commandes :
   personnel         voir l'équipe et ses salaires
   embaucher <métier> par exemple : embaucher technicien
   renvoyer <métier> renvoyer un employé
+  animations        voir les animations et leur jauge
+  animer <nom>      lancer une animation, par exemple : animer publicité
+  attraper          prendre le pourboire laissé par un visiteur
+  aider <n°>        nettoyer ou réparer un élément soi-même
+  recharger         remplir la jauge des animations (test)
+  pourboire         faire apparaître un pourboire (test)
   panne <n°>        mettre une attraction en panne (test)
   salir <n°>        rendre un élément trop sale (test)
   objectifs         voir les objectifs à atteindre et leur récompense
@@ -148,6 +159,20 @@ export class TestConsole {
         const result = this.#session.dispatch({ type: name === "embaucher" ? "hire" : "fire", job: findJob(arg) as Job });
         return result.ok ? this.#staff() : refusals[result.reason];
       }
+      case "animations":
+        return this.#animations();
+      case "animer": {
+        const result = this.#session.dispatch({ type: "launchAnimation", kind: findAnimation(arg) as AnimationId });
+        return result.ok ? this.#animations() : refusals[result.reason];
+      }
+      case "attraper":
+        return this.#report(this.#session.dispatch({ type: "catchTip" }));
+      case "aider":
+        return this.#report(this.#session.dispatch({ type: "help", building: Number(arg) }));
+      case "recharger":
+        return this.#report(this.#session.admin({ type: "chargeAnimations" }));
+      case "pourboire":
+        return this.#report(this.#session.admin({ type: "offerTip" }));
       case "panne":
         return this.#report(this.#session.admin({ type: "breakDown", building: Number(arg) }));
       case "salir":
@@ -256,6 +281,14 @@ export class TestConsole {
           .join(" · "),
       ),
       `Salaires : ${formatMoney(wagesOf(state))} par jour`,
+    ].join("\n");
+  }
+
+  #animations(): string {
+    const { chargeTicks, running } = this.#session.state.animations;
+    return [
+      ...ANIMATIONS.map((id) => `${animations[id]} · ${describeAnimation(id)}`),
+      `Animation ${describeCharge(CHARGE_TICKS - chargeTicks)}${running ? ` · en cours : ${animations[running.kind]}` : ""}`,
     ].join("\n");
   }
 

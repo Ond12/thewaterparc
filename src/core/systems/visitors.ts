@@ -1,6 +1,7 @@
 import balance from "../../catalog/balance.json" with { type: "json" };
 import staffing from "../../catalog/staff.json" with { type: "json" };
 import settings from "../../catalog/visitors.json" with { type: "json" };
+import { runningAnimationOf } from "../animations.ts";
 import { isAttraction, NEEDS, prestigeOf, reliefOf, statsOf, useTicksOf, visitorsOf, type ModelId } from "../catalog.ts";
 import { closureOf, placeOf } from "../places.ts";
 import { nextRandom } from "../lib/random.ts";
@@ -28,6 +29,8 @@ export type Attendance = {
   /** Note moyenne récente, ou null si le parc n'en a pas encore. */
   rating: number | null;
   reputationFactor: number;
+  /** Effet de l'animation en cours : 1 sans animation. */
+  animationFactor: number;
   expected: number;
 };
 
@@ -70,8 +73,9 @@ export function attendanceOf(state: DeepReadonly<GameState>): Attendance {
   const entryPriceCents = Math.round(balance.entryPriceCents * prestige);
   const rating = reputationOf(state.history);
   const reputationFactor = state.variables.reputation ? reputationFactorOf(rating) : 1;
-  const expected = Math.round(base * reputationFactor);
-  return { attracted, base, prestige, entryPriceCents, rating, reputationFactor, expected };
+  const animationFactor = 1 + (runningAnimationOf(state)?.visitorsPercent ?? 0) / 100;
+  const expected = Math.round(base * reputationFactor * animationFactor);
+  return { attracted, base, prestige, entryPriceCents, rating, reputationFactor, animationFactor, expected };
 }
 
 export const entryPriceOf = (state: DeepReadonly<GameState>): number => attendanceOf(state).entryPriceCents;
@@ -112,21 +116,25 @@ function welcome(state: GameState): void {
   const rooms = state.buildings.filter(({ model }) => model === "changingRooms").filter((building) => !closureOf(building));
   const first = best(rooms, (room) => -waitAt(state, room, occupancy.get(room.id)));
   if (first) walkTo(state, visitor, first);
+  changeSatisfaction(state, visitor, runningAnimationOf(state)?.satisfaction ?? 0);
   state.visitors.push(visitor);
 }
 
-export function updateVisitors(state: GameState): void {
+/** Renvoie les notes données par ceux qui viennent de partir. */
+export function updateVisitors(state: GameState): number[] {
   const occupancy = occupancyOf(state);
   const gone = new Set<number>();
+  const ratings: number[] = [];
   for (const visitor of state.visitors) {
     feelNeeds(state, visitor);
     act(state, visitor, occupancy);
     if (visitor.activity.kind === "leaving" && visitor.activity.ticksLeft <= 0) {
-      rate(state, visitor);
+      ratings.push(rate(state, visitor));
       gone.add(visitor.id);
     }
   }
   if (gone.size > 0) state.visitors = state.visitors.filter(({ id }) => !gone.has(id));
+  return ratings;
 }
 
 /** À la fermeture, ceux qui restent partent et notent le parc aussitôt. */
@@ -252,11 +260,13 @@ function walkTo(state: GameState, visitor: Visitor, { id }: Building): void {
   visitor.activity = { kind: "walking", building: id, ticksLeft: between(state, settings.walkTicks) };
 }
 
-function rate(state: GameState, visitor: Visitor): void {
+function rate(state: GameState, visitor: Visitor): number {
+  const rating = 1 + Math.round(visitor.satisfaction / 25);
   state.today.departures += 1;
-  state.today.ratingSum += 1 + Math.round(visitor.satisfaction / 25);
+  state.today.ratingSum += rating;
   const complaint = mainComplaintOf(visitor.complaints);
   if (complaint && visitor.complaints[complaint] >= settings.minComplaintTicks) state.today.complaints[complaint] += 1;
+  return rating;
 }
 
 /** Entier au hasard entre deux bornes comprises. */

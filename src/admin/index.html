@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Panneau admin du parc</title>
-<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y active ou désactive les variables des visiteurs, achète, améliore et vend des attractions et des services avec des boutons, embauche le personnel, suit la propreté et les pannes, lance les journées, observe les visiteurs, leurs files et leurs besoins, règle la vitesse, change la trésorerie, suit les objectifs payés et la barre vers le prochain achat conseillé, simule une absence, consulte dans un onglet tous les paramètres des calculs, sauvegarde et recharge la partie, et lit le journal et les données brutes. Tableau de bord compact : bandeau turquoise avec le jour et l'horloge, puis colonnes serrées.">
+<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y active ou désactive les variables des visiteurs, achète, améliore et vend des attractions et des services avec des boutons, embauche le personnel, suit la propreté et les pannes, lance des animations, attrape des pourboires, donne un coup de main, lance les journées, observe les visiteurs, leurs files et leurs besoins, règle la vitesse, change la trésorerie, suit les objectifs payés et la barre vers le prochain achat conseillé, simule une absence, consulte dans un onglet tous les paramètres des calculs, sauvegarde et recharge la partie, et lit le journal et les données brutes. Tableau de bord compact : bandeau turquoise avec le jour et l'horloge, puis colonnes serrées.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./style.css">
@@ -96,6 +96,16 @@
   </div>
 
   <div class="col">
+  <section>
+    <h2>Actions <span id="animation-status" class="hint"></span></h2>
+    <progress id="animation-bar" value="0" aria-label="Jauge des animations"></progress>
+    <ul id="actions" class="items"></ul>
+    <div class="tests">
+      <button id="charge-animations">Remplir la jauge (test)</button>
+      <button id="offer-tip">Pourboire (test)</button>
+    </div>
+  </section>
+
   <section>
     <h2>Objectifs <span id="goals-count" class="hint"></span></h2>
     <ul id="goals" class="items"></ul>

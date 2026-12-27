@@ -1,4 +1,5 @@
 import balance from "../catalog/balance.json" with { type: "json" };
+import { animationOf, type AnimationId } from "../core/animations.ts";
 import type { RefusalReason } from "../core/commands.ts";
 import type { ModelId, Need } from "../core/catalog.ts";
 import type { Debuff } from "../core/debuffs.ts";
@@ -78,6 +79,13 @@ export const refusals: Record<RefusalReason, string> = {
   alreadyClosed: "Cet élément est déjà fermé.",
   neverBreaks: "Un service ne tombe jamais en panne.",
   variableOff: "Cette variable est coupée : activez-la d'abord.",
+  unknownAnimation: "Cette animation n'existe pas : tapez « animations » pour voir la liste.",
+  animationNotReady: "La jauge des animations n'est pas encore pleine.",
+  noAttraction: "Il faut une attraction pour lancer une animation.",
+  noTip: "Il n'y a pas de pourboire à attraper.",
+  tipAlreadyThere: "Un pourboire attend déjà.",
+  nothingToFix: "Rien à nettoyer ni à réparer ici.",
+  helpNotReady: "Reprenez votre souffle avant le prochain coup de main.",
 };
 
 export const saveProblems: Record<SaveProblem, string> = {
@@ -328,6 +336,28 @@ function formatDuration(ms: number): string {
   return minutes % 60 === 0 ? `${hours} h` : `${hours} h ${minutes % 60} min`;
 }
 
+export const animations: Record<AnimationId, string> = { advertising: "Publicité", show: "Spectacle", cleanup: "Grand ménage" };
+
+export function describeAnimation(id: AnimationId): string {
+  const { days, visitorsPercent, satisfaction, cleans } = animationOf(id);
+  const effects = [
+    ...(cleans ? ["tout est propre et réparé"] : []),
+    ...(visitorsPercent > 0 ? [`+${percent(visitorsPercent)} de visiteurs`] : []),
+    ...(satisfaction > 0 ? [`+${satisfaction} de satisfaction`] : []),
+  ];
+  return [...effects, ...(days > 0 ? [count(days, "jour")] : [])].join(", ");
+}
+
+/** « prête », ou le temps d'ouverture qu'il manque. */
+export function describeCharge(missingTicks: number): string {
+  if (missingTicks <= 0) return "prête";
+  const days = Math.ceil(missingTicks / balance.ticksPerDay);
+  return `prête dans ${count(days, "jour")}`;
+}
+
+export const findAnimation = (name: string): AnimationId | null =>
+  (Object.keys(animations) as AnimationId[]).find((id) => plain(animations[id]) === plain(name)) ?? null;
+
 export function describeAbsence({ awayMs, days, visitors, incomeCents, costCents, gainCents }: DeepReadonly<AwayReport>): string {
   return [
     `Pendant votre absence de ${formatDuration(awayMs)}, le parc a tourné ${decimal(days)} jour${days >= 2 ? "s" : ""}`,
@@ -358,6 +388,18 @@ export function describeEvent(event: GameEvent): string {
       return `Fermé : ${models[event.model]} n° ${event.building}, ${closures[event.cause]}.`;
     case "reopened":
       return `Rouvert : ${models[event.model]} n° ${event.building}.`;
+    case "animationReady":
+      return "Une animation est prête à être lancée.";
+    case "animationStarted":
+      return `Animation lancée : ${animations[event.kind]}, ${describeAnimation(event.kind)}.`;
+    case "animationEnded":
+      return `Animation terminée : ${animations[event.kind]}.`;
+    case "tipOffered":
+      return `Un visiteur content laisse un pourboire de ${formatMoneyShort(event.cents)}.`;
+    case "tipCaught":
+      return `Pourboire attrapé : +${formatMoneyShort(event.cents)}.`;
+    case "tipLost":
+      return "Le pourboire a disparu.";
     case "goalReached":
       return describeRewards([event]);
     case "cameBack":

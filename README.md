@@ -35,5 +35,6 @@ Les commandes du joueur passent par `dispatch`, celles réservées aux tests par
 - [x] 2. Achats, améliorations et ventes (sans plan du parc : grille et allées reportées)
 - [x] 3. Visiteurs : arrivées, temps de marche, files, besoins, notes (sans plan du parc)
 - [x] 4. Gestion : personnel, propreté, pannes
+- [x] Actions du joueur : animations, pourboires, coup de main
 - [ ] 5. Partie complète
 - [ ] 6. Équilibrage

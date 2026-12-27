@@ -94,6 +94,25 @@ it("embauche, renvoie, et montre l'état de chaque élément", () => {
   expect(game.run("salir 1")).toContain("Fermé : Vestiaires n° 1, trop sale.");
 });
 
+it("lance une animation, attrape un pourboire et donne un coup de main", () => {
+  const game = openConsole();
+  game.run("argent 5000");
+  for (const name of ["vestiaires", "pataugeoire"]) game.run(`acheter ${name}`);
+  expect(game.run("animations")).toContain("Animation prête");
+  expect(game.run("animer clown")).toContain("n'existe pas");
+  expect(game.run("animer publicité")).toContain("en cours : Publicité");
+  expect(game.run("animer spectacle")).toContain("pas encore pleine");
+  game.run("recharger");
+  expect(game.run("animations")).toContain("Animation prête");
+  expect(game.run("attraper")).toContain("pas de pourboire");
+  game.run("pourboire");
+  expect(game.run("attraper")).toContain("Pourboire attrapé");
+  game.run("jour");
+  game.run("salir 2");
+  expect(game.run("aider 2")).not.toContain("Reprenez");
+  expect(game.run("aider 2")).toContain("Reprenez votre souffle");
+});
+
 it("montre les objectifs, le prochain achat, et simule une absence", () => {
   const game = openConsole();
   expect(game.run("objectifs")).toContain("Acheter : Vestiaires · +15,00");

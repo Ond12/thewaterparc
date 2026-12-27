@@ -1,4 +1,5 @@
 import settings from "../catalog/visitors.json" with { type: "json" };
+import { withoutAnimation } from "./animations.ts";
 import { overallRatingOf, previousOverallRatingOf } from "./reputation.ts";
 import { TICKS_PER_DAY, type DayStats, type DeepReadonly, type GameState } from "./state.ts";
 import { incomeOf } from "./stats.ts";
@@ -8,10 +9,11 @@ export type Trend = { today: number; yesterday: number };
 
 export type Trends = { visitors: Trend | null; rating: Trend | null; income: Trend | null };
 
-/** Arrivées encore attendues aujourd'hui. */
+/** Arrivées encore attendues aujourd'hui. Une animation peut s'arrêter avant la fin de la journée. */
 function arrivalsLeft(state: DeepReadonly<GameState>): number {
-  const left = Math.max(0, settings.arrivalsStopAtTick - state.clock.tick) / settings.arrivalsStopAtTick;
-  return left * expectedVisitors(state);
+  const left = Math.max(0, settings.arrivalsStopAtTick - state.clock.tick);
+  const animated = Math.min(left, state.animations.running?.ticksLeft ?? 0);
+  return (animated * expectedVisitors(state) + (left - animated) * expectedVisitors(withoutAnimation(state))) / settings.arrivalsStopAtTick;
 }
 
 /** Recettes prévues ce soir. Pour le snack, on suppose que chacun dépense comme la veille pendant le reste du jour. */

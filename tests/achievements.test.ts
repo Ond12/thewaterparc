@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import settings from "../src/catalog/achievements.json" with { type: "json" };
 import { ACHIEVEMENTS, achievementBonusOf, achievementOf, isAchievementId, measureOf, newRecords, TIER_COUNT, tiersReachedOf, type AchievementId, type Records } from "../src/core/achievements.ts";
-import { ATTRACTIONS } from "../src/core/catalog.ts";
+import { ATTRACTIONS, MAX_LEVEL } from "../src/core/catalog.ts";
 import type { GameEvent } from "../src/core/events.ts";
 import { forecastOf } from "../src/core/forecast.ts";
 import { GameSession } from "../src/core/session.ts";
@@ -67,7 +67,7 @@ describe("paliers", () => {
       state.clock.day = 5_000;
       state.visitors = [];
       state.history = Array.from({ length: 4_999 }, () => ({ resultCents: 0, visitors: 0, rating: null }));
-      state.buildings = [...ATTRACTIONS, "snackBar" as const].map((model, i) => ({ id: i + 1, model, level: model === "snackBar" ? 70 : 60, cleanliness: 100, tooDirty: false, wear: 0, repairTicks: null }));
+      state.buildings = [...ATTRACTIONS, "snackBar" as const].map((model, i) => ({ id: i + 1, model, level: model === "snackBar" ? MAX_LEVEL : MAX_LEVEL - 10, cleanliness: 100, tooDirty: false, wear: 0, repairTicks: null }));
       state.nextBuildingId = 50;
     });
     const { achievements } = session.state;

@@ -129,6 +129,14 @@ function percent(value: number, rate: number): number {
 /** Croissance composée à partir du dernier niveau du tableau, 1 avant. */
 const growth = (percentPerLevel: number, level: number) => (percentPerLevel / 100) ** Math.max(0, level - TOP_LEVEL);
 
+/** Le prix monte plus vite à partir de `steepFromLevel`, ce niveau compris. 1 jusqu'au dernier niveau du tableau. */
+export function priceGrowth(level: number): number {
+  const { pricePercent, steepFromLevel, steepPricePercent } = balance.beyond;
+  const extraLevels = Math.max(0, level - TOP_LEVEL);
+  const steepLevels = Math.max(0, level - steepFromLevel + 1);
+  return (pricePercent / 100) ** (extraLevels - steepLevels) * (steepPricePercent / 100) ** steepLevels;
+}
+
 /** Prestige apporté au parc par une attraction, sans son effet : 0 jusqu'au dernier niveau du tableau, puis de plus en plus. */
 export const prestigeOf = (model: ModelId, level: number): number =>
   ((details[model]?.prestigeShare ?? 0) / 100) * (growth(balance.beyond.prestigePercent, level) - 1);
@@ -141,11 +149,11 @@ export const effectOf = (model: ModelId): Partial<Effects> => details[model]?.ef
 function rates(level: number) {
   const found = balance.levels[Math.min(level, TOP_LEVEL)];
   if (!found) throw new RangeError(`Niveau inconnu : ${level}`);
-  const { pricePercent, dailyCostPercent, capacityPoints, visitorsPoints } = balance.beyond;
+  const { dailyCostPercent, capacityPoints, visitorsPoints } = balance.beyond;
   const extraLevels = Math.max(0, level - TOP_LEVEL);
   return {
     ...found,
-    pricePercent: found.pricePercent * growth(pricePercent, level),
+    pricePercent: found.pricePercent * priceGrowth(level),
     dailyCostPercent: found.dailyCostPercent * growth(dailyCostPercent, level),
     capacityPercent: found.capacityPercent + capacityPoints * extraLevels,
     visitorsPercent: found.visitorsPercent + visitorsPoints * extraLevels,

@@ -75,18 +75,18 @@ describe("achat", () => {
 });
 
 describe("amélioration", () => {
-  it("coûte 40 %, 60 % puis 80 % du prix de référence, puis 35 % de plus à chaque niveau", () => {
+  it("coûte 40 %, 60 % puis 80 % du prix de référence, puis 35 % de plus au niveau 4 et 50 % de plus à partir du niveau 5", () => {
     const { session, build, upgrade } = start();
     session.admin({ type: "setCash", cents: 100_000_000 });
     build("straightSlide");
-    const costs = Array.from({ length: 5 }, () => {
+    const costs = Array.from({ length: 6 }, () => {
       const before = session.state.finance.cashCents;
       upgrade(1);
       return before - session.state.finance.cashCents;
     });
-    expect(costs).toEqual([99_600, 149_400, 199_200, 268_900, 363_000]);
-    expect(session.state.buildings[0]?.level).toBe(5);
-    expect(GameSession.load(session.save()).state.buildings[0]?.level).toBe(5);
+    expect(costs).toEqual([99_600, 149_400, 199_200, 268_900, 403_400, 605_100]);
+    expect(session.state.buildings[0]?.level).toBe(6);
+    expect(GameSession.load(session.save()).state.buildings[0]?.level).toBe(6);
   });
 
   it("continue après le niveau 3 : chaque élément gagne des places du même pas", () => {

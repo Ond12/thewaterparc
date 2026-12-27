@@ -50,10 +50,12 @@
   },
   "beyond": {
     "pricePercent": 135,
+    "steepFromLevel": 5,
+    "steepPricePercent": 150,
     "dailyCostPercent": 112,
     "prestigePercent": 115,
     "capacityPoints": 30,
     "visitorsPoints": 30,
-    "maxLevel": 70
+    "maxLevel": 50
   }
 }

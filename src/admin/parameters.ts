@@ -7,7 +7,7 @@ import staffing from "../catalog/staff.json" with { type: "json" };
 import tipSettings from "../catalog/tips.json" with { type: "json" };
 import settings from "../catalog/visitors.json" with { type: "json" };
 import attractions from "../catalog/attractions.json" with { type: "json" };
-import { ATTRACTIONS, MIN_LEVEL, NEEDS, pointsOf, prestigeOf, TRAITS, priceOf, reliefOf, satisfactionFactorOf, SERVICES, statsOf, TOP_LEVEL, useTicksOf, visitorsOf, type ModelId } from "../core/catalog.ts";
+import { ATTRACTIONS, MIN_LEVEL, NEEDS, pointsOf, prestigeOf, priceGrowth, TRAITS, priceOf, reliefOf, satisfactionFactorOf, SERVICES, statsOf, TOP_LEVEL, useTicksOf, visitorsOf, type ModelId } from "../core/catalog.ts";
 import { ANIMATIONS, animationOf, runningAnimationOf } from "../core/animations.ts";
 import { forecastOf } from "../core/forecast.ts";
 import { achievementBonusOf, TIER_COUNT, tiersReachedOf } from "../core/achievements.ts";
@@ -153,15 +153,15 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
     table(
       `Après le niveau ${TOP_LEVEL}, sans limite`,
       ["Niveau", "Prix", "Coût par jour", "Places", "Visiteurs", "Prestige"],
-      [TOP_LEVEL, TOP_LEVEL + 1, 5, 10, 20, 30].map((level) => [
+      [TOP_LEVEL, TOP_LEVEL + 1, 5, 6, 10, 20, 30].map((level) => [
         String(level),
-        `× ${formatFactor((balance.beyond.pricePercent / 100) ** (level - TOP_LEVEL))}`,
+        `× ${formatFactor(priceGrowth(level))}`,
         `× ${formatFactor((balance.beyond.dailyCostPercent / 100) ** (level - TOP_LEVEL))}`,
         `${balance.levels[TOP_LEVEL]!.capacityPercent + balance.beyond.capacityPoints * (level - TOP_LEVEL)} %`,
         `${balance.levels[TOP_LEVEL]!.visitorsPercent + balance.beyond.visitorsPoints * (level - TOP_LEVEL)} %`,
         `+${number(prestigeOf("paddlingPool", level))} à +${number(prestigeOf("waterCoaster", level))}`,
       ]),
-      `Prix et coût comparés au niveau ${TOP_LEVEL} : +${balance.beyond.pricePercent - 100} % et +${balance.beyond.dailyCostPercent - 100} % à chaque niveau. Places et visiteurs, eux, gagnent toujours ${balance.beyond.capacityPoints} et ${balance.beyond.visitorsPoints} points par niveau, comme avant le niveau ${TOP_LEVEL}. Un service n'attire personne et n'a pas de prestige. Prestige apporté : de la pataugeoire aux montagnes russes aquatiques, selon la colonne Prestige du tableau des points, sans l'effet unique. Le prestige du parc vaut 1 plus la somme de ces apports. Il multiplie le prix d'entrée et celui du snack.`,
+      `Prix et coût comparés au niveau ${TOP_LEVEL}. Prix : +${balance.beyond.pricePercent - 100} % par niveau, puis +${balance.beyond.steepPricePercent - 100} % à partir du niveau ${balance.beyond.steepFromLevel}. Coût : +${balance.beyond.dailyCostPercent - 100} % par niveau. Places et visiteurs, eux, gagnent toujours ${balance.beyond.capacityPoints} et ${balance.beyond.visitorsPoints} points par niveau, comme avant le niveau ${TOP_LEVEL}. Un service n'attire personne et n'a pas de prestige. Prestige apporté : de la pataugeoire aux montagnes russes aquatiques, selon la colonne Prestige du tableau des points, sans l'effet unique. Le prestige du parc vaut 1 plus la somme de ces apports. Il multiplie le prix d'entrée et celui du snack.`,
     ),
     table(
       "Visiteurs attirés par jour",

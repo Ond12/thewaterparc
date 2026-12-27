@@ -1,6 +1,6 @@
 import { achievementOf, isAchievementId, newRecords, recordsFrom } from "./achievements.ts";
 import { isAnimationId } from "./animations.ts";
-import { isAttraction, isModelId, MAX_LEVEL, MIN_LEVEL, NEEDS, spentOn, statsOf, type ModelId } from "./catalog.ts";
+import { isAttraction, isModelId, maxLevelOf, MIN_LEVEL, NEEDS, spentOn, statsOf, type ModelId } from "./catalog.ts";
 import { isGoalId } from "./goals.ts";
 import { recordOf } from "./history.ts";
 import { isSeed } from "./lib/random.ts";
@@ -132,7 +132,7 @@ function withoutDoubles(data: Record<string, unknown>): Record<string, unknown> 
     }
     const seats = all.reduce((sum, { level }) => sum + statsOf(model, level).capacity, 0);
     let { level } = best;
-    while (level < MAX_LEVEL && statsOf(model, level).capacity < seats) level += 1;
+    while (level < maxLevelOf(model) && statsOf(model, level).capacity < seats) level += 1;
     kept.set(model, { ...best, level });
   }
   const list = [...kept.values()].sort((a, b) => a.id - b.id);
@@ -391,7 +391,7 @@ function areBuildings(list: unknown, nextId: number): list is Building[] {
     if (!isRecord(item) || !isModelId(item.model)) return false;
     const { id, level } = item as { id: number; level: number };
     if (!Number.isSafeInteger(id) || id <= previous) return false;
-    if (!Number.isInteger(level) || level < MIN_LEVEL || level > MAX_LEVEL) return false;
+    if (!Number.isInteger(level) || level < MIN_LEVEL || level > maxLevelOf(item.model)) return false;
     if (!isLevel(item.cleanliness) || !isLevel(item.wear) || typeof item.tooDirty !== "boolean") return false;
     if (item.repairTicks !== null && !(isCount(item.repairTicks) && isAttraction(item.model))) return false;
     previous = id;

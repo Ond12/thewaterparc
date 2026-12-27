@@ -1,5 +1,5 @@
 import { CHARGE_TICKS, isAnimationId, type AnimationId } from "./animations.ts";
-import { isAttraction, isModelId, MAX_LEVEL, type ModelId } from "./catalog.ts";
+import { isAttraction, isModelId, maxLevelOf, type ModelId } from "./catalog.ts";
 import type { Emit } from "./events.ts";
 import { isJob, type Job } from "./staff.ts";
 import { closureOf } from "./places.ts";
@@ -96,7 +96,7 @@ function execute(state: GameState, command: Command, emit: Emit): Result {
     case "upgrade": {
       const building = state.buildings.find(({ id }) => id === command.building);
       if (!building) return result(false, "unknownBuilding");
-      if (building.level >= MAX_LEVEL) return result(false, "maxLevel");
+      if (building.level >= maxLevelOf(building.model)) return result(false, "maxLevel");
       return result(upgrade(state, building, emit), "notEnoughCash");
     }
     case "sell":

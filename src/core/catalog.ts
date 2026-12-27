@@ -10,6 +10,8 @@ type Model = {
   priceCents: number;
   /** Prix d'achat fixé à part, pour ne pas freiner le début. Sinon, la part habituelle de `priceCents`. */
   firstPriceCents?: number;
+  /** Prix de chaque amélioration comparé à la précédente, dès la deuxième. Sinon, le tableau des niveaux puis `beyond`. */
+  upgradePercent?: number;
   dailyCostCents: number;
   capacity: number;
   /** Durée d'une utilisation, en tours. */
@@ -114,8 +116,9 @@ export const SERVICES = Object.keys(services) as ServiceId[];
 export const MIN_LEVEL = 0;
 /** Dernier niveau du tableau. Au-delà, chaque niveau ajoute des places, et une attraction gagne aussi des visiteurs et du prestige. */
 export const TOP_LEVEL = balance.levels.length - 1;
-/** La limite est technique : les montants doivent rester des entiers exacts. Aucune partie ne l'atteint. */
-export const MAX_LEVEL = balance.beyond.maxLevel;
+/** La limite est technique : les montants doivent rester des entiers exacts. Un élément dont le prix monte doucement va plus loin. */
+export const maxLevelOf = (model: ModelId): number =>
+  models[model].upgradePercent === undefined ? balance.beyond.maxLevel : balance.beyond.maxServiceLevel;
 
 export const isAttraction = (model: ModelId): boolean => Object.hasOwn(attractions, model);
 
@@ -160,18 +163,26 @@ function rates(level: number) {
   };
 }
 
-/** Au-delà du tableau, les montants sont arrondis : à l'euro dès 100 €, à dix centimes en dessous. */
-function amount(cents: number, rate: number, level: number): number {
-  const exact = (cents * rate) / 100;
-  if (level <= TOP_LEVEL) return Math.round(exact);
+/** À l'euro dès 100 €, à dix centimes en dessous. */
+function rounded(exact: number): number {
   const step = exact >= 10_000 ? 100 : 10;
   return Math.round(exact / step) * step;
 }
 
+/** Les montants du tableau restent exacts, ceux d'après sont arrondis. */
+const amount = (cents: number, rate: number, level: number): number =>
+  level <= TOP_LEVEL ? percent(cents, rate) : rounded((cents * rate) / 100);
+
 function levelPriceOf(model: ModelId, level: number): number {
-  const { priceCents, firstPriceCents } = models[model];
-  return level === MIN_LEVEL && firstPriceCents !== undefined ? firstPriceCents : amount(priceCents, rates(level).pricePercent, level);
+  const { priceCents, firstPriceCents, upgradePercent } = models[model];
+  if (level === MIN_LEVEL && firstPriceCents !== undefined) return firstPriceCents;
+  const firstUpgrade = MIN_LEVEL + 1;
+  if (upgradePercent === undefined || level <= firstUpgrade) return amount(priceCents, rates(level).pricePercent, level);
+  return rounded(levelPriceOf(model, firstUpgrade) * (upgradePercent / 100) ** (level - firstUpgrade));
 }
+
+/** Hausse du prix à chaque amélioration, en pourcentage, pour les éléments qui ont la leur. */
+export const upgradePercentOf = (model: ModelId): number | null => models[model].upgradePercent ?? null;
 
 /** Prix d'achat, au premier niveau. */
 export const priceOf = (model: ModelId): number => levelPriceOf(model, MIN_LEVEL);
@@ -204,7 +215,7 @@ export function visitorsOf(model: ModelId, level: number): number {
 
 /** Prix pour passer de ce niveau au suivant, ou null au niveau maximum. */
 export function upgradePriceOf(model: ModelId, level: number): number | null {
-  return level >= MAX_LEVEL ? null : levelPriceOf(model, level + 1);
+  return level >= maxLevelOf(model) ? null : levelPriceOf(model, level + 1);
 }
 
 /** Tout ce qui a été dépensé pour l'élément : achat et améliorations. */

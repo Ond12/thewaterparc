@@ -7,7 +7,7 @@ import staffing from "../catalog/staff.json" with { type: "json" };
 import tipSettings from "../catalog/tips.json" with { type: "json" };
 import settings from "../catalog/visitors.json" with { type: "json" };
 import attractions from "../catalog/attractions.json" with { type: "json" };
-import { ATTRACTIONS, MIN_LEVEL, NEEDS, pointsOf, prestigeOf, priceGrowth, TRAITS, priceOf, reliefOf, satisfactionFactorOf, SERVICES, statsOf, TOP_LEVEL, useTicksOf, visitorsOf, type ModelId } from "../core/catalog.ts";
+import { ATTRACTIONS, MIN_LEVEL, NEEDS, pointsOf, prestigeOf, priceGrowth, TRAITS, priceOf, reliefOf, satisfactionFactorOf, SERVICES, upgradePercentOf, upgradePriceOf, statsOf, TOP_LEVEL, useTicksOf, visitorsOf, type ModelId } from "../core/catalog.ts";
 import { ANIMATIONS, animationOf, runningAnimationOf } from "../core/animations.ts";
 import { forecastOf } from "../core/forecast.ts";
 import { achievementBonusOf, TIER_COUNT, tiersReachedOf } from "../core/achievements.ts";
@@ -22,7 +22,7 @@ import { tipValueOf } from "../core/tips.ts";
 import weatherSettings from "../catalog/weather.json" with { type: "json" };
 import { currentWeatherOf, frequencyOf, weatherOf, WEATHERS } from "../core/weather.ts";
 import { attendanceOf, snackPriceOf } from "../core/systems/visitors.ts";
-import { animations, describeEffect, describeGoal, formatClock, formatFactor, formatMoneyShort as formatMoney, formatWait, jobs, models, needs, placeStatuses, traits, weathers } from "../text/fr.ts";
+import { animations, describeEffect, describeGoal, formatClock, formatEuros, formatFactor, formatMoneyShort as formatMoney, formatWait, jobs, models, needs, placeStatuses, traits, weathers } from "../text/fr.ts";
 
 type Row = [label: string, ...values: string[]];
 
@@ -130,6 +130,7 @@ function pointsTable(): HTMLElement {
 
 /** Le tableau des visiteurs va un peu plus loin que les premiers niveaux, pour montrer la suite. */
 const SHOWN_LEVELS = [0, 1, 2, 3, 5, 10];
+const SERVICE_LEVELS = [1, 2, 3, 5, 10, 20];
 
 /** Tout ce que le moteur utilise pour ses calculs, lu directement dans les fichiers du catalogue. */
 export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[] {
@@ -162,6 +163,16 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
         `+${number(prestigeOf("paddlingPool", level))} à +${number(prestigeOf("waterCoaster", level))}`,
       ]),
       `Prix et coût comparés au niveau ${TOP_LEVEL}. Prix : +${balance.beyond.pricePercent - 100} % par niveau, puis +${balance.beyond.steepPricePercent - 100} % à partir du niveau ${balance.beyond.steepFromLevel}. Coût : +${balance.beyond.dailyCostPercent - 100} % par niveau. Places : +${balance.beyond.capacityPoints} points par niveau. Visiteurs : +${balance.beyond.visitorsPoints} points par niveau. Un service n'attire personne et n'a pas de prestige. Prestige apporté : de la pataugeoire aux montagnes russes aquatiques, selon la colonne Prestige du tableau des points, sans l'effet unique. Le prestige du parc vaut 1 plus la somme de ces apports. Il multiplie le prix d'entrée et celui du snack.`,
+    ),
+    table(
+      "Prix pour atteindre un niveau, services",
+      ["Service", ...SERVICE_LEVELS.map((level) => `Niv. ${level}`), "Hausse"],
+      SERVICES.map((model) => [
+        models[model],
+        ...SERVICE_LEVELS.map((level) => formatEuros(upgradePriceOf(model, level - 1)!)),
+        upgradePercentOf(model) === null ? "tableaux" : `+${upgradePercentOf(model)! - 100} %`,
+      ]),
+      "Un service qui a sa propre hausse la suit à chaque niveau, à la place des colonnes Prix des deux tableaux des niveaux. Ses places et son coût par jour, eux, suivent ces tableaux.",
     ),
     table(
       "Visiteurs attirés par jour",

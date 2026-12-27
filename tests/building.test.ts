@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ATTRACTIONS, MAX_LEVEL, priceOf, resaleValueOf, SERVICES, statsOf, upgradePriceOf, type ModelId } from "../src/core/catalog.ts";
+import { ATTRACTIONS, maxLevelOf, priceOf, resaleValueOf, SERVICES, statsOf, upgradePriceOf, type ModelId } from "../src/core/catalog.ts";
 import type { GameEvent } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
 import { newBuilding, TICK_MS } from "../src/core/state.ts";
@@ -89,6 +89,15 @@ describe("amélioration", () => {
     expect(GameSession.load(session.save()).state.buildings[0]?.level).toBe(6);
   });
 
+  it("coûte 15 % de plus à chaque niveau pour le snack, les toilettes et les vestiaires, sans toucher à leur premier prix", () => {
+    const prices = (model: ModelId) => [0, 1, 2, 3, 4, 9].map((level) => upgradePriceOf(model, level));
+    expect(prices("snackBar")).toEqual([7_200, 8_280, 9_520, 11_000, 12_600, 25_300]);
+    expect(prices("changingRooms")).toEqual(prices("snackBar"));
+    expect(prices("toilets")).toEqual([3_600, 4_140, 4_760, 5_480, 6_300, 12_700]);
+    expect([priceOf("snackBar"), priceOf("toilets"), priceOf("changingRooms")]).toEqual([10_800, 5_400, 5_400]);
+    expect(prices("deckchairs")).toEqual([1_200, 1_800, 2_400, 3_240, 4_860, 36_900]);
+  });
+
   it("continue après le niveau 3 : chaque élément gagne des places du même pas", () => {
     const { session, build, upgrade } = start();
     session.admin({ type: "setCash", cents: 100_000_000 });
@@ -100,8 +109,8 @@ describe("amélioration", () => {
 
   it("garde des montants exacts jusqu'à la limite technique", () => {
     for (const model of [...ATTRACTIONS, ...SERVICES]) {
-      expect(upgradePriceOf(model, MAX_LEVEL)).toBeNull();
-      for (let level = 0; level <= MAX_LEVEL; level++) {
+      expect(upgradePriceOf(model, maxLevelOf(model))).toBeNull();
+      for (let level = 0; level <= maxLevelOf(model); level++) {
         const amounts = [resaleValueOf(model, level), statsOf(model, level).dailyCostCents, upgradePriceOf(model, level) ?? 0];
         expect(amounts.every(Number.isSafeInteger), `${model} ${level}`).toBe(true);
       }

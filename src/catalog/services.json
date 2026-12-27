@@ -10,6 +10,7 @@
   },
   "toilets": {
     "priceCents": 9000,
+    "upgradePercent": 115,
     "dailyCostCents": 110,
     "capacity": 4,
     "useTicks": 40,
@@ -20,6 +21,7 @@
   "changingRooms": {
     "priceCents": 18000,
     "firstPriceCents": 5400,
+    "upgradePercent": 115,
     "dailyCostCents": 180,
     "capacity": 15,
     "useTicks": 40,
@@ -27,6 +29,7 @@
   },
   "snackBar": {
     "priceCents": 18000,
+    "upgradePercent": 115,
     "dailyCostCents": 215,
     "capacity": 5,
     "useTicks": 60,

@@ -26,15 +26,18 @@ it("15 minutes d'absence rapportent le gain d'un jour, sans plafond de durée", 
 
 it("le gain prévu reste proche d'une vraie journée", () => {
   const session = openPark();
-  const { gainCents } = forecastOf(session.state);
+  session.admin({ type: "setCash", cents: 100_000 });
+  for (const model of ["smallPool", "largePool", "toilets", "snackBar"] as const) session.dispatch({ type: "build", model });
+  let planned = 0;
   let played = 0;
-  for (let day = 0; day < 10; day++) {
+  for (let day = 0; day < 30; day++) {
+    planned += forecastOf(session.state).gainCents;
     session.dispatch({ type: "startDay" });
     session.admin({ type: "finishDay" });
-    played += resultOf(session.state.today)! / 10;
+    played += resultOf(session.state.today)!;
   }
-  expect(played / gainCents).toBeGreaterThan(0.6);
-  expect(played / gainCents).toBeLessThan(1.6);
+  expect(played / planned).toBeGreaterThan(0.85);
+  expect(played / planned).toBeLessThan(1.15);
 });
 
 it("ne change que la caisse, et prévient l'affichage", () => {

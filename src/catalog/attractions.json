@@ -1,8 +1,8 @@
 {
   "paddlingPool": {
     "priceCents": 18000,
-    "dailyCostCents": 450,
-    "visitors": 16.5,
+    "dailyCostCents": 375,
+    "visitors": 14,
     "capacity": 7,
     "useTicks": 80,
     "relief": {
@@ -12,7 +12,7 @@
   "smallPool": {
     "priceCents": 22500,
     "dailyCostCents": 560,
-    "visitors": 17.25,
+    "visitors": 19,
     "capacity": 8,
     "useTicks": 80,
     "relief": {
@@ -22,7 +22,7 @@
   "largePool": {
     "priceCents": 31000,
     "dailyCostCents": 680,
-    "visitors": 18,
+    "visitors": 21,
     "capacity": 12,
     "useTicks": 100,
     "relief": {
@@ -32,7 +32,7 @@
   "sportsPool": {
     "priceCents": 36000,
     "dailyCostCents": 790,
-    "visitors": 18.75,
+    "visitors": 24,
     "capacity": 10,
     "useTicks": 100,
     "relief": {
@@ -42,7 +42,7 @@
   "straightSlide": {
     "priceCents": 41500,
     "dailyCostCents": 900,
-    "visitors": 19.5,
+    "visitors": 27,
     "capacity": 5,
     "useTicks": 50,
     "relief": {
@@ -52,7 +52,7 @@
   "lazyRiver": {
     "priceCents": 77500,
     "dailyCostCents": 1350,
-    "visitors": 24,
+    "visitors": 31,
     "capacity": 16,
     "useTicks": 120,
     "relief": {
@@ -63,7 +63,7 @@
   "tubeSlide": {
     "priceCents": 93000,
     "dailyCostCents": 1800,
-    "visitors": 28.5,
+    "visitors": 36,
     "capacity": 8,
     "useTicks": 80,
     "relief": {
@@ -73,7 +73,7 @@
   "wavePool": {
     "priceCents": 129000,
     "dailyCostCents": 2700,
-    "visitors": 31.5,
+    "visitors": 40,
     "capacity": 25,
     "useTicks": 120,
     "relief": {

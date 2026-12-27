@@ -40,9 +40,13 @@ describe("arrivées", () => {
   it("dépendent des attractions, et un double n'attire personne de plus", () => {
     expect(expectedVisitors(park([]).state)).toBe(0);
     expect(expectedVisitors(park(["toilets"]).state)).toBe(0);
-    expect(expectedVisitors(park(["paddlingPool"]).state)).toBe(12);
-    expect(expectedVisitors(park(["paddlingPool", "paddlingPool"]).state)).toBe(12);
-    expect(expectedVisitors(park(["paddlingPool", "wavePool"]).state)).toBe(34);
+    expect(expectedVisitors(park(["paddlingPool"]).state)).toBe(10);
+    expect(expectedVisitors(park(["paddlingPool", "paddlingPool"]).state)).toBe(10);
+    expect(expectedVisitors(park(["paddlingPool", "wavePool"]).state)).toBe(38);
+  });
+
+  it("partent de 10 à l'achat pour la pataugeoire, avec au moins 2 de plus à chaque attraction", () => {
+    expect(ATTRACTIONS.map((model) => visitorsOf(model, 0))).toEqual([10, 13, 15, 17, 19, 22, 25, 28]);
   });
 
   it("sont plus nombreuses pour une attraction plus chère, à niveau égal", () => {
@@ -57,14 +61,14 @@ describe("arrivées", () => {
       session.dispatch({ type: "upgrade", building: id });
       return expectedVisitors(session.state);
     };
-    expect(upgrade("toilets")).toBe(34);
-    expect(["paddlingPool", "wavePool", "wavePool", "wavePool"].map((model) => upgrade(model as ModelId))).toEqual([39, 48, 57, 67]);
+    expect(upgrade("toilets")).toBe(38);
+    expect(["paddlingPool", "wavePool", "wavePool", "wavePool"].map((model) => upgrade(model as ModelId))).toEqual([42, 54, 66, 78]);
   });
 
   it("un double compte avec son meilleur niveau", () => {
     const session = park(["paddlingPool", "paddlingPool"]);
     session.dispatch({ type: "upgrade", building: session.state.buildings.at(-1)!.id });
-    expect(expectedVisitors(session.state)).toBe(17);
+    expect(expectedVisitors(session.state)).toBe(14);
   });
 
   it("montent toujours à l'achat d'une attraction différente, même à côté d'attractions au maximum", () => {
@@ -78,7 +82,7 @@ describe("arrivées", () => {
       for (let i = 0; i < 3; i++) session.dispatch({ type: "upgrade", building: id });
       before = expectedVisitors(session.state);
     }
-    expect(before).toBe(278);
+    expect(before).toBe(339);
   });
 
   it("restent proches du nombre attendu", () => {

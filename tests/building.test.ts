@@ -89,13 +89,13 @@ describe("amélioration", () => {
     expect(GameSession.load(session.save()).state.buildings[0]?.level).toBe(5);
   });
 
-  it("continue après le niveau 3 : un service gagne des places, une attraction n'en gagne plus", () => {
+  it("continue après le niveau 3 : chaque élément gagne des places du même pas", () => {
     const { session, build, upgrade } = start();
     session.admin({ type: "setCash", cents: 100_000_000 });
     build("toilets");
     for (let i = 0; i < 6; i++) expect(upgrade(1)).toEqual({ ok: true });
     expect([3, 4, 5, 6].map((level) => statsOf("toilets", level).capacity)).toEqual([6, 8, 9, 10]);
-    expect([3, 4, 6].map((level) => statsOf("lazyRiver", level).capacity)).toEqual([43, 43, 43]);
+    expect([2, 3, 4, 5].map((level) => statsOf("lazyRiver", level).capacity)).toEqual([35, 43, 51, 59]);
   });
 
   it("garde des montants exacts jusqu'à la limite technique", () => {

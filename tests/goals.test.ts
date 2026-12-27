@@ -69,7 +69,7 @@ it("tous les objectifs peuvent être atteints", () => {
   const models = ["changingRooms", "toilets", "snackBar", "deckchairs", "paddlingPool", "smallPool", "largePool", "sportsPool", "straightSlide", "wavePool"] as const;
   models.forEach((model, i) => {
     session.dispatch({ type: "build", model });
-    for (let level = 0; level < 8; level++) session.dispatch({ type: "upgrade", building: i + 1 });
+    for (let level = 0; level < 4; level++) session.dispatch({ type: "upgrade", building: i + 1 });
   });
   for (const job of JOBS) for (let i = 0; i < 6; i++) session.dispatch({ type: "hire", job });
   for (let day = 0; day < 8 && pendingGoalsOf(session.state).length > 0; day++) {

@@ -128,6 +128,9 @@ function pointsTable(): HTMLElement {
   return section;
 }
 
+/** Le tableau des visiteurs va un peu plus loin que les premiers niveaux, pour montrer la suite. */
+const SHOWN_LEVELS = [0, 1, 2, 3, 5, 10];
+
 /** Tout ce que le moteur utilise pour ses calculs, lu directement dans les fichiers du catalogue. */
 export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[] {
   const { entryPriceCents } = attendanceOf(state);
@@ -149,20 +152,21 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
     ),
     table(
       `Après le niveau ${TOP_LEVEL}, sans limite`,
-      ["Niveau", "Prix", "Coût par jour", "Attraction : prestige", "Service : places"],
+      ["Niveau", "Prix", "Coût par jour", "Places", "Visiteurs", "Prestige"],
       [TOP_LEVEL, TOP_LEVEL + 1, 5, 10, 20, 30].map((level) => [
         String(level),
         `× ${formatFactor((balance.beyond.pricePercent / 100) ** (level - TOP_LEVEL))}`,
         `× ${formatFactor((balance.beyond.dailyCostPercent / 100) ** (level - TOP_LEVEL))}`,
+        `${balance.levels[TOP_LEVEL]!.capacityPercent + balance.beyond.capacityPoints * (level - TOP_LEVEL)} %`,
+        `${balance.levels[TOP_LEVEL]!.visitorsPercent + balance.beyond.visitorsPoints * (level - TOP_LEVEL)} %`,
         `+${number(prestigeOf("paddlingPool", level))} à +${number(prestigeOf("waterCoaster", level))}`,
-        `${balance.levels[TOP_LEVEL]!.capacityPercent + balance.beyond.serviceCapacityPoints * (level - TOP_LEVEL)} %`,
       ]),
-      `Prix et coût comparés au niveau ${TOP_LEVEL} : +${balance.beyond.pricePercent - 100} % et +${balance.beyond.dailyCostPercent - 100} % à chaque niveau. Prestige apporté : de la pataugeoire aux montagnes russes aquatiques, selon la colonne Prestige du tableau des points, sans l'effet unique. Le prestige du parc vaut 1 plus la somme de ces apports. Il multiplie le prix d'entrée et celui du snack. Une attraction ne gagne plus de places ni de visiteurs ; un service gagne ${balance.beyond.serviceCapacityPoints} points de places par niveau.`,
+      `Prix et coût comparés au niveau ${TOP_LEVEL} : +${balance.beyond.pricePercent - 100} % et +${balance.beyond.dailyCostPercent - 100} % à chaque niveau. Places et visiteurs, eux, gagnent toujours ${balance.beyond.capacityPoints} et ${balance.beyond.visitorsPoints} points par niveau, comme avant le niveau ${TOP_LEVEL}. Un service n'attire personne et n'a pas de prestige. Prestige apporté : de la pataugeoire aux montagnes russes aquatiques, selon la colonne Prestige du tableau des points, sans l'effet unique. Le prestige du parc vaut 1 plus la somme de ces apports. Il multiplie le prix d'entrée et celui du snack.`,
     ),
     table(
       "Visiteurs attirés par jour",
-      ["Attraction", ...balance.levels.map((_, level) => `Niv. ${level}`)],
-      ATTRACTIONS.map((model) => [models[model], ...balance.levels.map((_, level) => number(visitorsOf(model, level)))]),
+      ["Attraction", ...SHOWN_LEVELS.map((level) => `Niv. ${level}`)],
+      ATTRACTIONS.map((model) => [models[model], ...SHOWN_LEVELS.map((level) => number(visitorsOf(model, level)))]),
       "Chaque attraction s'achète une seule fois. Le niveau des services ne change pas la fréquentation.",
     ),
     table(

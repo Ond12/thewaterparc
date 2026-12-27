@@ -112,7 +112,7 @@ export const ATTRACTIONS = Object.keys(attractions) as AttractionId[];
 export const SERVICES = Object.keys(services) as ServiceId[];
 /** Niveau à l'achat. */
 export const MIN_LEVEL = 0;
-/** Dernier niveau du tableau. Au-delà, une attraction gagne du prestige et un service gagne des places. */
+/** Dernier niveau du tableau. Au-delà, places et visiteurs montent toujours du même pas, et une attraction gagne aussi du prestige. */
 export const TOP_LEVEL = balance.levels.length - 1;
 /** La limite est technique : les montants doivent rester des entiers exacts. Aucune partie ne l'atteint. */
 export const MAX_LEVEL = balance.beyond.maxLevel;
@@ -141,11 +141,14 @@ export const effectOf = (model: ModelId): Partial<Effects> => details[model]?.ef
 function rates(level: number) {
   const found = balance.levels[Math.min(level, TOP_LEVEL)];
   if (!found) throw new RangeError(`Niveau inconnu : ${level}`);
-  const { pricePercent, dailyCostPercent } = balance.beyond;
+  const { pricePercent, dailyCostPercent, capacityPoints, visitorsPoints } = balance.beyond;
+  const extraLevels = Math.max(0, level - TOP_LEVEL);
   return {
     ...found,
     pricePercent: found.pricePercent * growth(pricePercent, level),
     dailyCostPercent: found.dailyCostPercent * growth(dailyCostPercent, level),
+    capacityPercent: found.capacityPercent + capacityPoints * extraLevels,
+    visitorsPercent: found.visitorsPercent + visitorsPoints * extraLevels,
   };
 }
 
@@ -177,9 +180,8 @@ export const reliefOf = (model: ModelId): Partial<Record<Need, number>> => model
 /** Capacité et coût par jour d'un élément à un niveau donné. */
 export function statsOf(model: ModelId, level: number): { capacity: number; dailyCostCents: number } {
   const { capacityPercent, dailyCostPercent } = rates(level);
-  const extraPoints = isAttraction(model) ? 0 : balance.beyond.serviceCapacityPoints * Math.max(0, level - TOP_LEVEL);
   return {
-    capacity: percent(models[model].capacity, capacityPercent + extraPoints),
+    capacity: percent(models[model].capacity, capacityPercent),
     dailyCostCents: amount(models[model].dailyCostCents, dailyCostPercent, level),
   };
 }

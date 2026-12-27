@@ -267,7 +267,8 @@ const formatDaily = (cents: number) => `${cents < 10_000 ? formatMoney(cents) : 
 
 const describeStats = (model: ModelId, level: number) => {
   const dailyCost = statsOf(model, level).dailyCostCents;
-  return `${statsOf(model, level).capacity} places · ${formatDaily(dailyCost)}`;
+  const attracted = isAttraction(model) ? `attire ${visitorsOf(model, level)} · ` : "";
+  return `${attracted}${statsOf(model, level).capacity} places · ${formatDaily(dailyCost)}`;
 };
 
 function button(key: string, text: string, purpose: string, onClick: () => void): HTMLButtonElement {
@@ -406,7 +407,7 @@ const cashLeft = () => `Trésorerie : ${formatMoney(session.state.finance.cashCe
 function fillShop(id: string, list: readonly ModelId[]): void {
   el(id).replaceChildren(
     ...list.map((model) => {
-      const row = itemRow(models[model], describeStats(model, MIN_LEVEL) + (isAttraction(model) ? ` · attire ${visitorsOf(model, MIN_LEVEL)}` : ""), [
+      const row = itemRow(models[model], describeStats(model, MIN_LEVEL), [
         button(`build-${model}`, formatMoney(priceOf(model)), `Acheter : ${models[model]}`, () =>
           report(session.dispatch({ type: "build", model }), `${models[model]} : achat fait. ${cashLeft()}`),
         ),
@@ -481,10 +482,8 @@ function renderPark(): void {
     ];
     let details = "niveau maximum";
     if (price !== null) {
-      details =
-        level < TOP_LEVEL || !isAttraction(model)
-          ? `niv. ${level + 1} : ${describeStats(model, level + 1)}`
-          : `niv. ${level + 1} : ${formatDaily(statsOf(model, level + 1).dailyCostCents)} · entrée +${formatMoney(entryPriceAfter(id) - entryPriceOf(session.state))}`;
+      const entry = level < TOP_LEVEL || !isAttraction(model) ? "" : ` · entrée +${formatMoney(entryPriceAfter(id) - entryPriceOf(session.state))}`;
+      details = `niv. ${level + 1} : ${describeStats(model, level + 1)}${entry}`;
       buttons.unshift(
         button(`upgrade-${id}`, `Améliorer ${formatMoney(price)}`, `Améliorer ${models[model]}`, () =>
           report(
@@ -494,7 +493,16 @@ function renderPark(): void {
         ),
       );
     }
-    const row = itemRow(title, `${formatDaily(statsOf(model, level).dailyCostCents)} · ${details}`, buttons);
+    const cost = formatDaily(statsOf(model, level).dailyCostCents);
+    const row = itemRow(title, isAttraction(model) ? `attire ${visitorsOf(model, level)} · ${cost}` : `${cost} · ${details}`, buttons);
+    if (isAttraction(model)) {
+      // Trop long pour tenir à côté des boutons.
+      const next = document.createElement("span");
+      next.className = "next-level";
+      next.textContent = details;
+      next.title = details;
+      row.append(next);
+    }
     const live = document.createElement("span");
     live.id = `occupancy-${id}`;
     live.className = "cut";

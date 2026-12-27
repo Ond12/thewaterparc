@@ -16,7 +16,7 @@ import { isSeed } from "../core/lib/random.ts";
 import { SaveError } from "../core/save.ts";
 import { GameSession } from "../core/session.ts";
 import { COMPLAINTS, TICKS_PER_DAY, VARIABLES, type Speed, type Variable } from "../core/state.ts";
-import { averageRatingOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
+import { averageRatingOf, incomeOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
 import { dailyCostsOf } from "../core/systems/finance.ts";
 import { trendsOf, type Trend } from "../core/trends.ts";
 import { ENTRY_PRICE_LIMIT_CENTS, expectedVisitors } from "../core/systems/visitors.ts";
@@ -208,6 +208,8 @@ const SAMPLE_SIZE = 8;
 const DAY_FIGURES = ["Attendus", "Arrivés", "Partis", "En activité", "Note", "Recettes"];
 const ARRIVALS = 1;
 const RATING = 4;
+const INCOME = 5;
+const COMPARED = [ARRIVALS, RATING, INCOME];
 
 /** Les cases sont créées une fois, puis seul leur texte change. */
 function prepareVisitors(): void {
@@ -220,7 +222,7 @@ function prepareVisitors(): void {
       name.textContent = label;
       text.id = `figure-${i}`;
       value.append(text);
-      if (i === ARRIVALS || i === RATING) {
+      if (COMPARED.includes(i)) {
         const trend = document.createElement("span");
         trend.id = `trend-${i}`;
         trend.setAttribute("role", "img");
@@ -323,7 +325,7 @@ function renderTrend(figure: number, trend: Trend | null, format: (value: number
   const up = trend.today > trend.yesterday;
   setText(node.id, up ? "+" : "−");
   node.className = up ? "up" : "down";
-  const when = session.state.clock.phase === "open" && figure === ARRIVALS ? "prévus ce soir" : "ce jour";
+  const when = session.state.clock.phase === "open" && figure !== RATING ? "prévus ce soir" : "ce jour";
   node.title = `En ${up ? "hausse" : "baisse"} : ${format(trend.today)} ${when}, ${format(trend.yesterday)} la veille`;
   node.setAttribute("aria-label", node.title);
 }
@@ -338,12 +340,13 @@ function renderVisitors(): void {
     today.departures,
     summary?.using ?? 0,
     averageRatingOf(state) === null ? "–" : formatRating(averageRatingOf(state)),
-    formatMoney(today.entryIncomeCents + today.snackIncomeCents),
+    formatMoney(incomeOf(today)),
   ];
   figures.forEach((value, i) => setText(`figure-${i}`, String(value)));
   const trends = trendsOf(state);
   renderTrend(ARRIVALS, trends.visitors, String);
   renderTrend(RATING, trends.rating, formatRating);
+  renderTrend(INCOME, trends.income, formatMoney);
 
   for (const complaint of COMPLAINTS) {
     const count = today.complaints[complaint];

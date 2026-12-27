@@ -55,6 +55,9 @@ export function mainComplaintOf(complaints: Readonly<Record<Complaint, number>>)
 export const ratingOf = ({ departures, ratingSum }: DeepReadonly<DayStats>): number | null =>
   departures === 0 ? null : ratingSum / departures;
 
+export const incomeOf = ({ entryIncomeCents, snackIncomeCents }: DeepReadonly<DayStats>): number =>
+  entryIncomeCents + snackIncomeCents;
+
 export const averageRatingOf = ({ today }: ReadState): number | null => ratingOf(today);
 
 export function dayReport(state: ReadState, dailyCostCents: number): DayReport {
@@ -64,7 +67,7 @@ export function dayReport(state: ReadState, dailyCostCents: number): DayReport {
     visitors: today.arrivals,
     averageRating: averageRatingOf(state),
     mainComplaint: mainComplaintOf(today.complaints),
-    incomeCents: today.entryIncomeCents + today.snackIncomeCents,
+    incomeCents: incomeOf(today),
     dailyCostCents,
   };
 }

@@ -1,24 +1,42 @@
 import settings from "../catalog/visitors.json" with { type: "json" };
-import type { DeepReadonly, GameState } from "./state.ts";
-import { averageRatingOf, ratingOf } from "./stats.ts";
+import { TICKS_PER_DAY, type DayStats, type DeepReadonly, type GameState } from "./state.ts";
+import { incomeOf, ratingOf } from "./stats.ts";
 import { expectedVisitors } from "./systems/visitors.ts";
 
 export type Trend = { today: number; yesterday: number };
 
-/** Visiteurs prévus ce soir : ceux déjà arrivés, plus ceux attendus d'ici la fin des arrivées. */
-function forecastVisitors(state: DeepReadonly<GameState>): number {
-  const { clock, today } = state;
-  const left = Math.max(0, settings.arrivalsStopAtTick - clock.tick) / settings.arrivalsStopAtTick;
-  return Math.round(today.arrivals + left * expectedVisitors(state));
+export type Trends = { visitors: Trend | null; rating: Trend | null; income: Trend | null };
+
+/** Arrivées encore attendues aujourd'hui. */
+function arrivalsLeft(state: DeepReadonly<GameState>): number {
+  const left = Math.max(0, settings.arrivalsStopAtTick - state.clock.tick) / settings.arrivalsStopAtTick;
+  return left * expectedVisitors(state);
 }
 
-/** Fréquentation et note comparées au jour précédent, ou null tant qu'il manque un des deux chiffres. */
-export function trendsOf(state: DeepReadonly<GameState>): { visitors: Trend | null; rating: Trend | null } {
-  if (!state.yesterday) return { visitors: null, rating: null };
-  const rating = averageRatingOf(state);
-  const yesterdayRating = ratingOf(state.yesterday);
+/** Recettes prévues ce soir. Pour le snack, on suppose que chacun dépense comme la veille pendant le reste du jour. */
+function forecastIncome(state: DeepReadonly<GameState>, yesterday: DeepReadonly<DayStats>): number {
+  const { clock, finance, today } = state;
+  const hasSnackBar = state.buildings.some(({ model }) => model === "snackBar");
+  const snackPerVisitor = hasSnackBar && yesterday.arrivals > 0 ? yesterday.snackIncomeCents / yesterday.arrivals : 0;
+  const dayLeft = 1 - clock.tick / TICKS_PER_DAY;
+  const entries = arrivalsLeft(state) * finance.entryPriceCents;
+  const snacks = dayLeft * (today.arrivals + arrivalsLeft(state)) * snackPerVisitor;
+  // Une prévision au centime près serait trompeuse : la part estimée est arrondie à l'euro.
+  return incomeOf(today) + Math.round((entries + snacks) / 100) * 100;
+}
+
+/**
+ * Fréquentation, note et recettes comparées au jour précédent, ou null tant qu'il manque un des deux chiffres.
+ * En pleine journée, fréquentation et recettes sont celles prévues ce soir.
+ */
+export function trendsOf(state: DeepReadonly<GameState>): Trends {
+  const { today, yesterday } = state;
+  if (!yesterday) return { visitors: null, rating: null, income: null };
+  const rating = ratingOf(today);
+  const yesterdayRating = ratingOf(yesterday);
   return {
-    visitors: { today: forecastVisitors(state), yesterday: state.yesterday.arrivals },
+    visitors: { today: Math.round(today.arrivals + arrivalsLeft(state)), yesterday: yesterday.arrivals },
     rating: rating === null || yesterdayRating === null ? null : { today: rating, yesterday: yesterdayRating },
+    income: { today: forecastIncome(state, yesterday), yesterday: incomeOf(yesterday) },
   };
 }

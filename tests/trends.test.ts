@@ -12,8 +12,8 @@ function playedDay() {
 
 it("ne compare rien le premier jour", () => {
   const session = GameSession.create(3);
-  expect(trendsOf(session.state)).toEqual({ visitors: null, rating: null });
-  expect(trendsOf(playedDay().state)).toEqual({ visitors: null, rating: null });
+  expect(trendsOf(session.state)).toEqual({ visitors: null, rating: null, income: null });
+  expect(trendsOf(playedDay().state)).toEqual({ visitors: null, rating: null, income: null });
 });
 
 it("compare le jour à la veille, et la note seulement après un premier départ", () => {
@@ -28,6 +28,7 @@ it("compare le jour à la veille, et la note seulement après un premier départ
   expect(trendsOf(session.state)).toEqual({
     visitors: { today: today.arrivals, yesterday: first.arrivals },
     rating: { today: today.ratingSum / today.departures, yesterday: first.ratingSum / first.departures },
+    income: { today: today.entryIncomeCents, yesterday: first.entryIncomeCents },
   });
 });
 
@@ -46,4 +47,20 @@ it("la veille est sauvegardée, vérifiée, et absente d'une partie de la versio
   const { yesterday, ...old } = session.state;
   expect(GameSession.load(JSON.stringify({ ...old, version: 5 })).state.yesterday).toBeNull();
   expect(() => GameSession.load(JSON.stringify({ ...old, yesterday: { ...yesterday, arrivals: -1 } }))).toThrow();
+});
+
+it("prévoit les recettes du soir, entrées et snack compris", () => {
+  const session = playedDay();
+  session.dispatch({ type: "build", model: "snackBar" });
+  session.dispatch({ type: "startDay" });
+  session.admin({ type: "finishDay" });
+  const { snackIncomeCents } = session.state.today;
+  expect(snackIncomeCents).toBeGreaterThan(0);
+  session.dispatch({ type: "startDay" });
+  session.dispatch({ type: "setPrice", item: "entry", cents: 0 });
+  const free = trendsOf(session.state).income!;
+  expect(free.today).toBeGreaterThan(snackIncomeCents);
+  expect(free.today).toBeLessThan(free.yesterday);
+  session.admin({ type: "finishDay" });
+  expect(trendsOf(session.state).income!.today).toBe(session.state.today.snackIncomeCents);
 });

@@ -27,7 +27,7 @@ const equipped = (state: DeepReadonly<GameState>) => ({
 
 function midDay() {
   const session = GameSession.create(7);
-  session.admin({ type: "setCash", cents: 300_000 });
+  session.admin({ type: "setCash", cents: 450_000 });
   session.dispatch({ type: "build", model: "changingRooms" });
   session.dispatch({ type: "build", model: "straightSlide" });
   session.dispatch({ type: "upgrade", building: 2 });
@@ -121,9 +121,9 @@ describe("sauvegarde", () => {
       [4, "snackBar", 8],
       [6, "straightSlide", 4],
     ]);
-    // Les deux toboggans en trop sont remboursés en entier : 747 € puis 747 € + 498 €.
+    // Les deux toboggans en trop sont remboursés en entier : 1 494 € puis 1 494 € + 996 €.
     const rewards = rewardsOf(loaded.goals.filter((id) => !state.goals.includes(id)));
-    expect(loaded.finance.cashCents - state.finance.cashCents - rewards).toBe(74_700 * 2 + 49_800);
+    expect(loaded.finance.cashCents - state.finance.cashCents - rewards).toBe(149_400 * 2 + 99_600);
     expect(loaded.visitors.map(({ activity }) => activity.kind)).toEqual(["idle", "walking"]);
   });
 

@@ -26,18 +26,18 @@ describe("achat", () => {
     const { session, events, build, cash } = start();
     expect(build("paddlingPool")).toEqual({ ok: true });
     expect(session.state.buildings).toEqual([newBuilding(1, "paddlingPool", 0)]);
-    expect(cash()).toBe(START - 10_800);
-    expect(events[0]).toEqual({ type: "built", building: 1, model: "paddlingPool", costCents: 10_800 });
+    expect(cash()).toBe(START - 21_600);
+    expect(events[0]).toEqual({ type: "built", building: 1, model: "paddlingPool", costCents: 21_600 });
   });
 
   it("est possible avec exactement la somme, refusé avec un centime de moins", () => {
     const { session, events, build, cash } = start();
-    session.admin({ type: "setCash", cents: 74_699 });
+    session.admin({ type: "setCash", cents: 149_399 });
     expect(build("straightSlide")).toEqual({ ok: false, reason: "notEnoughCash" });
-    expect(cash()).toBe(74_699);
+    expect(cash()).toBe(149_399);
     expect(session.state.buildings).toEqual([]);
     expect(events).toEqual([]);
-    session.admin({ type: "setCash", cents: 74_700 });
+    session.admin({ type: "setCash", cents: 149_400 });
     expect(build("straightSlide")).toEqual({ ok: true });
     expect(cash()).toBe(0);
   });
@@ -62,8 +62,14 @@ describe("achat", () => {
     expect([ATTRACTIONS.length, SERVICES.length]).toEqual([13, 4]);
   });
 
-  it("range les attractions de la moins chère à la plus chère, chacune à un prix différent", () => {
-    const prices = ATTRACTIONS.map(priceOf);
+  it("garde un premier prix bas pour les vestiaires et le petit bassin, mais pas pour leurs améliorations", () => {
+    expect([priceOf("changingRooms"), priceOf("smallPool")]).toEqual([5_400, 20_400]);
+    expect([upgradePriceOf("changingRooms", 0), upgradePriceOf("smallPool", 0)]).toEqual([7_200, 27_200]);
+    expect(resaleValueOf("smallPool", 1)).toBe((20_400 + 27_200) / 2);
+  });
+
+  it("range les attractions de la moins chère à la plus chère à améliorer, chacune à un prix différent", () => {
+    const prices = ATTRACTIONS.map((model) => upgradePriceOf(model, 0)!);
     expect(prices).toEqual([...new Set(prices)].sort((a, b) => a - b));
   });
 });
@@ -78,7 +84,7 @@ describe("amélioration", () => {
       upgrade(1);
       return before - session.state.finance.cashCents;
     });
-    expect(costs).toEqual([49_800, 74_700, 99_600, 124_500, 155_600]);
+    expect(costs).toEqual([99_600, 149_400, 199_200, 249_000, 311_300]);
     expect(session.state.buildings[0]?.level).toBe(5);
     expect(GameSession.load(session.save()).state.buildings[0]?.level).toBe(5);
   });
@@ -136,7 +142,7 @@ describe("vente", () => {
     upgrade(1);
     const before = cash();
     expect(sell(1)).toEqual({ ok: true });
-    expect(cash() - before).toBe(62_250);
+    expect(cash() - before).toBe(124_500);
     expect(session.state.buildings).toEqual([]);
     expect(sell(1)).toEqual({ ok: false, reason: "unknownBuilding" });
   });
@@ -160,7 +166,7 @@ describe("aide pour rouvrir", () => {
       expect(sell(id)).toEqual({ ok: true });
     }
     expect(build("changingRooms")).toEqual({ ok: true });
-    expect(build("paddlingPool")).toEqual({ ok: true });
+    expect(build("smallPool")).toEqual({ ok: true });
     expect(session.dispatch({ type: "startDay" })).toEqual({ ok: true });
   });
 

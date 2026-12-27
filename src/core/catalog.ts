@@ -8,6 +8,8 @@ export type Need = (typeof NEEDS)[number];
 /** Prix, coût et capacité sont ceux de référence : `balance.json` en donne une part à chaque niveau. */
 type Model = {
   priceCents: number;
+  /** Prix d'achat fixé à part, pour ne pas freiner le début. Sinon, la part habituelle de `priceCents`. */
+  firstPriceCents?: number;
   dailyCostCents: number;
   capacity: number;
   /** Durée d'une utilisation, en tours. */
@@ -67,6 +69,7 @@ export const NO_EFFECT: Effects = {
 
 type Attraction = {
   priceCents: number;
+  firstPriceCents?: number;
   dailyCostCents: number;
   /** Ce que vaut un point : une attraction plus chère est plus forte, mais garde ses points faibles. */
   force: number;
@@ -86,11 +89,12 @@ const details: Record<string, Attraction> = attractions;
 const TICKS_PER_HOUR = balance.ticksPerMinute * 60;
 
 /** Traduit les points d'une attraction en chiffres. */
-function modelFrom({ priceCents, dailyCostCents, force, points, useTicks, relief, effect }: Attraction): Model {
+function modelFrom({ priceCents, firstPriceCents, dailyCostCents, force, points, useTicks, relief, effect }: Attraction): Model {
   const { visitsPerHourPerSeats, baseFun, funPerJoy, baseSatisfaction, satisfactionPerJoy, averageForce } = balance.points;
   const joy = (points.joy * force) / averageForce;
   return {
     priceCents,
+    firstPriceCents,
     dailyCostCents: percent(dailyCostCents, effect.dailyCostPercent ?? 100),
     capacity: Math.round((points.seats * force * visitsPerHourPerSeats * useTicks) / TICKS_PER_HOUR),
     useTicks,
@@ -153,7 +157,10 @@ function amount(cents: number, rate: number, level: number): number {
   return Math.round(exact / step) * step;
 }
 
-const levelPriceOf = (model: ModelId, level: number) => amount(models[model].priceCents, rates(level).pricePercent, level);
+function levelPriceOf(model: ModelId, level: number): number {
+  const { priceCents, firstPriceCents } = models[model];
+  return level === MIN_LEVEL && firstPriceCents !== undefined ? firstPriceCents : amount(priceCents, rates(level).pricePercent, level);
+}
 
 /** Prix d'achat, au premier niveau. */
 export const priceOf = (model: ModelId): number => levelPriceOf(model, MIN_LEVEL);

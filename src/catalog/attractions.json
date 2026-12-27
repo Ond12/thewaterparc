@@ -1,6 +1,6 @@
 {
   "paddlingPool": {
-    "priceCents": 18000,
+    "priceCents": 36000,
     "dailyCostCents": 300,
     "force": 7,
     "points": {
@@ -16,7 +16,8 @@
     }
   },
   "smallPool": {
-    "priceCents": 34000,
+    "priceCents": 68000,
+    "firstPriceCents": 20400,
     "dailyCostCents": 450,
     "force": 7,
     "points": {
@@ -32,7 +33,7 @@
     }
   },
   "jacuzzi": {
-    "priceCents": 47000,
+    "priceCents": 94000,
     "dailyCostCents": 350,
     "force": 7,
     "points": {
@@ -50,7 +51,7 @@
     }
   },
   "largePool": {
-    "priceCents": 62000,
+    "priceCents": 124000,
     "dailyCostCents": 540,
     "force": 7.5,
     "points": {
@@ -66,7 +67,7 @@
     }
   },
   "playStructure": {
-    "priceCents": 75000,
+    "priceCents": 150000,
     "dailyCostCents": 580,
     "force": 8,
     "points": {
@@ -82,7 +83,7 @@
     }
   },
   "sportsPool": {
-    "priceCents": 90000,
+    "priceCents": 180000,
     "dailyCostCents": 500,
     "force": 8.5,
     "points": {
@@ -98,7 +99,7 @@
     }
   },
   "straightSlide": {
-    "priceCents": 124500,
+    "priceCents": 249000,
     "dailyCostCents": 720,
     "force": 9,
     "points": {
@@ -114,7 +115,7 @@
     }
   },
   "racingSlide": {
-    "priceCents": 166500,
+    "priceCents": 333000,
     "dailyCostCents": 850,
     "force": 9.5,
     "points": {
@@ -130,7 +131,7 @@
     }
   },
   "lazyRiver": {
-    "priceCents": 232500,
+    "priceCents": 465000,
     "dailyCostCents": 700,
     "force": 10,
     "points": {
@@ -149,7 +150,7 @@
     }
   },
   "tubeSlide": {
-    "priceCents": 279000,
+    "priceCents": 558000,
     "dailyCostCents": 1440,
     "force": 10.5,
     "points": {
@@ -165,7 +166,7 @@
     }
   },
   "freeFall": {
-    "priceCents": 333000,
+    "priceCents": 666000,
     "dailyCostCents": 1700,
     "force": 11,
     "points": {
@@ -181,7 +182,7 @@
     }
   },
   "wavePool": {
-    "priceCents": 387000,
+    "priceCents": 774000,
     "dailyCostCents": 2160,
     "force": 11.5,
     "points": {
@@ -197,7 +198,7 @@
     }
   },
   "waterCoaster": {
-    "priceCents": 583500,
+    "priceCents": 1167000,
     "dailyCostCents": 2800,
     "force": 13,
     "points": {

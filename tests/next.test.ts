@@ -28,7 +28,7 @@ it("commence par les vestiaires, obligatoires pour ouvrir", () => {
 
 it("conseille ensuite une attraction, puis chaque service manquant", () => {
   const session = rich("changingRooms");
-  for (const model of ["paddlingPool", "deckchairs", "toilets", "snackBar"] as const) {
+  for (const model of ["smallPool", "deckchairs", "toilets", "snackBar"] as const) {
     expect(nextPurchaseOf(session.state)).toMatchObject({ model, building: null });
     session.dispatch({ type: "build", model });
   }

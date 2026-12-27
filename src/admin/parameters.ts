@@ -123,21 +123,22 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
       `100 % = prix d'une installation de niveau 1, achat et première amélioration compris. La vente rend ${balance.resalePercent} % de tout ce qui a été dépensé pour l'élément.`,
     ),
     table(
-      `Attractions après le niveau ${TOP_LEVEL}, sans limite`,
-      ["Niveau", "Prix", "Coût par jour", "Prestige apporté"],
+      `Après le niveau ${TOP_LEVEL}, sans limite`,
+      ["Niveau", "Prix", "Coût par jour", "Attraction : prestige", "Service : places"],
       [TOP_LEVEL, TOP_LEVEL + 1, 5, 10, 20, 30].map((level) => [
         String(level),
-        `× ${formatFactor((balance.prestige.pricePercent / 100) ** (level - TOP_LEVEL))}`,
-        `× ${formatFactor((balance.prestige.dailyCostPercent / 100) ** (level - TOP_LEVEL))}`,
+        `× ${formatFactor((balance.beyond.pricePercent / 100) ** (level - TOP_LEVEL))}`,
+        `× ${formatFactor((balance.beyond.dailyCostPercent / 100) ** (level - TOP_LEVEL))}`,
         `+${number(prestigeOf("paddlingPool", level))} à +${number(prestigeOf("wavePool", level))}`,
+        `${balance.levels[TOP_LEVEL]!.capacityPercent + balance.beyond.serviceCapacityPoints * (level - TOP_LEVEL)} %`,
       ]),
-      `Prix et coût comparés au niveau ${TOP_LEVEL} : +${balance.prestige.pricePercent - 100} % et +${balance.prestige.dailyCostPercent - 100} % à chaque niveau. Prestige apporté : de la pataugeoire à la piscine à vagues, car une attraction compte plus si elle attire plus de monde. Le prestige du parc vaut 1 plus la somme de ces apports. Il multiplie le prix d'entrée et celui du snack. Places et visiteurs attirés n'augmentent plus.`,
+      `Prix et coût comparés au niveau ${TOP_LEVEL} : +${balance.beyond.pricePercent - 100} % et +${balance.beyond.dailyCostPercent - 100} % à chaque niveau. Prestige apporté : de la pataugeoire à la piscine à vagues, car une attraction compte plus si elle attire plus de monde. Le prestige du parc vaut 1 plus la somme de ces apports. Il multiplie le prix d'entrée et celui du snack. Une attraction ne gagne plus de places ni de visiteurs ; un service gagne ${balance.beyond.serviceCapacityPoints} points de places par niveau.`,
     ),
     table(
       "Visiteurs attirés par jour",
       ["Attraction", ...balance.levels.map((_, level) => `Niv. ${level}`)],
       ATTRACTIONS.map((model) => [models[model], ...balance.levels.map((_, level) => number(visitorsOf(model, level)))]),
-      "Deux fois la même attraction ne compte qu'une fois, avec son meilleur niveau. Le niveau des services ne change pas la fréquentation.",
+      "Chaque attraction s'achète une seule fois. Le niveau des services ne change pas la fréquentation.",
     ),
     table(
       "Effet de la note sur la fréquentation",

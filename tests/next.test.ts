@@ -54,13 +54,13 @@ it("conseille d'agrandir un service débordé, puis attend les chiffres du jour 
   expect(nextPurchaseOf(session.state)!.model).not.toBe("snackBar");
 });
 
-it("conseille un service de plus quand le premier est débordé au niveau maximum", () => {
+it("conseille encore d'agrandir un service débordé après le niveau 3", () => {
   const session = rich(...SERVICES, "paddlingPool", "smallPool", "largePool", "sportsPool", "straightSlide", "lazyRiver", "tubeSlide", "wavePool");
   for (let level = 1; level <= 3; level++) {
     for (const { id } of [...session.state.buildings]) session.dispatch({ type: "upgrade", building: id });
   }
   playDay(session);
-  expect(nextPurchaseOf(session.state)).toMatchObject({ model: "snackBar", building: null });
-  session.dispatch({ type: "build", model: "snackBar" });
+  expect(nextPurchaseOf(session.state)).toMatchObject({ model: "snackBar", building: 4, level: 4 });
+  session.dispatch({ type: "upgrade", building: 4 });
   expect(nextPurchaseOf(session.state)!.model).not.toBe("snackBar");
 });

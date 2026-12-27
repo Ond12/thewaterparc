@@ -2,7 +2,6 @@ import balance from "../catalog/balance.json" with { type: "json" };
 import {
   ATTRACTIONS,
   isAttraction,
-  maxLevelOf,
   MIN_LEVEL,
   NEEDS,
   priceOf,
@@ -400,24 +399,24 @@ function renderPark(): void {
   shownPark = signature;
 
   const rows = buildings.map(({ id, model, level }) => {
-    const title = `${models[model]} n° ${id} · niv. ${level}${isAttraction(model) ? "" : `/${maxLevelOf(model)}`}`;
+    const title = `${models[model]} · niv. ${level}`;
     const price = upgradePriceOf(model, level);
     const buttons = [
-      button(`sell-${id}`, `Vendre ${formatMoney(resaleValueOf(model, level))}`, `Vendre ${models[model]} n° ${id}`, () =>
-        report(session.dispatch({ type: "sell", building: id }), `${models[model]} n° ${id} : vente faite. ${cashLeft()}`),
+      button(`sell-${id}`, `Vendre ${formatMoney(resaleValueOf(model, level))}`, `Vendre ${models[model]}`, () =>
+        report(session.dispatch({ type: "sell", building: id }), `${models[model]} : vente faite. ${cashLeft()}`),
       ),
     ];
     let details = "niveau maximum";
     if (price !== null) {
       details =
-        level < TOP_LEVEL
+        level < TOP_LEVEL || !isAttraction(model)
           ? `niv. ${level + 1} : ${describeStats(model, level + 1)}`
           : `niv. ${level + 1} : ${formatDaily(statsOf(model, level + 1).dailyCostCents)} · entrée +${formatMoney(entryPriceAfter(id) - entryPriceOf(session.state))}`;
       buttons.unshift(
-        button(`upgrade-${id}`, `Améliorer ${formatMoney(price)}`, `Améliorer ${models[model]} n° ${id}`, () =>
+        button(`upgrade-${id}`, `Améliorer ${formatMoney(price)}`, `Améliorer ${models[model]}`, () =>
           report(
             session.dispatch({ type: "upgrade", building: id }),
-            `${models[model]} n° ${id} : niveau ${level + 1}. ${cashLeft()}`,
+            `${models[model]} : niveau ${level + 1}. ${cashLeft()}`,
           ),
         ),
       );
@@ -437,8 +436,8 @@ function renderPark(): void {
     upkeep.className = "upkeep";
     upkeep.append(
       debuffs,
-      button(`help-${id}`, "Nettoyer", `Coup de main : ${models[model]} n° ${id}`, () =>
-        report(session.dispatch({ type: "help", building: id }), `Coup de main : ${models[model]} n° ${id}.`),
+      button(`help-${id}`, "Nettoyer", `Coup de main : ${models[model]}`, () =>
+        report(session.dispatch({ type: "help", building: id }), `Coup de main : ${models[model]}.`),
       ),
     );
     row.append(upkeep, placeDetails(id, model));
@@ -484,7 +483,7 @@ function placeDetails(id: number, model: ModelId): HTMLElement {
   const tests = document.createElement("div");
   tests.className = "tests";
   const test = (type: "soil" | "breakDown", text: string, purpose: string) =>
-    button(`${type}-${id}`, text, `${purpose} ${models[model]} n° ${id}`, () => report(session.admin({ type, building: id }), `${models[model]} n° ${id} : fermé.`));
+    button(`${type}-${id}`, text, `${purpose} ${models[model]}`, () => report(session.admin({ type, building: id }), `${models[model]} : fermé.`));
   tests.append(test("soil", "Salir (test)", "Rendre trop sale :"), ...(isAttraction(model) ? [test("breakDown", "Panne (test)", "Mettre en panne :")] : []));
   details.append(summary, table, tests);
   return details;
@@ -512,7 +511,7 @@ function renderPlaces(): void {
   setText(
     "worst-place",
     worst
-      ? `Bloquant : ${models[worst.building.model]} n° ${worst.building.id}, ${formatWait(worst.report.averageWaitTicks)} d'attente`
+      ? `Bloquant : ${models[worst.building.model]}, ${formatWait(worst.report.averageWaitTicks)} d'attente`
       : "Aucun point bloquant",
   );
 }
@@ -549,15 +548,27 @@ function renderConditions(): void {
   }
   const closed = buildings.filter(closureOf);
   el("closed-places").classList.toggle("down", closed.length > 0);
-  const names = closed.map(({ id, model }) => `${models[model]} n° ${id}`).join(", ");
+  const names = closed.map(({ model }) => models[model]).join(", ");
   setText("closed-places", names ? `Fermé : ${names}` : "Rien de fermé");
 }
 
 /** Un achat ou une amélioration trop cher est grisé. Au survol, le bouton dit ce qui manque. */
 function renderAffordable(): void {
   const { buildings, finance } = session.state;
+  const owned = new Set(buildings.map(({ model }) => model));
+  const catalog = [...ATTRACTIONS, ...SERVICES];
+  for (const model of catalog) {
+    const node = document.querySelector<HTMLButtonElement>(`[data-key="build-${model}"]`)!;
+    const text = owned.has(model) ? "Acheté" : formatMoney(priceOf(model));
+    if (node.textContent === text) continue;
+    node.textContent = text;
+    node.setAttribute("aria-label", `${node.dataset.purpose}, ${text}`);
+    if (!owned.has(model)) continue;
+    node.disabled = true;
+    node.title = "Un seul exemplaire : améliorez-le dans « Mon parc »";
+  }
   const prices: [string, number | null][] = [
-    ...[...ATTRACTIONS, ...SERVICES].map((model): [string, number] => [`build-${model}`, priceOf(model)]),
+    ...catalog.filter((model) => !owned.has(model)).map((model): [string, number] => [`build-${model}`, priceOf(model)]),
     ...buildings.map(({ id, model, level }): [string, number | null] => [`upgrade-${id}`, upgradePriceOf(model, level)]),
   ];
   for (const [key, price] of prices) {
@@ -744,7 +755,7 @@ function renderVisitors(): void {
 
   const placeName = (id: number) => {
     const place = buildings.find((building) => building.id === id);
-    return place ? `${models[place.model]} n° ${id}` : "";
+    return place ? `${models[place.model]}` : "";
   };
   for (let i = 0; i < SAMPLE_SIZE; i++) {
     const row = el<HTMLTableRowElement>(`sample-${i}`);

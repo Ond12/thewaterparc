@@ -11,10 +11,9 @@ function openShareOf(state: DeepReadonly<GameState>, lastDay: DeepReadonly<DaySt
   const { attracted, base } = attendanceOf(state);
   if (!lastDay || base === 0) return 1;
   const kept = attracted.reduce((sum, { model, visitors }) => {
-    const closed = state.buildings
-      .filter((building) => building.model === model)
-      .map(({ id }) => (lastDay.places[id]?.dirtyTicks ?? 0) + (lastDay.places[id]?.brokenTicks ?? 0));
-    return sum + visitors * (1 - Math.min(...closed) / TICKS_PER_DAY);
+    const place = lastDay.places[state.buildings.find((building) => building.model === model)!.id];
+    const closedTicks = place ? place.dirtyTicks + place.brokenTicks : 0;
+    return sum + visitors * (1 - closedTicks / TICKS_PER_DAY);
   }, 0);
   return kept / base;
 }

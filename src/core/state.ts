@@ -6,7 +6,7 @@ import type { GoalId } from "./goals.ts";
 import { isSeed } from "./lib/random.ts";
 import { noStaff, type Staff } from "./staff.ts";
 
-export const SAVE_VERSION = 21;
+export const SAVE_VERSION = 22;
 /** Durée réelle d'un tour à la vitesse normale : une journée dure 5,6 secondes. */
 export const TICK_MS = 3.125;
 export const TICKS_PER_DAY = balance.ticksPerDay;
@@ -20,7 +20,7 @@ export type Speed = (typeof SPEEDS)[number];
 export type Building = {
   id: number;
   model: ModelId;
-  /** De `MIN_LEVEL` à `maxLevelOf(model)`. */
+  /** De `MIN_LEVEL` à `MAX_LEVEL`. */
   level: number;
   /** De 0 à 100 (impeccable). */
   cleanliness: number;
@@ -198,7 +198,7 @@ export type GameState = {
     /** Jamais négatif. */
     cashCents: number;
   };
-  /** Attractions et services achetés, du plus ancien au plus récent. */
+  /** Attractions et services achetés, un seul de chaque, du plus ancien au plus récent. */
   buildings: Building[];
   nextBuildingId: number;
   staff: Staff;

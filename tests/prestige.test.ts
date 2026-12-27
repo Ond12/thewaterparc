@@ -37,7 +37,7 @@ describe("prestige", () => {
       expect(entryPriceCents).toBeGreaterThanOrEqual(before);
       before = entryPriceCents;
     };
-    for (const model of ["wavePool", "paddlingPool", "toilets"] as const) {
+    for (const model of ["wavePool", "smallPool", "toilets"] as const) {
       session.dispatch({ type: "build", model });
       check();
       for (let i = 0; i < 3; i++) {

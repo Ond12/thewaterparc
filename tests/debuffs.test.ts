@@ -32,13 +32,6 @@ it("signale les attractions sans surveillance, jusqu'à l'embauche d'un maître-
   expect(kindsOf(session)).toEqual([[], [], []]);
 });
 
-it("ne signale que le meilleur de deux exemplaires, le seul qui attire du monde", () => {
-  const session = park("paddlingPool", "paddlingPool");
-  expect(kindsOf(session)).toEqual([[], ["unguarded"], []]);
-  session.dispatch({ type: "upgrade", building: 3 });
-  expect(kindsOf(session)).toEqual([[], [], ["unguarded"]]);
-});
-
 it("signale la saleté sous 60, puis la fermeture, et la panne en premier", () => {
   const session = park("paddlingPool");
   session.dispatch({ type: "hire", job: "lifeguard" });
@@ -48,11 +41,10 @@ it("signale la saleté sous 60, puis la fermeture, et la panne en premier", () =
   expect(kindsOf(changed(session, 2, { cleanliness: 20, tooDirty: true, repairTicks: 50 }))[1]).toEqual(["broken", "tooDirty"]);
 });
 
-it("ne perd ses visiteurs que si aucun exemplaire n'est ouvert", () => {
-  const session = park("paddlingPool", "paddlingPool");
-  const broken = changed(session, 2, { repairTicks: 50 });
-  expect(debuffsOf(broken.state).get(2)).toContainEqual({ kind: "broken", losesVisitors: false });
-  expect(debuffsOf(changed(broken, 3, { repairTicks: 50 }).state).get(2)).toContainEqual({ kind: "broken", losesVisitors: true });
+it("ne fait perdre des visiteurs qu'à une attraction", () => {
+  const session = changed(changed(park("paddlingPool"), 1, { tooDirty: true }), 2, { tooDirty: true });
+  expect(debuffsOf(session.state).get(1)).toEqual([{ kind: "tooDirty", losesVisitors: false }]);
+  expect(debuffsOf(session.state).get(2)).toContainEqual({ kind: "tooDirty", losesVisitors: true });
 });
 
 it("dit l'effet de chaque malus", () => {

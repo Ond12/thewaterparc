@@ -79,7 +79,7 @@ describe("sauvegarde", () => {
     const old =
       '{"version":1,"seed":1,"rng":1,"clock":{"day":2,"tick":64,"phase":"open","speed":4},"finance":{"cashCents":-50000,"entryPriceCents":2550}}';
     const { state } = GameSession.load(old);
-    expect(state).toMatchObject({ version: 21, goals: [], buildings: [], nextBuildingId: 1, visitors: [] });
+    expect(state).toMatchObject({ version: 22, goals: [], buildings: [], nextBuildingId: 1, visitors: [] });
     expect(state.clock.day).toBe(2);
     expect(state.finance).toEqual({ cashCents: 0 });
   });
@@ -98,6 +98,31 @@ describe("sauvegarde", () => {
     const { state } = GameSession.load(JSON.stringify({ ...old, version: 3 }));
     expect(state.variables).toEqual(variables);
     expect(state.visitors).toEqual(old.visitors);
+  });
+
+  it("reprend une partie de la version 21 en gardant un seul exemplaire de chaque élément", () => {
+    const { state } = midDay();
+    const buildings = [
+      newBuilding(1, "changingRooms", 0),
+      newBuilding(2, "straightSlide", 1),
+      newBuilding(3, "straightSlide", 0),
+      newBuilding(4, "snackBar", 3),
+      newBuilding(5, "snackBar", 3),
+      newBuilding(6, "straightSlide", 4),
+    ];
+    const [first] = state.visitors;
+    const visitors = [2, 6].map((building, i) => ({ ...first, id: i + 1, activity: { kind: "walking", building, ticksLeft: 5 } }));
+    const { state: loaded } = GameSession.load(JSON.stringify({ ...state, version: 21, buildings, nextBuildingId: 7, visitors, nextVisitorId: 3 }));
+    // Deux snacks de niveau 3 font 16 places : le niveau 8 en offre autant.
+    expect(loaded.buildings.map(({ id, model, level }) => [id, model, level])).toEqual([
+      [1, "changingRooms", 0],
+      [4, "snackBar", 8],
+      [6, "straightSlide", 4],
+    ]);
+    // Les deux toboggans en trop sont remboursés en entier : 747 € puis 747 € + 498 €.
+    const rewards = rewardsOf(loaded.goals.filter((id) => !state.goals.includes(id)));
+    expect(loaded.finance.cashCents - state.finance.cashCents - rewards).toBe(74_700 * 2 + 49_800);
+    expect(loaded.visitors.map(({ activity }) => activity.kind)).toEqual(["idle", "walking"]);
   });
 
   it("reprend une partie de la version 10 avec l'effet de la note activé et les autres réglages gardés", () => {
@@ -225,7 +250,7 @@ describe("sauvegarde", () => {
     ["liste absente", undefined, 2],
     ["modèle inconnu", [{ ...slide, model: "toString" }], 2],
     ["niveau trop haut", [{ ...slide, level: 91 }], 2],
-    ["service au-delà du niveau 3", [newBuilding(1, "toilets", 4)], 2],
+    ["deux fois le même modèle", [slide, { ...slide, id: slide.id + 1 }], slide.id + 2],
     ["niveau négatif", [{ ...slide, level: -1 }], 2],
     ["numéro en double", [slide, slide], 2],
     ["prochain numéro déjà pris", [slide], 1],

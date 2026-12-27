@@ -54,7 +54,7 @@ it("achète, améliore et vend par les noms français", () => {
   expect(game.run("parc")).toContain("vide");
   expect(game.run("catalogue").split("\n")).toHaveLength(12);
   game.run("argent 5000");
-  expect(game.run("acheter TOBOGGAN A BOUEES")).toContain("Toboggan à bouées n° 1");
+  expect(game.run("acheter TOBOGGAN A BOUEES")).toContain("Toboggan à bouées");
   expect(game.run("ameliorer 1")).toContain("niveau 1");
   expect(game.run("parc")).toContain("niveau 1 ·");
   expect(game.run("vendre 1")).toContain("Vente");
@@ -89,9 +89,9 @@ it("embauche, renvoie, et montre l'état de chaque élément", () => {
   expect(game.run("renvoyer technicien")).toContain("personne à renvoyer");
   expect(game.run("embaucher clown")).toContain("Ce métier n'existe pas");
   game.run("jour");
-  expect(game.run("panne 2")).toContain("Fermé : Pataugeoire n° 2, en panne.");
+  expect(game.run("panne 2")).toContain("Fermé : Pataugeoire, en panne.");
   expect(game.run("parc")).toContain("En panne : fermé");
-  expect(game.run("salir 1")).toContain("Fermé : Vestiaires n° 1, trop sale.");
+  expect(game.run("salir 1")).toContain("Fermé : Vestiaires, trop sale.");
 });
 
 it("lance une animation, attrape un pourboire et donne un coup de main", () => {

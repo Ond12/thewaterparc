@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ATTRACTIONS, maxLevelOf, priceOf, resaleValueOf, SERVICES, statsOf, upgradePriceOf, visitorsOf, type ModelId } from "../src/core/catalog.ts";
+import { ATTRACTIONS, MAX_LEVEL, priceOf, resaleValueOf, SERVICES, statsOf, upgradePriceOf, visitorsOf, type ModelId } from "../src/core/catalog.ts";
 import type { GameEvent } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
 import { newBuilding, TICK_MS } from "../src/core/state.ts";
@@ -42,6 +42,18 @@ describe("achat", () => {
     expect(cash()).toBe(0);
   });
 
+  it("n'est possible qu'une fois par modèle, sauf après une vente", () => {
+    const { session, build, sell } = start();
+    for (const model of ["paddlingPool", "toilets"] as const) {
+      build(model);
+      const before = session.save();
+      expect(build(model)).toEqual({ ok: false, reason: "alreadyOwned" });
+      expect(session.save()).toBe(before);
+    }
+    sell(1);
+    expect(build("paddlingPool")).toEqual({ ok: true });
+  });
+
   it.each(["rocket", "toString", null])("refuse le modèle inconnu %s", (model) => {
     expect(start().build(model as ModelId)).toEqual({ ok: false, reason: "unknownModel" });
   });
@@ -74,20 +86,19 @@ describe("amélioration", () => {
     expect(GameSession.load(session.save()).state.buildings[0]?.level).toBe(5);
   });
 
-  it("s'arrête au niveau 3 pour un service", () => {
+  it("continue après le niveau 3 : un service gagne des places, une attraction n'en gagne plus", () => {
     const { session, build, upgrade } = start();
+    session.admin({ type: "setCash", cents: 100_000_000 });
     build("toilets");
-    for (let i = 0; i < 3; i++) expect(upgrade(1)).toEqual({ ok: true });
-    const before = session.save();
-    expect(upgrade(1)).toEqual({ ok: false, reason: "maxLevel" });
-    expect(session.save()).toBe(before);
+    for (let i = 0; i < 6; i++) expect(upgrade(1)).toEqual({ ok: true });
+    expect([3, 4, 5, 6].map((level) => statsOf("toilets", level).capacity)).toEqual([6, 8, 9, 10]);
+    expect([3, 4, 6].map((level) => statsOf("lazyRiver", level).capacity)).toEqual([26, 26, 26]);
   });
 
-  it("garde des montants exacts jusqu'à la limite technique des attractions", () => {
-    for (const model of ATTRACTIONS) {
-      const max = maxLevelOf(model);
-      expect(upgradePriceOf(model, max)).toBeNull();
-      for (let level = 0; level <= max; level++) {
+  it("garde des montants exacts jusqu'à la limite technique", () => {
+    for (const model of [...ATTRACTIONS, ...SERVICES]) {
+      expect(upgradePriceOf(model, MAX_LEVEL)).toBeNull();
+      for (let level = 0; level <= MAX_LEVEL; level++) {
         const amounts = [resaleValueOf(model, level), statsOf(model, level).dailyCostCents, upgradePriceOf(model, level) ?? 0];
         expect(amounts.every(Number.isSafeInteger), `${model} ${level}`).toBe(true);
       }

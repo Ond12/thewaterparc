@@ -69,6 +69,7 @@ export const refusals: Record<RefusalReason, string> = {
   invalidSpeed: "Vitesse inconnue : choisissez 0, 1/8, 1, 2, 4 ou 8.",
   invalidAmount: "Montant invalide.",
   unknownModel: "Cet élément n'existe pas dans le catalogue.",
+  alreadyOwned: "Vous avez déjà cet élément : améliorez-le pour agrandir le parc.",
   unknownBuilding: "Cet élément n'est pas dans le parc.",
   maxLevel: "Cet élément est déjà au niveau maximum.",
   notEnoughCash: "Il n'y a pas assez d'argent.",
@@ -375,19 +376,19 @@ export function describeEvent(event: GameEvent): string {
     case "dayEnded":
       return describeReport(event.report);
     case "built":
-      return `Achat : ${models[event.model]} n° ${event.building}, ${formatMoney(event.costCents)}.`;
+      return `Achat : ${models[event.model]}, ${formatMoney(event.costCents)}.`;
     case "upgraded":
-      return `Amélioration : ${models[event.model]} n° ${event.building} passe au niveau ${event.level}, ${formatMoney(event.costCents)}.`;
+      return `Amélioration : ${models[event.model]} passe au niveau ${event.level}, ${formatMoney(event.costCents)}.`;
     case "sold":
-      return `Vente : ${models[event.model]} n° ${event.building}, ${formatMoney(event.refundCents)} récupérés${event.aidCents > 0 ? `, plus une aide de ${formatMoney(event.aidCents)} pour pouvoir rouvrir` : ""}.`;
+      return `Vente : ${models[event.model]}, ${formatMoney(event.refundCents)} récupérés${event.aidCents > 0 ? `, plus une aide de ${formatMoney(event.aidCents)} pour pouvoir rouvrir` : ""}.`;
     case "hired":
       return `Embauche : ${jobs[event.job].one}, ${event.count} en tout.`;
     case "fired":
       return `Renvoi : ${jobs[event.job].one}, ${event.count} en tout.`;
     case "closed":
-      return `Fermé : ${models[event.model]} n° ${event.building}, ${closures[event.cause]}.`;
+      return `Fermé : ${models[event.model]}, ${closures[event.cause]}.`;
     case "reopened":
-      return `Rouvert : ${models[event.model]} n° ${event.building}.`;
+      return `Rouvert : ${models[event.model]}.`;
     case "animationReady":
       return "Une animation est prête à être lancée.";
     case "animationStarted":

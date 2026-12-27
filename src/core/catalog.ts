@@ -29,11 +29,10 @@ export const ATTRACTIONS = Object.keys(attractions) as AttractionId[];
 export const SERVICES = Object.keys(services) as ServiceId[];
 /** Niveau à l'achat. */
 export const MIN_LEVEL = 0;
-/** Dernier niveau du tableau. Les services s'y arrêtent, les attractions continuent au-delà en gagnant du prestige. */
+/** Dernier niveau du tableau. Au-delà, une attraction gagne du prestige et un service gagne des places. */
 export const TOP_LEVEL = balance.levels.length - 1;
-
-/** Pour une attraction, la limite est technique : les montants doivent rester des entiers exacts. Aucune partie ne l'atteint. */
-export const maxLevelOf = (model: ModelId): number => (isAttraction(model) ? balance.prestige.maxLevel : TOP_LEVEL);
+/** La limite est technique : les montants doivent rester des entiers exacts. Aucune partie ne l'atteint. */
+export const MAX_LEVEL = balance.beyond.maxLevel;
 
 export const isAttraction = (model: ModelId): boolean => Object.hasOwn(attractions, model);
 
@@ -49,12 +48,12 @@ const allVisitors = Object.values(attractions).reduce((sum, { visitors }) => sum
 
 /** Prestige apporté au parc par une attraction : 0 jusqu'au dernier niveau du tableau, puis de plus en plus. Plus elle attire de monde, plus elle compte. */
 export const prestigeOf = (model: ModelId, level: number): number =>
-  ((models[model].visitors ?? 0) / allVisitors) * (growth(balance.prestige.valuePercent, level) - 1);
+  ((models[model].visitors ?? 0) / allVisitors) * (growth(balance.beyond.prestigePercent, level) - 1);
 
 function rates(level: number) {
   const found = balance.levels[Math.min(level, TOP_LEVEL)];
   if (!found) throw new RangeError(`Niveau inconnu : ${level}`);
-  const { pricePercent, dailyCostPercent } = balance.prestige;
+  const { pricePercent, dailyCostPercent } = balance.beyond;
   return {
     ...found,
     pricePercent: found.pricePercent * growth(pricePercent, level),
@@ -82,8 +81,9 @@ export const reliefOf = (model: ModelId): Partial<Record<Need, number>> => model
 /** Capacité et coût par jour d'un élément à un niveau donné. */
 export function statsOf(model: ModelId, level: number): { capacity: number; dailyCostCents: number } {
   const { capacityPercent, dailyCostPercent } = rates(level);
+  const extraPoints = isAttraction(model) ? 0 : balance.beyond.serviceCapacityPoints * Math.max(0, level - TOP_LEVEL);
   return {
-    capacity: percent(models[model].capacity, capacityPercent),
+    capacity: percent(models[model].capacity, capacityPercent + extraPoints),
     dailyCostCents: amount(models[model].dailyCostCents, dailyCostPercent, level),
   };
 }
@@ -94,12 +94,14 @@ export const visitorsOf = (model: ModelId, level: number): number =>
 
 /** Prix pour passer de ce niveau au suivant, ou null au niveau maximum. */
 export function upgradePriceOf(model: ModelId, level: number): number | null {
-  return level >= maxLevelOf(model) ? null : levelPriceOf(model, level + 1);
+  return level >= MAX_LEVEL ? null : levelPriceOf(model, level + 1);
 }
 
-/** Une part de tout ce qui a été dépensé pour l'élément : achat et améliorations. */
-export function resaleValueOf(model: ModelId, level: number): number {
+/** Tout ce qui a été dépensé pour l'élément : achat et améliorations. */
+export function spentOn(model: ModelId, level: number): number {
   let spent = 0;
   for (let l = MIN_LEVEL; l <= level; l++) spent += levelPriceOf(model, l);
-  return percent(spent, balance.resalePercent);
+  return spent;
 }
+
+export const resaleValueOf = (model: ModelId, level: number): number => percent(spentOn(model, level), balance.resalePercent);

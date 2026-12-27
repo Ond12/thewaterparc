@@ -19,7 +19,7 @@ import { mainComplaintOf, occupancyOf, type Occupancy } from "../stats.ts";
 import { sellEntry } from "./finance.ts";
 
 export type Attendance = {
-  /** Le meilleur exemplaire de chaque attraction différente, et les visiteurs qu'il attire. */
+  /** Chaque attraction, et les visiteurs qu'elle attire. */
   attracted: { model: ModelId; level: number; visitors: number; guarded: boolean }[];
   base: number;
   /** 1 au départ, plus ce qu'apporte chaque attraction au-delà du niveau 3. */
@@ -35,15 +35,12 @@ export type Attendance = {
 };
 
 /**
- * Un double n'attire personne de plus : seul le meilleur niveau de chaque attraction compte.
  * Les maîtres-nageurs vont d'abord aux attractions les plus attirantes. Sans surveillance, une attraction reçoit moins de monde.
  */
 function attractedBy(state: DeepReadonly<GameState>): Attendance["attracted"] {
-  const levels = new Map<ModelId, number>();
-  for (const { model, level } of state.buildings) {
-    if (isAttraction(model)) levels.set(model, Math.max(level, levels.get(model) ?? level));
-  }
-  const attracted = [...levels].map(([model, level]) => ({ model, level, visitors: visitorsOf(model, level) }));
+  const attracted = state.buildings
+    .filter(({ model }) => isAttraction(model))
+    .map(({ model, level }) => ({ model, level, visitors: visitorsOf(model, level) }));
   const guarded = new Set(
     [...attracted]
       .sort((a, b) => b.visitors - a.visitors)

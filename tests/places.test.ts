@@ -76,8 +76,9 @@ describe("points bloquants", () => {
     const worst = worstPlaceOf(session.state)!;
     expect(worst.building.model).toBe("snackBar");
     expect(worst.report.averageWaitTicks).toBeGreaterThanOrEqual(30);
-    for (let i = 0; i < 2; i++) session.dispatch({ type: "build", model: "snackBar" });
-    for (let i = 0; i < 2; i++) session.dispatch({ type: "build", model: "toilets" });
+    for (const { id, model } of session.state.buildings.filter(({ model }) => !isAttraction(model))) {
+      for (let i = 0; i < 8; i++) expect(session.dispatch({ type: "upgrade", building: id }), model).toEqual({ ok: true });
+    }
     session.dispatch({ type: "startDay" });
     session.admin({ type: "finishDay" });
     expect(worstPlaceOf(session.state)).toBeNull();

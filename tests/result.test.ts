@@ -33,7 +33,8 @@ it("garde au moins 20 % des recettes quand les coûts sont trop élevés", () =>
   const session = startWithoutGoals(3);
   session.admin({ type: "setCash", cents: 100_000_000 });
   for (const model of ["changingRooms", "paddlingPool"] as const) session.dispatch({ type: "build", model });
-  for (let i = 0; i < 30; i++) session.dispatch({ type: "build", model: "toilets" });
+  session.dispatch({ type: "build", model: "toilets" });
+  for (let i = 0; i < 30; i++) session.dispatch({ type: "upgrade", building: 3 });
   session.admin({ type: "setCash", cents: 0 });
   const reports: DayReport[] = [];
   session.on((event) => event.type === "dayEnded" && reports.push(event.report));

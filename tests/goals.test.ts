@@ -66,10 +66,10 @@ it("la récompense reste en dehors des recettes et du gain du jour", () => {
 it("tous les objectifs peuvent être atteints", () => {
   const { session } = start();
   session.admin({ type: "setCash", cents: 100_000_000 });
-  const models = ["changingRooms", "toilets", "toilets", "snackBar", "snackBar", "deckchairs", "paddlingPool", "smallPool", "largePool", "sportsPool", "straightSlide", "wavePool"] as const;
+  const models = ["changingRooms", "toilets", "snackBar", "deckchairs", "paddlingPool", "smallPool", "largePool", "sportsPool", "straightSlide", "wavePool"] as const;
   models.forEach((model, i) => {
     session.dispatch({ type: "build", model });
-    for (let level = 0; level < 3; level++) session.dispatch({ type: "upgrade", building: i + 1 });
+    for (let level = 0; level < 8; level++) session.dispatch({ type: "upgrade", building: i + 1 });
   });
   for (const job of JOBS) for (let i = 0; i < 6; i++) session.dispatch({ type: "hire", job });
   for (let day = 0; day < 8 && pendingGoalsOf(session.state).length > 0; day++) {

@@ -39,10 +39,11 @@
       "dailyCostPercent": 140
     }
   ],
-  "prestige": {
+  "beyond": {
     "pricePercent": 125,
-    "valuePercent": 115,
     "dailyCostPercent": 112,
+    "prestigePercent": 115,
+    "serviceCapacityPoints": 30,
     "maxLevel": 90
   }
 }

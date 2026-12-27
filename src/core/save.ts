@@ -1,5 +1,5 @@
 import { isAnimationId } from "./animations.ts";
-import { isAttraction, isModelId, maxLevelOf, MIN_LEVEL, NEEDS } from "./catalog.ts";
+import { isAttraction, isModelId, MAX_LEVEL, MIN_LEVEL, NEEDS, spentOn, statsOf, type ModelId } from "./catalog.ts";
 import { isGoalId } from "./goals.ts";
 import { recordOf } from "./history.ts";
 import { isSeed } from "./lib/random.ts";
@@ -82,7 +82,44 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
   if (current.version === 19) current = { ...withStaff(current), version: 20 };
   // La version 21 ajoute les animations, avec une jauge pleine, les pourboires et le coup de main.
   if (current.version === 20) current = { ...current, version: 21, animations: newAnimations(), ...newActions() };
+  // Depuis la version 22, chaque élément ne s'achète qu'une fois.
+  if (current.version === 21) current = { ...withoutDoubles(current), version: 22 };
   return current;
+}
+
+/**
+ * Garde le meilleur exemplaire de chaque élément. Un service prend le niveau qui conserve les places de tous ses doubles.
+ * Une attraction en double n'attirait personne : elle est remboursée en entier.
+ */
+function withoutDoubles(data: Record<string, unknown>): Record<string, unknown> {
+  const { buildings, finance, visitors } = data;
+  // Un parc abîmé reste tel quel : il sera refusé ensuite.
+  if (!areBuildings(buildings, Infinity) || !isRecord(finance) || !Array.isArray(visitors)) return data;
+  const kept = new Map<ModelId, Building>();
+  for (const building of buildings) {
+    const best = kept.get(building.model);
+    if (!best || building.level > best.level) kept.set(building.model, building);
+  }
+  let refundCents = 0;
+  for (const [model, best] of kept) {
+    const all = buildings.filter((building) => building.model === model);
+    if (all.length === 1) continue;
+    if (isAttraction(model)) {
+      for (const { level } of all.filter((building) => building !== best)) refundCents += spentOn(model, level);
+      continue;
+    }
+    const seats = all.reduce((sum, { level }) => sum + statsOf(model, level).capacity, 0);
+    let { level } = best;
+    while (level < MAX_LEVEL && statsOf(model, level).capacity < seats) level += 1;
+    kept.set(model, { ...best, level });
+  }
+  const list = [...kept.values()].sort((a, b) => a.id - b.id);
+  const ids = new Set(list.map(({ id }) => id));
+  const settled = (visitor: unknown) =>
+    isRecord(visitor) && isRecord(visitor.activity) && "building" in visitor.activity && !ids.has(visitor.activity.building as number)
+      ? { ...visitor, activity: { kind: "idle" } }
+      : visitor;
+  return { ...data, buildings: list, finance: { ...finance, cashCents: (finance.cashCents as number) + refundCents }, visitors: visitors.map(settled) };
 }
 
 function withStaff(data: Record<string, unknown>): Record<string, unknown> {
@@ -218,6 +255,7 @@ function isGameState(data: Record<string, unknown>): data is GameState {
     isCount(cashCents) &&
     Number.isSafeInteger(nextBuildingId) &&
     areBuildings(buildings, nextBuildingId as number) &&
+    new Set(buildings.map(({ model }) => model)).size === buildings.length &&
     Number.isSafeInteger(nextVisitorId) &&
     areVisitors(visitors, nextVisitorId as number, new Set(buildings.map(({ id }) => id))) &&
     (phase === "open" || visitors.length === 0) &&
@@ -314,7 +352,7 @@ function areBuildings(list: unknown, nextId: number): list is Building[] {
     if (!isRecord(item) || !isModelId(item.model)) return false;
     const { id, level } = item as { id: number; level: number };
     if (!Number.isSafeInteger(id) || id <= previous) return false;
-    if (!Number.isInteger(level) || level < MIN_LEVEL || level > maxLevelOf(item.model)) return false;
+    if (!Number.isInteger(level) || level < MIN_LEVEL || level > MAX_LEVEL) return false;
     if (!isLevel(item.cleanliness) || !isLevel(item.wear) || typeof item.tooDirty !== "boolean") return false;
     if (item.repairTicks !== null && !(isCount(item.repairTicks) && isAttraction(item.model))) return false;
     previous = id;

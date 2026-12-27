@@ -26,28 +26,17 @@ function purchasesOf({ buildings }: DeepReadonly<GameState>): Purchase[] {
   return [...missing, ...upgrades];
 }
 
-/**
- * Un service où l'on a trop attendu le dernier jour terminé : l'améliorer, ou en acheter un de plus au niveau maximum.
- * Un service agrandi ou doublé depuis attend les chiffres du jour suivant.
- */
-function reliefPurchaseOf(state: DeepReadonly<GameState>): Purchase | null {
-  const { buildings } = state;
+/** Un service où l'on a trop attendu le dernier jour terminé. Un service agrandi depuis attend les chiffres du jour suivant. */
+function reliefPurchaseOf(state: DeepReadonly<GameState>, purchases: Purchase[]): Purchase | null {
   const lastDay = state.clock.phase === "report" ? state.today : state.yesterday;
-  for (const model of SERVICES) {
-    const places = buildings.filter((building) => building.model === model);
-    const reports = places.map((building) => reportOf(state, lastDay, building));
-    const changed = places.some(({ id, level }, i) => {
-      const day = lastDay?.places[id];
-      return !reports[i] || !day || statsOf(model, level).capacity > day.seatTicks / day.openTicks;
-    });
-    if (changed || !reports.some((report) => report?.status === "blocked" || report?.status === "busy")) continue;
-    const smallest = [...places].sort((a, b) => a.level - b.level)[0]!;
-    const upgradeCents = upgradePriceOf(model, smallest.level);
-    return upgradeCents === null
-      ? { model, building: null, level: MIN_LEVEL, priceCents: priceOf(model) }
-      : { model, building: smallest.id, level: smallest.level + 1, priceCents: upgradeCents };
-  }
-  return null;
+  const crowded = state.buildings.filter((building) => {
+    const { id, model, level } = building;
+    const day = lastDay?.places[id];
+    const status = reportOf(state, lastDay, building)?.status;
+    if (isAttraction(model) || !day || (status !== "blocked" && status !== "busy")) return false;
+    return statsOf(model, level).capacity <= day.seatTicks / day.openTicks;
+  });
+  return purchases.find(({ building }) => crowded.some(({ id }) => id === building)) ?? null;
 }
 
 /**
@@ -63,7 +52,7 @@ export function nextPurchaseOf(state: DeepReadonly<GameState>): NextPurchase | n
     all.find(({ model, building }) => model === "changingRooms" && building === null) ??
     (hasAttraction ? null : cheapestAttraction) ??
     all.find(({ model, building }) => !isAttraction(model) && building === null) ??
-    reliefPurchaseOf(state) ??
+    reliefPurchaseOf(state, all) ??
     cheapestAttraction;
   if (!next) return null;
   const missingCents = Math.max(0, next.priceCents - cashCents);

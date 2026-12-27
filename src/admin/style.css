@@ -142,6 +142,7 @@ section { border-top: 2px solid var(--ink); padding-top: 4px; }
 .items { margin: 0; padding: 0; list-style: none; }
 .items li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; padding-block: 3px; border-bottom: 1px solid var(--line); }
 .items li > div:first-child { flex: 1 1 150px; }
+.items [data-key^="build-"] { min-width: 7.5em; }
 .items span { display: block; color: var(--soft); font-size: 13px; line-height: 1.3; }
 
 .upkeep { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; }

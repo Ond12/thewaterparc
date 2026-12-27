@@ -1,7 +1,6 @@
 import {
   ATTRACTIONS,
   isAttraction,
-  maxLevelOf,
   MIN_LEVEL,
   NEEDS,
   priceOf,
@@ -141,7 +140,7 @@ export class TestConsole {
         );
       case "catalogue":
         return [...ATTRACTIONS, ...SERVICES]
-          .map((model) => `${models[model]} · ${formatMoney(priceOf(model))} · ${this.#stats(model, MIN_LEVEL)}`)
+          .map((model) => `${models[model]} · ${this.#owns(model) ? "déjà acheté" : formatMoney(priceOf(model))} · ${this.#stats(model, MIN_LEVEL)}`)
           .join("\n");
       case "parc":
         return this.#park();
@@ -237,6 +236,10 @@ export class TestConsole {
     ].join("\n");
   }
 
+  #owns(model: ModelId): boolean {
+    return this.#session.state.buildings.some((building) => building.model === model);
+  }
+
   #stats(model: ModelId, level: number): string {
     const dailyCost = statsOf(model, level).dailyCostCents;
     const attracted = isAttraction(model) ? ` · attire ${Math.round(visitorsOf(model, level))} visiteurs` : "";
@@ -254,7 +257,7 @@ export class TestConsole {
         const upgrade = upgradePriceOf(model, level);
         return [
           `n° ${id} ${models[model]}`,
-          isAttraction(model) ? `niveau ${level}` : `niveau ${level} sur ${maxLevelOf(model)}`,
+          `niveau ${level}`,
           this.#stats(model, level),
           ...debuffs.get(id)!.map(describeDebuff),
           describeCondition(building, isAttraction(model)),

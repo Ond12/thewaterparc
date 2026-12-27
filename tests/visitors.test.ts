@@ -65,12 +65,6 @@ describe("arrivées", () => {
     expect(["paddlingPool", "wavePool", "wavePool", "wavePool"].map((model) => upgrade(model as ModelId))).toEqual([42, 54, 66, 78]);
   });
 
-  it("un double compte avec son meilleur niveau", () => {
-    const session = park(["paddlingPool", "paddlingPool"]);
-    session.dispatch({ type: "upgrade", building: session.state.buildings.at(-1)!.id });
-    expect(expectedVisitors(session.state)).toBe(14);
-  });
-
   it("montent toujours à l'achat d'une attraction différente, même à côté d'attractions au maximum", () => {
     const session = park([]);
     let before = 0;

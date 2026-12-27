@@ -64,7 +64,7 @@ describe("prestige", () => {
 
   it("rend toujours plus rentable un parc dont toutes les attractions montent", () => {
     let before = 0;
-    for (const level of [3, 10, 20, 40, 80]) {
+    for (const level of [3, 10, 20, 40, 70]) {
       const { state } = park(Object.fromEntries(ATTRACTIONS.map((model) => [model, level])));
       const { expected, entryPriceCents } = attendanceOf(state);
       const gain = expected * entryPriceCents - dailyCostsOf(state);

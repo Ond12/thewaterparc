@@ -49,10 +49,10 @@
     "averageForce": 10
   },
   "beyond": {
-    "pricePercent": 125,
+    "pricePercent": 135,
     "dailyCostPercent": 112,
     "prestigePercent": 115,
     "serviceCapacityPoints": 30,
-    "maxLevel": 90
+    "maxLevel": 70
   }
 }

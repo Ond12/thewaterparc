@@ -75,7 +75,7 @@ describe("achat", () => {
 });
 
 describe("amélioration", () => {
-  it("coûte 40 %, 60 % puis 80 % du prix de référence, puis 25 % de plus à chaque niveau", () => {
+  it("coûte 40 %, 60 % puis 80 % du prix de référence, puis 35 % de plus à chaque niveau", () => {
     const { session, build, upgrade } = start();
     session.admin({ type: "setCash", cents: 100_000_000 });
     build("straightSlide");
@@ -84,7 +84,7 @@ describe("amélioration", () => {
       upgrade(1);
       return before - session.state.finance.cashCents;
     });
-    expect(costs).toEqual([99_600, 149_400, 199_200, 249_000, 311_300]);
+    expect(costs).toEqual([99_600, 149_400, 199_200, 268_900, 363_000]);
     expect(session.state.buildings[0]?.level).toBe(5);
     expect(GameSession.load(session.save()).state.buildings[0]?.level).toBe(5);
   });

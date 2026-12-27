@@ -67,7 +67,7 @@ describe("paliers", () => {
       state.clock.day = 5_000;
       state.visitors = [];
       state.history = Array.from({ length: 4_999 }, () => ({ resultCents: 0, visitors: 0, rating: null }));
-      state.buildings = [...ATTRACTIONS, "snackBar" as const].map((model, i) => ({ id: i + 1, model, level: model === "snackBar" ? 80 : 60, cleanliness: 100, tooDirty: false, wear: 0, repairTicks: null }));
+      state.buildings = [...ATTRACTIONS, "snackBar" as const].map((model, i) => ({ id: i + 1, model, level: model === "snackBar" ? 70 : 60, cleanliness: 100, tooDirty: false, wear: 0, repairTicks: null }));
       state.nextBuildingId = 50;
     });
     const { achievements } = session.state;

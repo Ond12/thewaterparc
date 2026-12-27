@@ -139,6 +139,18 @@ function fillShop(id: string, list: readonly ModelId[]): void {
   );
 }
 
+/** Dans la boutique, le nom des éléments déjà présents dans le parc change de couleur. */
+function markOwned(): void {
+  for (const model of [...ATTRACTIONS, ...SERVICES]) {
+    const name = document.querySelector(`[data-key="build-${model}"]`)?.closest("li")?.querySelector("strong");
+    if (!name) continue;
+    const owned = session.state.buildings.some((building) => building.model === model);
+    name.className = owned ? "owned" : "";
+    name.textContent = owned ? `${models[model]} ✓` : models[model];
+    name.title = owned ? "Déjà dans votre parc" : "";
+  }
+}
+
 let shownPark = "";
 let shownShop: Difficulty | null = null;
 let shownParameters = "";
@@ -200,6 +212,7 @@ function renderPark(): void {
   el("park").replaceChildren(...rows);
   if (focused) document.querySelector<HTMLElement>(`[data-key="${focused}"]`)?.focus();
   el("park-empty").hidden = buildings.length > 0;
+  markOwned();
 }
 
 function renderOccupancy(): void {

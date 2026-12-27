@@ -6,6 +6,7 @@
   --line: light-dark(#b9cfd1, #2c4a4e);
   --up: light-dark(#0b7a34, #5fe08d);
   --down: light-dark(#c4161c, #ff8a8a);
+  --owned: light-dark(#00707f, #5fdcd6);
   --pool: light-dark(#5fdcd6, #0b4f55);
   --pool-soft: light-dark(#0f4a50, #b9e4e4);
   --action: light-dark(#06252a, #ffe14d);
@@ -104,6 +105,8 @@ section { border-top: 2px solid var(--ink); padding-top: 4px; }
 .items li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; padding-block: 3px; border-bottom: 1px solid var(--line); }
 .items li > div:first-child { flex: 1 1 150px; }
 .items span { display: block; color: var(--soft); font-size: 13px; line-height: 1.3; }
+
+.owned { color: var(--owned); }
 
 #park .row { flex-direction: column; align-items: stretch; gap: 3px; }
 #park button { min-height: 27px; padding-block: 1px; }

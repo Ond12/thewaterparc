@@ -2,7 +2,7 @@ import { isModelId, MAX_LEVEL, MIN_LEVEL, NEEDS } from "./catalog.ts";
 import { DEFAULT_DIFFICULTY, isDifficulty } from "./difficulty.ts";
 import { isSeed } from "./lib/random.ts";
 import { resultOf } from "./stats.ts";
-import { allVariablesOn, COMPLAINTS, emptyDay, PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type Building, type DayStats, type GameState, type Visitor, VARIABLES } from "./state.ts";
+import { allVariablesOn, COMPLAINTS, emptyDay, emptyPlace, PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type Building, type DayStats, type GameState, type Visitor, VARIABLES } from "./state.ts";
 
 export type SaveProblem = "unreadable" | "newerVersion" | "invalid";
 
@@ -49,6 +49,10 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
     current = { ...current, version: 7, today: unknownCost(current.today), yesterday: unknownCost(current.yesterday) };
   }
   if (current.version === 7) current = { ...current, version: 8, history: historyBefore(current) };
+  if (current.version === 8) {
+    const withPlaces = (day: unknown) => (isRecord(day) ? { ...day, places: {} } : day);
+    current = { ...current, version: 9, today: withPlaces(current.today), yesterday: withPlaces(current.yesterday) };
+  }
   return current;
 }
 
@@ -60,7 +64,7 @@ function historyBefore({ clock, today, yesterday }: Record<string, unknown>): (n
   const history = Array<number | null>(closed).fill(null);
   const recent = isRecord(clock) && clock.phase === "report" ? [today, yesterday] : [yesterday];
   recent.forEach((day, i) => {
-    if (closed - 1 - i >= 0 && isDayStats(day)) history[closed - 1 - i] = resultOf(day);
+    if (closed - 1 - i >= 0 && hasDayFigures(day)) history[closed - 1 - i] = resultOf(day);
   });
   return history;
 }
@@ -104,6 +108,13 @@ const hasAll = (value: unknown, keys: readonly string[], check: (item: unknown) 
   isRecord(value) && keys.every((key) => check(value[key]));
 
 function isDayStats(value: unknown): value is DayStats {
+  return hasDayFigures(value) && isRecord(value.places) && Object.values(value.places).every(isPlace);
+}
+
+const isPlace = (value: unknown) => hasAll(value, Object.keys(emptyPlace()), isCount);
+
+/** Les chiffres de base d'une journée, sans le détail de chaque élément. */
+function hasDayFigures(value: unknown): value is DayStats {
   if (!isRecord(value) || (value.dailyCostCents !== null && !isCount(value.dailyCostCents))) return false;
   return (
     hasAll(value, ["arrivals", "departures", "ratingSum", "entryIncomeCents", "snackIncomeCents"], isCount) &&

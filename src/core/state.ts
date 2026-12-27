@@ -3,7 +3,7 @@ import { NEEDS, type ModelId, type Need } from "./catalog.ts";
 import { DEFAULT_DIFFICULTY, type Difficulty } from "./difficulty.ts";
 import { isSeed } from "./lib/random.ts";
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 export const TICK_MS = 100;
 export const TICKS_PER_DAY = balance.ticksPerDay;
 
@@ -64,6 +64,37 @@ export const allVariablesOn = (): Record<Variable, boolean> => ({
   price: true,
 });
 
+/** Ce qui s'est passé dans un élément du parc pendant une journée. Les durées sont en tours. */
+export type PlaceStats = {
+  visits: number;
+  /** Visiteurs lassés d'attendre, partis de la file. */
+  gaveUp: number;
+  /** Somme des attentes, abandons compris. */
+  waitTicks: number;
+  longestWaitTicks: number;
+  longestQueue: number;
+  /** Tours où au moins une personne attend. */
+  queueTicks: number;
+  /** Tours d'ouverture, places occupées et places disponibles, cumulés. */
+  openTicks: number;
+  usedTicks: number;
+  seatTicks: number;
+  incomeCents: number;
+};
+
+export const emptyPlace = (): PlaceStats => ({
+  visits: 0,
+  gaveUp: 0,
+  waitTicks: 0,
+  longestWaitTicks: 0,
+  longestQueue: 0,
+  queueTicks: 0,
+  openTicks: 0,
+  usedTicks: 0,
+  seatTicks: 0,
+  incomeCents: 0,
+});
+
 export type DayStats = {
   arrivals: number;
   departures: number;
@@ -74,6 +105,8 @@ export type DayStats = {
   dailyCostCents: number | null;
   /** Plainte principale de chaque visiteur parti mécontent de quelque chose. */
   complaints: Record<Complaint, number>;
+  /** Par numéro d'élément. */
+  places: Record<number, PlaceStats>;
 };
 
 export const noComplaints = (): Record<Complaint, number> => ({
@@ -93,6 +126,7 @@ export const emptyDay = (): DayStats => ({
   snackIncomeCents: 0,
   dailyCostCents: null,
   complaints: noComplaints(),
+  places: {},
 });
 
 /** Toutes les données d'une partie. Uniquement des données simples : ce bloc est sauvegardé tel quel. */

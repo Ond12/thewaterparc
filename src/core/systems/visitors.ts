@@ -1,6 +1,7 @@
 import settings from "../../catalog/visitors.json" with { type: "json" };
 import { attractivenessOf, isAttraction, NEEDS, reliefOf, statsOf, useTicksOf, type ModelId, type Need } from "../catalog.ts";
 import { factorsOf } from "../difficulty.ts";
+import { placeOf } from "../places.ts";
 import { nextRandom } from "../lib/random.ts";
 import {
   noComplaints,
@@ -182,7 +183,13 @@ function act(state: GameState, visitor: Visitor, occupancy: Map<number, Occupanc
     case "queueing": {
       const waited = tick - activity.since;
       if (waited > settings.patienceTicks) suffer(state, visitor, "queue", settings.queuePenaltyPerTick);
-      if (waited >= settings.giveUpTicks) visitor.activity = { kind: "idle" };
+      if (waited >= settings.giveUpTicks) {
+        const place = placeOf(state, activity.building);
+        place.gaveUp += 1;
+        place.waitTicks += waited;
+        place.longestWaitTicks = Math.max(place.longestWaitTicks, waited);
+        visitor.activity = { kind: "idle" };
+      }
       return;
     }
     case "strolling":

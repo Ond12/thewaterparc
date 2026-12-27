@@ -11,6 +11,7 @@ import {
   type ModelId,
 } from "../core/catalog.ts";
 import { dailyCostOf, type Difficulty } from "../core/difficulty.ts";
+import { latestReportOf } from "../core/places.ts";
 import type { Result } from "../core/commands.ts";
 import { isSeed } from "../core/lib/random.ts";
 import { SaveError } from "../core/save.ts";
@@ -31,8 +32,10 @@ import {
   needs,
   parseMoney,
   phases,
+  placeRows,
   refusals,
   saveProblems,
+  summarizePlace,
   variables,
 } from "../text/fr.ts";
 
@@ -47,6 +50,7 @@ const HELP = `Commandes :
   catalogue         voir ce qui s'achète
   parc              voir ce que vous possédez
   acheter <nom>     acheter un élément, par exemple : acheter toboggan droit
+  details <n°>      visites, attente et files d'un élément
   ameliorer <n°>    passer un élément au niveau suivant
   vendre <n°>       vendre un élément
   visiteurs         voir qui est dans le parc
@@ -134,6 +138,14 @@ export class TestConsole {
         return this.#report(
           this.#session.admin({ type: "setDifficulty", difficulty: findDifficulty(arg) as Difficulty }),
         );
+      case "details":
+      case "détails": {
+        const building = this.#session.state.buildings.find(({ id }) => id === Number(arg));
+        if (!building) return refusals.unknownBuilding;
+        const report = latestReportOf(this.#session.state, building);
+        if (!report) return "Pas encore de chiffres : lancez une journée.";
+        return [summarizePlace(report), ...placeRows.map(({ label, value }) => `${label} : ${value(report)}`)].join("\n");
+      }
       case "prix":
         return this.#report(
           this.#session.dispatch({ type: "setPrice", item: "entry", cents: parseMoney(arg) ?? NaN }),

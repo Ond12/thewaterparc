@@ -3,6 +3,7 @@ import type { ModelId, Need } from "../core/catalog.ts";
 import type { Difficulty } from "../core/difficulty.ts";
 import type { PeriodUnit } from "../core/history.ts";
 import type { DayReport, GameEvent } from "../core/events.ts";
+import type { PlaceReport, PlaceStatus } from "../core/places.ts";
 import type { SaveProblem } from "../core/save.ts";
 import { TICK_MS, type Activity, type Complaint, type DeepReadonly, type Phase, type Variable } from "../core/state.ts";
 
@@ -78,6 +79,45 @@ export function findDifficulty(name: string): Difficulty | null {
 }
 
 export const periodNames: Record<PeriodUnit, string> = { day: "Jour", month: "Mois", year: "Année" };
+
+export const placeStatuses: Record<PlaceStatus, string> = {
+  blocked: "Bloquant",
+  busy: "Chargé",
+  smooth: "Fluide",
+  quiet: "Peu utilisé",
+};
+
+const decimal = (value: number, digits = 1) => value.toLocaleString("fr-FR", { maximumFractionDigits: digits });
+const percent = (value: number) => `${decimal(value, 0)} %`;
+const count = (value: number, unit: string) => `${value} ${unit}${value > 1 ? "s" : ""}`;
+export const formatWait = (ticks: number): string => `${decimal((ticks * TICK_MS) / 1000)} s`;
+
+/** Résumé d'un élément en une ligne : son état et ce qui l'explique. */
+export function summarizePlace({ status, visits, averageWaitTicks, queuePercent }: DeepReadonly<PlaceReport>): string {
+  const reason =
+    status === "blocked"
+      ? `${formatWait(averageWaitTicks)} d'attente`
+      : status === "busy"
+        ? `une file ${percent(queuePercent)} du temps`
+        : count(visits, "visite");
+  return `${placeStatuses[status]} · ${reason}`;
+}
+
+/** Lignes du détail d'un élément, avec leur explication. */
+export const placeRows: { label: string; hint: string; value: (report: DeepReadonly<PlaceReport>) => string }[] = [
+  { label: "Visites", hint: "Nombre d'utilisations dans la journée", value: ({ visits }) => String(visits) },
+  {
+    label: "Popularité",
+    hint: "Part des visites parmi les attractions, ou parmi les services",
+    value: ({ sharePercent }) => (sharePercent === null ? "–" : percent(sharePercent)),
+  },
+  { label: "Remplissage", hint: "Part des places occupées, en moyenne", value: ({ fillPercent }) => percent(fillPercent) },
+  { label: "Attente moyenne", hint: "Par visiteur, dans la file", value: ({ averageWaitTicks }) => formatWait(averageWaitTicks) },
+  { label: "Attente maximum", hint: "La plus longue de la journée", value: ({ longestWaitTicks }) => formatWait(longestWaitTicks) },
+  { label: "File maximum", hint: "Le plus de personnes en attente en même temps", value: ({ longestQueue }) => count(longestQueue, "personne") },
+  { label: "Temps avec une file", hint: "Part de la journée où quelqu'un attend", value: ({ queuePercent }) => percent(queuePercent) },
+  { label: "Abandons", hint: "Visiteurs partis de la file, lassés d'attendre", value: ({ gaveUp }) => String(gaveUp) },
+];
 
 const needOff = "Reste à 0 : plus de plainte, et plus personne ne cherche à le satisfaire.";
 

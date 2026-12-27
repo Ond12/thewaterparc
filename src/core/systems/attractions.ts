@@ -1,5 +1,6 @@
 import settings from "../../catalog/visitors.json" with { type: "json" };
 import { NEEDS, reliefOf, statsOf, useTicksOf } from "../catalog.ts";
+import { placeOf } from "../places.ts";
 import type { Building, GameState, Visitor } from "../state.ts";
 import { occupancyOf } from "../stats.ts";
 import { sellSnack } from "./finance.ts";
@@ -22,13 +23,25 @@ export function updateAttractions(state: GameState): void {
     const place = occupancy.get(building.id);
     if (!place) continue;
     // Quand les files sont coupées, tout le monde entre, même au-delà de la capacité.
-    const capacity = state.variables.queues ? statsOf(building.model, building.level).capacity : Infinity;
-    let free = capacity - place.using;
+    const { capacity } = statsOf(building.model, building.level);
+    let free = state.variables.queues ? capacity - place.using : Infinity;
+    let { using } = place;
+    let waiting = place.queue.length;
     for (const id of place.queue) {
       if (free <= 0) break;
       const visitor = visitors.get(id);
-      if (visitor && startUse(state, visitor, building)) free -= 1;
+      waiting -= 1;
+      if (visitor && startUse(state, visitor, building)) {
+        free -= 1;
+        using += 1;
+      }
     }
+    const stats = placeOf(state, building.id);
+    stats.openTicks += 1;
+    stats.usedTicks += using;
+    stats.seatTicks += capacity;
+    if (waiting > 0) stats.queueTicks += 1;
+    stats.longestQueue = Math.max(stats.longestQueue, waiting);
   }
 }
 
@@ -38,6 +51,15 @@ function startUse(state: GameState, visitor: Visitor, { id, model }: Building): 
     visitor.activity = { kind: "idle" };
     return false;
   }
+  const stats = placeOf(state, id);
+  if (visitor.activity.kind === "queueing") {
+    // Même sans attendre, un visiteur passe un tour dans la file.
+    const waited = Math.max(0, state.clock.tick - visitor.activity.since - 1);
+    stats.waitTicks += waited;
+    stats.longestWaitTicks = Math.max(stats.longestWaitTicks, waited);
+  }
+  stats.visits += 1;
+  if (model === "snackBar") stats.incomeCents += state.finance.snackPriceCents;
   visitor.activity = { kind: "using", building: id, ticksLeft: useTicksOf(model) };
   return true;
 }

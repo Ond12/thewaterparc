@@ -1,3 +1,4 @@
+import thresholds from "../catalog/analysis.json" with { type: "json" };
 import balance from "../catalog/balance.json" with { type: "json" };
 import settings from "../catalog/visitors.json" with { type: "json" };
 import { ATTRACTIONS, MIN_LEVEL, NEEDS, priceOf, reliefOf, SERVICES, statsOf, useTicksOf, type ModelId } from "../core/catalog.ts";
@@ -5,7 +6,7 @@ import { dailyCostOf, DIFFICULTIES, factorsOf } from "../core/difficulty.ts";
 import { TICK_MS, type DeepReadonly, type GameState } from "../core/state.ts";
 import { dailyCostsOf } from "../core/systems/finance.ts";
 import { attendanceOf } from "../core/systems/visitors.ts";
-import { difficulties, formatMoneyShort as formatMoney, models, needs } from "../text/fr.ts";
+import { difficulties, formatMoneyShort as formatMoney, models, needs, placeStatuses } from "../text/fr.ts";
 
 type Row = [label: string, ...values: string[]];
 
@@ -159,6 +160,17 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
         ["Envie de refaire le même lieu", `× ${number(settings.repeatFactor)}`],
         ["Prix maximum accepté au snack", range(settings.snackBudgetCents, formatMoney)],
       ],
+    ),
+    table(
+      "État des installations",
+      [],
+      [
+        [placeStatuses.blocked, `attente moyenne d'au moins ${seconds(thresholds.blockedWaitTicks)}, ou un abandon`],
+        [placeStatuses.busy, `une file au moins ${thresholds.busyQueuePercent} % du temps`],
+        [placeStatuses.quiet, `moins de ${thresholds.quietFillPercent} % des places occupées`],
+        [placeStatuses.smooth, "dans les autres cas"],
+      ],
+      `Calculé sur la veille pendant les ${seconds(thresholds.minTicks)} qui suivent l'ouverture.`,
     ),
     table(
       "Départ et journée",

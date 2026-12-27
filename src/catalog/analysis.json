@@ -1,0 +1,6 @@
+{
+  "minTicks": 300,
+  "blockedWaitTicks": 30,
+  "busyQueuePercent": 15,
+  "quietFillPercent": 10
+}

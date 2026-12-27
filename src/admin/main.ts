@@ -11,6 +11,7 @@ import {
   type ModelId,
 } from "../core/catalog.ts";
 import { dailyCostOf, DIFFICULTIES, type Difficulty } from "../core/difficulty.ts";
+import { latestReportOf, reportOf, worstPlaceOf } from "../core/places.ts";
 import type { Result } from "../core/commands.ts";
 import { isSeed } from "../core/lib/random.ts";
 import { SaveError } from "../core/save.ts";
@@ -29,11 +30,14 @@ import {
   formatMoneyShort as formatMoney,
   formatRating,
   formatTicks,
+  formatWait,
   models,
   parseMoney,
   phases,
+  placeRows,
   refusals,
   saveProblems,
+  summarizePlace,
   variables,
 } from "../text/fr.ts";
 import { prepareHistory, renderHistory } from "./history.ts";
@@ -56,11 +60,14 @@ let gameNumber = 0;
 /** En mode auto, le jour suivant part tout seul après un court temps pour lire le bilan. */
 const AUTO_DELAY_MS = 1_000;
 let auto = false;
+/** Éléments dont le détail est ouvert : la liste peut être refaite sans les refermer. */
+const openPlaces = new Set<number>();
 let autoWaitMs = 0;
 
 function use(next: GameSession): void {
   session = next;
   gameNumber += 1;
+  openPlaces.clear();
   setAuto(false);
   session.on((event) => {
     log(describeEvent(event));
@@ -116,6 +123,7 @@ function render(): void {
   renderShop();
   renderPark();
   renderOccupancy();
+  renderPlaces();
   renderVisitors();
   renderVariables();
   renderParameters();
@@ -205,7 +213,7 @@ function renderParameters(): void {
 /** Appelé à chaque image : la liste n'est refaite que si le parc a changé. */
 function renderPark(): void {
   const { buildings, difficulty } = session.state;
-  const signature = JSON.stringify([buildings, difficulty]);
+  const signature = JSON.stringify([gameNumber, buildings, difficulty]);
   if (signature === shownPark) return;
   shownPark = signature;
 
@@ -233,6 +241,7 @@ function renderPark(): void {
     const live = document.createElement("span");
     live.id = `occupancy-${id}`;
     row.querySelector("strong")?.after(live);
+    row.append(placeDetails(id));
     return row;
   });
 
@@ -241,6 +250,65 @@ function renderPark(): void {
   if (focused) document.querySelector<HTMLElement>(`[data-key="${focused}"]`)?.focus();
   el("park-empty").hidden = buildings.length > 0;
   markOwned();
+}
+
+/** Détail d'un élément : une ligne par mesure, la journée en cours et la veille. */
+function placeDetails(id: number): HTMLElement {
+  const details = document.createElement("details");
+  details.className = "place";
+  details.open = openPlaces.has(id);
+  details.addEventListener("toggle", () => {
+    if (!details.isConnected) return;
+    if (details.open) openPlaces.add(id);
+    else openPlaces.delete(id);
+  });
+  const summary = document.createElement("summary");
+  const text = document.createElement("span");
+  text.id = `place-${id}`;
+  summary.append(text);
+  const table = document.createElement("table");
+  const head = table.createTHead().insertRow();
+  for (const title of ["", "Aujourd'hui", "Hier"]) {
+    const cell = document.createElement("th");
+    cell.textContent = title;
+    head.append(cell);
+  }
+  const body = table.createTBody();
+  placeRows.forEach(({ label, hint }, i) => {
+    const row = body.insertRow();
+    row.title = hint;
+    row.insertCell().textContent = label;
+    row.insertCell().id = `place-${id}-${i}-today`;
+    row.insertCell().id = `place-${id}-${i}-yesterday`;
+  });
+  details.append(summary, table);
+  return details;
+}
+
+const STATUS_COLORS = { blocked: "down", busy: "busy", smooth: "", quiet: "" } as const;
+
+function renderPlaces(): void {
+  const { state } = session;
+  for (const building of state.buildings) {
+    const { id } = building;
+    const latest = latestReportOf(state, building);
+    setText(`place-${id}`, latest ? summarizePlace(latest) : "Détails");
+    el(`place-${id}`).className = latest ? STATUS_COLORS[latest.status] : "";
+    if (!openPlaces.has(id)) continue;
+    const today = reportOf(state, state.today, building);
+    const yesterday = reportOf(state, state.yesterday, building);
+    placeRows.forEach(({ value }, i) => {
+      setText(`place-${id}-${i}-today`, today ? value(today) : "–");
+      setText(`place-${id}-${i}-yesterday`, yesterday ? value(yesterday) : "–");
+    });
+  }
+  const worst = worstPlaceOf(state);
+  el("worst-place").hidden = !worst;
+  el("worst-place").className = "down";
+  if (worst) {
+    const { model, id } = worst.building;
+    setText("worst-place", `Point bloquant : ${models[model]} n° ${id}, ${formatWait(worst.report.averageWaitTicks)} d'attente en moyenne`);
+  }
 }
 
 function renderOccupancy(): void {

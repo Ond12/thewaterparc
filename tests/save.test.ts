@@ -21,6 +21,8 @@ const equipped = (state: DeepReadonly<GameState>) => ({
   ...state,
   staff: { lifeguard: 1, cleaner: 1, technician: 0 },
   buildings: state.buildings.map((building) => ({ ...building, cleanliness: 100, wear: 0 })),
+  // Le bonus des succès n'existait pas encore.
+  today: { ...state.today, bonusCents: 0 },
 });
 
 function midDay() {
@@ -79,7 +81,7 @@ describe("sauvegarde", () => {
     const old =
       '{"version":1,"seed":1,"rng":1,"clock":{"day":2,"tick":64,"phase":"open","speed":4},"finance":{"cashCents":-50000,"entryPriceCents":2550}}';
     const { state } = GameSession.load(old);
-    expect(state).toMatchObject({ version: 24, goals: [], buildings: [], nextBuildingId: 1, visitors: [] });
+    expect(state).toMatchObject({ version: 25, goals: [], buildings: [], nextBuildingId: 1, visitors: [] });
     expect(state.clock.day).toBe(2);
     expect(state.finance).toEqual({ cashCents: 0 });
   });
@@ -188,7 +190,7 @@ describe("sauvegarde", () => {
     const loaded = GameSession.load(JSON.stringify(old)).state;
     const paid = loaded.goals.filter((goal) => !state.goals.includes(goal));
     const cashCents = state.finance.cashCents + rewardsOf(paid);
-    expect(loaded).toEqual({ ...equipped(state), yesterday: state.today, goals: [...state.goals, ...paid], finance: { cashCents } });
+    expect(loaded).toEqual({ ...equipped(state), yesterday: equipped(state).today, goals: [...state.goals, ...paid], finance: { cashCents } });
   });
 
   it.each([[0, 0], [1, 1], [16, 1], [32, 1], [64, 2]])("convertit l'ancienne vitesse x%s en x%s", (before, after) => {

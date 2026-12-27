@@ -34,7 +34,7 @@ it("compare le jour à la veille, et la note moyenne du parc à celle de la veil
   expect(trendsOf(session.state)).toEqual({
     visitors: { today: today.arrivals, yesterday: first.arrivals },
     rating: { today: overallRatingOf(session.state), yesterday: before },
-    income: { today: today.entryIncomeCents, yesterday: first.entryIncomeCents },
+    income: { today: incomeOf(today), yesterday: incomeOf(first) },
   });
 });
 

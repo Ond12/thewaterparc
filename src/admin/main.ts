@@ -22,6 +22,7 @@ import { debuffsOf, type Debuff } from "../core/debuffs.ts";
 import { closureOf, latestReportOf, reportOf, worstPlaceOf } from "../core/places.ts";
 import { busyPercentOf, staffAdviceOf } from "../core/staffing.ts";
 import { JOBS, wageOf, type Job } from "../core/staff.ts";
+import { tiersReachedOf, type AchievementId } from "../core/achievements.ts";
 import { currentWeatherOf, WEATHERS } from "../core/weather.ts";
 import { animationOf, ANIMATIONS, CHARGE_TICKS, isAnimationReady } from "../core/animations.ts";
 import { GOALS, goalOf, goalProgressOf, pendingGoalsOf, type GoalId } from "../core/goals.ts";
@@ -52,6 +53,7 @@ import {
   describeEffect,
   describeNextWeather,
   describeWeather,
+  describeTiers,
   weathers,
   traits,
   describeEvent,
@@ -74,9 +76,11 @@ import {
   placeRows,
   refusals,
   saveProblems,
+  summarizeAchievements,
   summarizePlace,
   variables,
 } from "../text/fr.ts";
+import { prepareAchievements, renderAchievements } from "./achievements.ts";
 import { prepareHistory, renderHistory } from "./history.ts";
 import { parameterSections } from "./parameters.ts";
 
@@ -98,8 +102,13 @@ const setText = (id: string, text: string) => {
 
 let session: GameSession;
 let lastSeen = Date.now();
-/** Objectifs atteints depuis le dernier message affiché. */
-let news: { goal: GoalId; rewardCents: number }[] = [];
+/** Objectifs et succès atteints depuis le dernier message affiché. */
+let news: { goals: { goal: GoalId; rewardCents: number }[]; tiers: { achievement: AchievementId; tier: number }[] } = { goals: [], tiers: [] };
+function takeNews(): string {
+  const text = [describeRewards(news.goals), describeTiers(news.tiers)].filter(Boolean).join(" ");
+  news = { goals: [], tiers: [] };
+  return text;
+}
 /** Change à chaque partie commencée ou chargée. */
 let gameNumber = 0;
 /** En mode auto, le jour suivant part tout seul après un court temps pour lire le bilan. */
@@ -113,12 +122,13 @@ function use(next: GameSession): void {
   session = next;
   gameNumber += 1;
   openPlaces.clear();
-  news = [];
+  takeNews();
   el("away").hidden = true;
   setAuto(false);
   session.on((event) => {
     log(describeEvent(event));
-    if (event.type === "goalReached") news.push(event);
+    if (event.type === "goalReached") news.goals.push(event);
+    if (event.type === "achievementReached") news.tiers.push(event);
     if (event.type === "cameBack") showAbsence(event.report);
     if (event.type === "dayEnded") store();
   });
@@ -171,6 +181,8 @@ function render(): void {
   setText("present", String(session.state.visitors.length));
   renderNext();
   renderGoals();
+  setText("achievements-line", `Succès : ${summarizeAchievements(session.state)}`);
+  if (!el("panel-achievements").hidden) renderAchievements(session.state, el("achievements-summary"));
   renderStaff();
   renderWeather();
   renderActions();
@@ -446,7 +458,7 @@ function renderParameters(): void {
   const { animations, buildings, goals, history, staff, variables: switches } = session.state;
   const panel = el("panel-parameters");
   if (panel.hidden) return;
-  const signature = JSON.stringify([buildings.map(({ id, level }) => [id, level]), staff, switches.reputation, switches.lifeguards, currentWeatherOf(session.state), history.length, goals.length, animations.running?.kind, gameNumber]);
+  const signature = JSON.stringify([buildings.map(({ id, level }) => [id, level]), staff, switches.reputation, switches.lifeguards, currentWeatherOf(session.state), history.length, goals.length, tiersReachedOf(session.state), animations.running?.kind, gameNumber]);
   if (signature === shownParameters) return;
   shownParameters = signature;
   panel.replaceChildren(...parameterSections(session.state));
@@ -857,8 +869,8 @@ const say = (text: string) => {
 };
 
 function report(result: Result, success: string): void {
-  say(result.ok ? `${success} ${describeRewards(news)}`.trim() : refusals[result.reason]);
-  news = [];
+  const reached = takeNews();
+  say(result.ok ? `${success} ${reached}`.trim() : refusals[result.reason]);
   if (result.ok) store();
   render();
 }
@@ -1002,6 +1014,7 @@ fillShop("shop-attractions", ATTRACTIONS);
 fillShop("shop-services", SERVICES);
 prepareVisitors();
 prepareStaff();
+prepareAchievements(el("panel-achievements"));
 prepareWeather();
 prepareActions();
 prepareVariables();
@@ -1020,8 +1033,8 @@ requestAnimationFrame(function frame(now) {
   const elapsedMs = Math.min(Math.max(now - last, 0), MAX_FRAME_MS);
   session.advance(elapsedMs);
   runAuto(elapsedMs);
-  if (news.length > 0) say(describeRewards(news));
-  news = [];
+  const reached = takeNews();
+  if (reached) say(reached);
   last = now;
   render();
   requestAnimationFrame(frame);

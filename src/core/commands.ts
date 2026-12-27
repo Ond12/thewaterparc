@@ -4,6 +4,7 @@ import type { Emit } from "./events.ts";
 import { isJob, type Job } from "./staff.ts";
 import { closureOf } from "./places.ts";
 import { VARIABLES, SPEEDS, type GameState, type Speed, type Variable } from "./state.ts";
+import { updateAchievements } from "./systems/achievements.ts";
 import { launchAnimation } from "./systems/animations.ts";
 import { build, hasChangingRooms, sell, upgrade } from "./systems/building.ts";
 import { setCash } from "./systems/finance.ts";
@@ -73,7 +74,9 @@ const result = (done: boolean, reason: RefusalReason): Result => (done ? OK : { 
 
 export function applyCommand(state: GameState, command: Command, emit: Emit): Result {
   const answer = execute(state, command, emit);
-  if (answer.ok) updateGoals(state, emit);
+  if (!answer.ok) return answer;
+  updateGoals(state, emit);
+  updateAchievements(state, emit);
   return answer;
 }
 

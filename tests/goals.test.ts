@@ -59,7 +59,7 @@ it("la récompense reste en dehors des recettes et du gain du jour", () => {
   const rewards = session.state.goals.slice(paidBefore).reduce((sum, id) => sum + goalOf(id).rewardCents, 0);
   const { today } = session.state;
   expect(rewards).toBeGreaterThan(0);
-  expect(incomeOf(today)).toBe(today.entryIncomeCents + today.snackIncomeCents);
+  expect(incomeOf(today)).toBe(today.entryIncomeCents + today.snackIncomeCents + today.bonusCents);
   expect(cash() - before).toBe(resultOf(today)! + rewards);
 });
 

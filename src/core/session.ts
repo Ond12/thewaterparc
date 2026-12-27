@@ -9,6 +9,7 @@ import type { AwayReport, GameEvent } from "./events.ts";
 import { deserialize, serialize } from "./save.ts";
 import { createState, TICK_MS, type DeepReadonly, type GameState } from "./state.ts";
 import { payAbsence } from "./systems/absence.ts";
+import { updateAchievements } from "./systems/achievements.ts";
 import { updateGoals } from "./systems/goals.ts";
 import { runTick } from "./tick.ts";
 
@@ -33,8 +34,9 @@ export class GameSession {
   /** Lève une `SaveError` si le texte n'est pas une partie valide. */
   static load(text: string): GameSession {
     const session = new GameSession(deserialize(text));
-    // Une partie d'avant les objectifs peut déjà en remplir : ils sont payés tout de suite, et annoncés à la prochaine action.
+    // Une partie d'avant les objectifs ou les succès peut déjà en remplir : ils sont donnés tout de suite, et annoncés à la prochaine action.
     updateGoals(session.#state, session.#queue);
+    updateAchievements(session.#state, session.#queue);
     return session;
   }
 

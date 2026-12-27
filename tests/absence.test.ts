@@ -40,13 +40,14 @@ it("le gain prévu reste proche d'une vraie journée", () => {
   expect(played / planned).toBeLessThan(1.15);
 });
 
-it("ne change que la caisse, et prévient l'affichage", () => {
+it("ne change que la caisse et les totaux des succès, et prévient l'affichage", () => {
   const session = openPark();
   const events: GameEvent[] = [];
   session.on((event) => events.push(event));
   const before = JSON.parse(session.save());
   const report = session.comeBack(60 * MINUTE)!;
   before.finance.cashCents += report.gainCents;
+  before.records = { ...before.records, visitors: before.records.visitors + report.visitors, earnedCents: before.records.earnedCents + report.gainCents, awayMs: 60 * MINUTE };
   expect(JSON.parse(session.save())).toEqual(before);
   expect(events).toEqual([{ type: "cameBack", report }]);
 });

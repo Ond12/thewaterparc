@@ -1,3 +1,4 @@
+import type { AchievementId } from "./achievements.ts";
 import type { AnimationId } from "./animations.ts";
 import type { ModelId } from "./catalog.ts";
 import type { GoalId } from "./goals.ts";
@@ -48,6 +49,7 @@ export type GameEvent =
   | { type: "tipLost" }
   | { type: "weatherChanged"; kind: WeatherId; days: number }
   | { type: "goalReached"; goal: GoalId; rewardCents: number }
+  | { type: "achievementReached"; achievement: AchievementId; tier: number }
   | { type: "cameBack"; report: AwayReport };
 
 export type Emit = (event: GameEvent) => void;

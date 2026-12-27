@@ -1,5 +1,6 @@
 import thresholds from "../catalog/analysis.json" with { type: "json" };
 import animationSettings from "../catalog/animations.json" with { type: "json" };
+import achievementSettings from "../catalog/achievements.json" with { type: "json" };
 import balance from "../catalog/balance.json" with { type: "json" };
 import maintenance from "../catalog/maintenance.json" with { type: "json" };
 import staffing from "../catalog/staff.json" with { type: "json" };
@@ -9,6 +10,7 @@ import attractions from "../catalog/attractions.json" with { type: "json" };
 import { ATTRACTIONS, MIN_LEVEL, NEEDS, pointsOf, prestigeOf, TRAITS, priceOf, reliefOf, satisfactionFactorOf, SERVICES, statsOf, TOP_LEVEL, useTicksOf, visitorsOf, type ModelId } from "../core/catalog.ts";
 import { ANIMATIONS, animationOf, runningAnimationOf } from "../core/animations.ts";
 import { forecastOf } from "../core/forecast.ts";
+import { achievementBonusOf, TIER_COUNT, tiersReachedOf } from "../core/achievements.ts";
 import { GOALS, goalOf } from "../core/goals.ts";
 import { reputationFactorOf } from "../core/reputation.ts";
 import { TICK_MS, type DeepReadonly, type GameState } from "../core/state.ts";
@@ -58,7 +60,9 @@ function table(title: string, head: string[], rows: Row[], note?: string): HTMLE
 
 function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
   const { attracted, base, prestige, entryPriceCents, rating, reputationFactor, animationFactor, weatherFactor, expected } = attendanceOf(state);
-  const income = expected * entryPriceCents;
+  const bonus = achievementBonusOf(state);
+  const income = Math.round(expected * entryPriceCents * (1 + bonus / 100));
+  const factor = (1 + bonus / 100).toLocaleString("fr-FR", { maximumFractionDigits: 3 });
   const fullCosts = buildingCostsOf(state) + wagesOf(state);
   const costs = cappedCostsOf(fullCosts, income);
   const { neutralRating, perStar, days } = settings.reputation;
@@ -77,7 +81,8 @@ function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
       ["Effet de la météo", weathers[currentWeatherOf(state)], `× ${number(weatherFactor)}`],
       ["Visiteurs attendus", `${number(base)} × ${number(reputationFactor)} × ${number(animationFactor)} × ${number(weatherFactor)}`, number(expected)],
       ["Prix d'entrée", `${formatMoney(balance.entryPriceCents)} × prestige ${formatFactor(prestige)}`, formatMoney(entryPriceCents)],
-      ["Entrées prévues", `${number(expected)} × ${formatMoney(entryPriceCents)}`, formatMoney(income)],
+      ["Bonus des succès", `${number(achievementSettings.bonusPercent)} % × paliers atteints (${tiersReachedOf(state)})`, `× ${factor}`],
+      ["Entrées prévues", `${number(expected)} × ${formatMoney(entryPriceCents)} × ${factor}`, formatMoney(income)],
       ["Coûts du jour", `installations ${formatMoney(buildingCostsOf(state))} + salaires ${formatMoney(wagesOf(state))}`, `− ${formatMoney(fullCosts)}`],
       ["Coûts payés", `au plus ${balance.maxCostPercent} % des recettes`, `− ${formatMoney(costs)}`],
       ["Gain prévu", "par jour, sans compter le snack", formatMoney(income - costs)],
@@ -304,6 +309,17 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
       ["Objectif", "Récompense", "État"],
       GOALS.map((id) => [describeGoal(id), formatMoney(goalOf(id).rewardCents), state.goals.includes(id) ? "atteint ✓" : "à faire"]),
       "Chaque objectif est payé une seule fois, dès qu'il est rempli. Cet argent ne compte pas dans les recettes du jour.",
+    ),
+    table(
+      "Succès",
+      [],
+      [
+        ["Bonus par palier", `+${number(achievementSettings.bonusPercent)} % de recettes`],
+        ["Bonus maximum", `+${number(TIER_COUNT * achievementSettings.bonusPercent)} %, avec ${TIER_COUNT} paliers`],
+        ["Point bloquant", `attente moyenne dès ${formatWait(thresholds.blockedWaitTicks)}, ou un abandon`],
+        ["Jour de pluie compté", `dès ${achievementSettings.rainMinVisitors} visiteurs`],
+      ],
+      "Le bonus est permanent et s'ajoute aux recettes du jour, entrées et snack. Un palier atteint n'est jamais perdu.",
     ),
     table(
       "Pendant l'absence",

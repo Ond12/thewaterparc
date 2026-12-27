@@ -55,8 +55,9 @@ export function mainComplaintOf(complaints: Readonly<Record<Complaint, number>>)
 export const ratingOf = ({ departures, ratingSum }: DeepReadonly<DayStats>): number | null =>
   departures === 0 ? null : ratingSum / departures;
 
-export const incomeOf = ({ entryIncomeCents, snackIncomeCents }: DeepReadonly<DayStats>): number =>
-  entryIncomeCents + snackIncomeCents;
+/** Recettes du jour, bonus des succès compris. */
+export const incomeOf = ({ entryIncomeCents, snackIncomeCents, bonusCents }: DeepReadonly<DayStats>): number =>
+  entryIncomeCents + snackIncomeCents + bonusCents;
 
 /** Recettes moins coûts du jour, ou null avant la fermeture. Achats, améliorations et ventes ne comptent pas. */
 export const resultOf = (day: DeepReadonly<DayStats>): number | null =>

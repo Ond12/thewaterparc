@@ -32,6 +32,8 @@ export function catchTip(state: GameState, emit: Emit): boolean {
   const { offered } = state.tips;
   if (!offered) return false;
   earn(state, offered.cents);
+  state.records.tips += 1;
+  state.records.earnedCents += offered.cents;
   state.tips = nextWait();
   emit({ type: "tipCaught", cents: offered.cents });
   return true;

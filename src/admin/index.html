@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Panneau admin du parc</title>
-<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y active ou désactive les variables des visiteurs, achète, améliore et vend des attractions et des services avec des boutons, embauche le personnel, suit la propreté et les pannes, suit la météo et sa prévision, lance des animations, attrape des pourboires, donne un coup de main, lance les journées, observe les visiteurs, leurs files et leurs besoins, règle la vitesse, change la trésorerie, suit les objectifs payés et la barre vers le prochain achat conseillé, simule une absence, consulte dans un onglet tous les paramètres des calculs, sauvegarde et recharge la partie, et lit le journal et les données brutes. Tableau de bord compact : bandeau turquoise avec le jour et l'horloge, puis colonnes serrées.">
+<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y active ou désactive les variables des visiteurs, achète, améliore et vend des attractions et des services avec des boutons, embauche le personnel, suit la propreté et les pannes, suit la météo et sa prévision, lance des animations, attrape des pourboires, donne un coup de main, lance les journées, observe les visiteurs, leurs files et leurs besoins, règle la vitesse, change la trésorerie, suit les objectifs payés, les succès à paliers et la barre vers le prochain achat conseillé, simule une absence, consulte dans un onglet tous les paramètres des calculs, sauvegarde et recharge la partie, et lit le journal et les données brutes. Tableau de bord compact : bandeau turquoise avec le jour et l'horloge, puis colonnes serrées.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./style.css">
@@ -52,6 +52,7 @@
 
 <nav role="tablist" aria-label="Affichage">
   <button role="tab" id="tab-park" aria-controls="panel-park" aria-selected="true">Parc</button>
+  <button role="tab" id="tab-achievements" aria-controls="panel-achievements" aria-selected="false" tabindex="-1">Succès</button>
   <button role="tab" id="tab-parameters" aria-controls="panel-parameters" aria-selected="false" tabindex="-1">Paramètres</button>
 </nav>
 
@@ -117,6 +118,7 @@
   <section>
     <h2>Objectifs <span id="goals-count" class="hint"></span></h2>
     <ul id="goals" class="items"></ul>
+    <p id="achievements-line" class="hint cut"></p>
   </section>
 
   <section>
@@ -185,6 +187,9 @@
     </details>
     <details id="raw-details"><summary>Données brutes de la partie</summary><pre id="raw" tabindex="0"></pre></details>
   </section>
+</main>
+<main id="panel-achievements" role="tabpanel" aria-labelledby="tab-achievements" hidden>
+  <p id="achievements-summary" class="wide"></p>
 </main>
 <main id="panel-parameters" role="tabpanel" aria-labelledby="tab-parameters" hidden></main>
 <script type="module" src="./main.ts"></script>

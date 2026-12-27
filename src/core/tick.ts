@@ -3,6 +3,7 @@ import type { Emit } from "./events.ts";
 import { recordOf } from "./history.ts";
 import type { GameState } from "./state.ts";
 import { dayReport } from "./stats.ts";
+import { recordDay, updateAchievements } from "./systems/achievements.ts";
 import { updateAnimations } from "./systems/animations.ts";
 import { updateAttractions } from "./systems/attractions.ts";
 import { payDailyCosts } from "./systems/finance.ts";
@@ -31,5 +32,7 @@ function endDay(state: GameState, emit: Emit): void {
   const dailyCostCents = payDailyCosts(state, fullCostCents);
   state.today.dailyCostCents = dailyCostCents;
   state.history.push(recordOf(state.today));
+  recordDay(state);
   closeDay(state, dayReport(state, dailyCostCents, fullCostCents), emit);
+  updateAchievements(state, emit);
 }

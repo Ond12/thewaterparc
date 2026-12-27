@@ -1,4 +1,5 @@
 import settings from "../catalog/visitors.json" with { type: "json" };
+import { achievementBonusOf } from "./achievements.ts";
 import { withoutAnimation } from "./animations.ts";
 import { overallRatingOf, previousOverallRatingOf } from "./reputation.ts";
 import { TICKS_PER_DAY, type DayStats, type DeepReadonly, type GameState } from "./state.ts";
@@ -25,7 +26,7 @@ function forecastIncome(state: DeepReadonly<GameState>, yesterday: DeepReadonly<
   const entries = arrivalsLeft(state) * entryPriceOf(state);
   const snacks = dayLeft * (today.arrivals + arrivalsLeft(state)) * snackPerVisitor;
   // Une prévision au centime près serait trompeuse : la part estimée est arrondie à dix centimes.
-  return incomeOf(today) + Math.round((entries + snacks) / 10) * 10;
+  return incomeOf(today) + Math.round(((entries + snacks) * (1 + achievementBonusOf(state) / 100)) / 10) * 10;
 }
 
 /**

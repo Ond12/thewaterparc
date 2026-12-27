@@ -27,7 +27,7 @@ describe("achat", () => {
     expect(build("paddlingPool")).toEqual({ ok: true });
     expect(session.state.buildings).toEqual([newBuilding(1, "paddlingPool", 0)]);
     expect(cash()).toBe(START - 10_800);
-    expect(events).toEqual([{ type: "built", building: 1, model: "paddlingPool", costCents: 10_800 }]);
+    expect(events[0]).toEqual({ type: "built", building: 1, model: "paddlingPool", costCents: 10_800 });
   });
 
   it("est possible avec exactement la somme, refusé avec un centime de moins", () => {

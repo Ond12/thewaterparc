@@ -1,3 +1,4 @@
+import { achievementOf, isAchievementId, newRecords, recordsFrom } from "./achievements.ts";
 import { isAnimationId } from "./animations.ts";
 import { isAttraction, isModelId, MAX_LEVEL, MIN_LEVEL, NEEDS, spentOn, statsOf, type ModelId } from "./catalog.ts";
 import { isGoalId } from "./goals.ts";
@@ -96,7 +97,16 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
     const weather = isSeed(seed) ? newWeather(seed) : null;
     current = { ...current, version: 24, weather, variables: isRecord(variables) ? { ...variables, weather: true } : variables };
   }
+  // La version 25 ajoute les succès. `GameSession.load` donne ceux déjà remplis.
+  if (current.version === 24) current = { ...withAchievements(current), version: 25 };
   return current;
+}
+
+function withAchievements(data: Record<string, unknown>): Record<string, unknown> {
+  const { history, today, yesterday } = data;
+  const withBonus = (day: unknown) => (isRecord(day) ? { ...day, bonusCents: 0 } : day);
+  const days = Array.isArray(history) ? history.filter(isDayRecord) : [];
+  return { ...data, achievements: {}, records: recordsFrom(days), today: withBonus(today), yesterday: withBonus(yesterday) };
 }
 
 /**
@@ -243,7 +253,7 @@ function historyBefore({ clock, today, yesterday }: Record<string, unknown>): (n
   const history = Array<number | null>(closed).fill(null);
   const recent = isRecord(clock) && clock.phase === "report" ? [today, yesterday] : [yesterday];
   recent.forEach((day, i) => {
-    if (closed - 1 - i >= 0 && hasDayFigures(day)) history[closed - 1 - i] = resultOf(day);
+    if (closed - 1 - i >= 0 && hasDayFigures(day)) history[closed - 1 - i] = resultOf({ ...day, bonusCents: 0 });
   });
   return history;
 }
@@ -277,6 +287,8 @@ function isGameState(data: Record<string, unknown>): data is GameState {
     data.history.length === closedDaysOf(clock) &&
     data.history.every(isDayRecord) &&
     areGoals(data.goals) &&
+    areAchievements(data.achievements) &&
+    hasAll(data.records, Object.keys(newRecords()), isPositive) &&
     areAnimations(data.animations) &&
     areTips(data.tips) &&
     isWeather(data.weather) &&
@@ -287,6 +299,11 @@ function isGameState(data: Record<string, unknown>): data is GameState {
 }
 
 const areGoals = (list: unknown) => Array.isArray(list) && list.every(isGoalId) && new Set(list).size === list.length;
+
+const areAchievements = (value: unknown) =>
+  isRecord(value) && Object.entries(value).every(([id, tier]) => isAchievementId(id) && isCount(tier) && tier !== 0 && (tier as number) <= achievementOf(id).steps.length);
+
+const isPositive = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0;
 
 const areAnimations = (value: unknown) =>
   isRecord(value) &&
@@ -313,10 +330,10 @@ const hasAll = (value: unknown, keys: readonly string[], check: (item: unknown) 
   isRecord(value) && keys.every((key) => check(value[key]));
 
 function isDayStats(value: unknown): value is DayStats {
-  return hasDayFigures(value) && isRecord(value.places) && Object.values(value.places).every(isPlace) && hasAll(value.staff, JOBS, isCount) && hasAll(value.work, JOBS, isCount);
+  return hasDayFigures(value) && isCount(value.bonusCents) && isRecord(value.places) && Object.values(value.places).every(isPlace) && hasAll(value.staff, JOBS, isCount) && hasAll(value.work, JOBS, isCount);
 }
 
-const isDayRecord = (value: unknown) =>
+const isDayRecord = (value: unknown): value is DayRecord =>
   isRecord(value) &&
   (value.resultCents === null || Number.isSafeInteger(value.resultCents)) &&
   (value.visitors === null || isCount(value.visitors)) &&

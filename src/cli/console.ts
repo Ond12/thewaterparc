@@ -58,6 +58,7 @@ import {
   formatClock,
   formatSpeed,
   jobs,
+  listAchievements,
   models,
   needs,
   parseMoney,
@@ -65,6 +66,7 @@ import {
   placeRows,
   refusals,
   saveProblems,
+  summarizeAchievements,
   summarizePlace,
   variables,
 } from "../text/fr.ts";
@@ -96,6 +98,7 @@ const HELP = `Commandes :
   panne <n°>        mettre une attraction en panne (test)
   salir <n°>        rendre un élément trop sale (test)
   objectifs         voir les objectifs à atteindre et leur récompense
+  succes            voir les succès et leurs paliers
   absence <heures>  simuler une absence, jeu fermé (test)
   visiteurs         voir qui est dans le parc
   variables         voir les variables des visiteurs (test)
@@ -193,6 +196,9 @@ export class TestConsole {
         return this.#report(this.#session.admin({ type: "soil", building: Number(arg) }));
       case "objectifs":
         return this.#goals();
+      case "succes":
+      case "succès":
+        return `${summarizeAchievements(this.#session.state)}\n${listAchievements(this.#session.state)}`;
       case "absence": {
         const hours = Number(arg.replace(",", "."));
         if (arg === "" || !(hours >= 0 && hours <= MAX_AWAY_HOURS)) return `Indiquez une durée de 0 à ${MAX_AWAY_HOURS} heures.`;

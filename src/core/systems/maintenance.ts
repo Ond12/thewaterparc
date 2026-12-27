@@ -93,6 +93,7 @@ export function giveHelp(state: GameState, building: Building, emit: Emit): void
   if (helpNeededBy(building) === "repair") advanceRepair(building, settings.helpRepairTicks);
   else clean(building, settings.helpCleaning);
   state.help.waitTicks = settings.helpWaitTicks;
+  state.records.helps += 1;
   if (wasClosed && !closureOf(building)) emit({ type: "reopened", building: building.id, model: building.model });
 }
 

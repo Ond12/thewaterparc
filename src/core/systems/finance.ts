@@ -1,4 +1,5 @@
 import balance from "../../catalog/balance.json" with { type: "json" };
+import { achievementBonusOf } from "../achievements.ts";
 import type { GameState } from "../state.ts";
 import { incomeOf } from "../stats.ts";
 
@@ -7,11 +8,21 @@ const isAmount = (cents: number) => Number.isSafeInteger(cents);
 export function sellEntry(state: GameState, priceCents: number): void {
   earn(state, priceCents);
   state.today.entryIncomeCents += priceCents;
+  payBonus(state);
 }
 
 export function sellSnack(state: GameState, priceCents: number): void {
   earn(state, priceCents);
   state.today.snackIncomeCents += priceCents;
+  payBonus(state);
+}
+
+/** Le bonus se calcule sur les recettes de tout le jour : l'arrondi ne perd jamais plus d'un centime. */
+function payBonus(state: GameState): void {
+  const { today } = state;
+  const cents = Math.floor(((today.entryIncomeCents + today.snackIncomeCents) * achievementBonusOf(state)) / 100);
+  earn(state, cents - today.bonusCents);
+  today.bonusCents = cents;
 }
 
 export function setCash(state: GameState, cents: number): boolean {

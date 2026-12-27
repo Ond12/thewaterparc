@@ -1,5 +1,6 @@
 import animationSettings from "../catalog/animations.json" with { type: "json" };
 import balance from "../catalog/balance.json" with { type: "json" };
+import { newRecords, type AchievementId, type Records } from "./achievements.ts";
 import type { AnimationId } from "./animations.ts";
 import { NEEDS, type ModelId, type Need } from "./catalog.ts";
 import type { GoalId } from "./goals.ts";
@@ -7,7 +8,7 @@ import { isSeed } from "./lib/random.ts";
 import { noStaff, type Staff } from "./staff.ts";
 import { newWeather, type WeatherState } from "./weather.ts";
 
-export const SAVE_VERSION = 24;
+export const SAVE_VERSION = 25;
 /** Durée réelle d'un tour à la vitesse normale : une journée dure 5,6 secondes. */
 export const TICK_MS = 3.125;
 export const TICKS_PER_DAY = balance.ticksPerDay;
@@ -140,6 +141,8 @@ export type DayStats = {
   ratingSum: number;
   entryIncomeCents: number;
   snackIncomeCents: number;
+  /** Ajouté aux recettes par les succès, déjà versé. */
+  bonusCents: number;
   /** Coûts payés à la fermeture, ou null tant qu'ils ne le sont pas. */
   dailyCostCents: number | null;
   /** Plainte principale de chaque visiteur parti mécontent de quelque chose. */
@@ -168,6 +171,7 @@ export const emptyDay = (): DayStats => ({
   ratingSum: 0,
   entryIncomeCents: 0,
   snackIncomeCents: 0,
+  bonusCents: 0,
   dailyCostCents: null,
   complaints: noComplaints(),
   places: {},
@@ -216,6 +220,9 @@ export type GameState = {
   history: DayRecord[];
   /** Objectifs atteints et payés. */
   goals: GoalId[];
+  /** Paliers atteints pour chaque succès. */
+  achievements: Partial<Record<AchievementId, number>>;
+  records: Records;
   animations: {
     /** Remplissage de la jauge, en tours d'ouverture. */
     chargeTicks: number;
@@ -254,6 +261,8 @@ export function createState(seed: number): GameState {
     yesterday: null,
     history: [],
     goals: [],
+    achievements: {},
+    records: newRecords(),
     animations: newAnimations(),
     ...newActions(),
     weather: newWeather(seed),

@@ -9,6 +9,7 @@ export function launchAnimation(state: GameState, kind: AnimationId, emit: Emit)
   if (!isAnimationReady(state)) return false;
   const { days, satisfaction, cleans } = animationIn(state, kind);
   state.animations = { chargeTicks: 0, running: days > 0 ? { kind, ticksLeft: days * TICKS_PER_DAY } : null };
+  if (kind === "show") state.records.shows += 1;
   emit({ type: "animationStarted", kind });
   for (const visitor of state.visitors) changeSatisfaction(state, visitor, satisfaction);
   if (cleans) restoreEverything(state, emit);

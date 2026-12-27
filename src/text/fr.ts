@@ -1,4 +1,6 @@
+import achievementSettings from "../catalog/achievements.json" with { type: "json" };
 import balance from "../catalog/balance.json" with { type: "json" };
+import { achievementBonusOf, achievementOf, ACHIEVEMENTS, measureOf, TIER_COUNT, tierOf, tiersReachedOf, type AchievementGroup, type AchievementId } from "../core/achievements.ts";
 import { animationOf, type AnimationId } from "../core/animations.ts";
 import type { RefusalReason } from "../core/commands.ts";
 import { effectOf, NEEDS, pointsOf, reliefOf, type ModelId, type Need, type Trait } from "../core/catalog.ts";
@@ -146,8 +148,9 @@ export const placeStatuses: Record<PlaceStatus, string> = {
 };
 
 const decimal = (value: number, digits = 1) => value.toLocaleString("fr-FR", { maximumFractionDigits: digits });
+const MS_PER_HOUR = 3_600_000;
 const percent = (value: number) => `${decimal(value, 0)} %`;
-const count = (value: number, unit: string) => `${value} ${unit}${value > 1 ? "s" : ""}`;
+const count = (value: number, unit: string) => `${decimal(value)} ${unit}${value > 1 ? "s" : ""}`;
 /** Durée dans le parc, où une journée va de 9 h à 19 h : « 12 min » ou « 2 h 15 min ». */
 export function formatWait(ticks: number): string {
   const minutes = Math.round(ticks / balance.ticksPerMinute);
@@ -294,6 +297,173 @@ export function describeGoalProgress(state: DeepReadonly<GameState>, id: GoalId)
   // Arrondi vers le bas : une note de 2,96 ne doit pas s'afficher comme un 3 déjà atteint.
   return target === 1 ? "" : `${decimal(Math.floor(value * 10) / 10)} sur ${decimal(target)}`;
 }
+
+export const achievementGroups: Record<AchievementGroup, string> = {
+  building: "Construction",
+  visitors: "Fréquentation",
+  money: "Argent",
+  rating: "Note et satisfaction",
+  team: "Équipe et entretien",
+  actions: "Actions et fidélité",
+  secret: "Secrets",
+};
+
+export const tierNames = ["bronze", "argent", "or", "diamant"] as const;
+
+/** Un nom par succès, ou un par palier quand il change en grandissant. */
+const achievementNames: Record<AchievementId, string | readonly string[]> = {
+  firstSplash: "Premier plouf",
+  thrills: "Sensations fortes",
+  relaxation: "Détente totale",
+  fullPark: "Parc complet",
+  perfectionist: "Perfectionniste",
+  allAtTheTop: "Tout au top",
+  crowd: ["Petite foule", "Petite foule", "Marée humaine", "Marée humaine"],
+  fame: ["Bain de foule", "Bain de foule", "Bain de foule", "Phénomène mondial"],
+  piggyBank: "Tirelire",
+  millionaire: "Millionnaire",
+  goldenDay: "Journée en or",
+  luxuryEntry: "Entrée de luxe",
+  goodAddress: "Bonne adresse",
+  fiveStars: "Cinq étoiles",
+  safeBet: "Valeur sûre",
+  noWaiting: "Zéro attente",
+  boss: "Patron",
+  spotless: "Nickel",
+  unbreakable: "Increvable",
+  handyman: "Mains dans le cambouis",
+  showman: "Showman",
+  tipHunter: "Chasseur de pourboires",
+  welcomeBack: "De retour",
+  centenary: "Centenaire",
+  alone: "Seul au monde",
+  allForTheSnack: "Tout pour le snack",
+  underTheRain: "Sous l'orage",
+  heatStroke: "Coup de chaud",
+};
+
+/** `tier` : 1 pour le premier palier. */
+export function nameAchievement(id: AchievementId, tier: number): string {
+  const name = achievementNames[id];
+  return typeof name === "string" ? name : name[tier - 1]!;
+}
+
+/** Ce qu'il faut faire pour atteindre ce palier. */
+export function describeAchievement(id: AchievementId, tier: number): string {
+  const step = achievementOf(id).steps[tier - 1]!;
+  switch (id) {
+    case "firstSplash":
+      return "Avoir une attraction";
+    case "thrills":
+      return "Avoir la chute libre et les montagnes russes aquatiques";
+    case "relaxation":
+      return "Avoir les bains à remous et la rivière lente";
+    case "fullPark":
+      return `Avoir ${step} attractions`;
+    case "perfectionist":
+      return `Une attraction au niveau ${step}`;
+    case "allAtTheTop":
+      return `Toutes les attractions au niveau ${step}`;
+    case "crowd":
+      return `${count(step, "visiteur")} en un jour`;
+    case "fame":
+      return `${count(step, "visiteur")} en tout`;
+    case "piggyBank":
+      return `${formatMoneyShort(step)} en caisse`;
+    case "millionaire":
+      return `${formatMoneyShort(step)} gagnés en tout`;
+    case "goldenDay":
+      return `${formatMoneyShort(step)} de gain en un jour`;
+    case "luxuryEntry":
+      return `Un prix d'entrée de ${formatMoneyShort(step)}`;
+    case "goodAddress":
+    case "fiveStars":
+      return `Une note de ${decimal(step)} sur une journée`;
+    case "safeBet":
+      return `${count(step, "jour")} de suite avec une note de 4`;
+    case "noWaiting":
+      return `${count(step, "visiteur")} en un jour, sans point bloquant`;
+    case "boss":
+      return `${count(step, "employé")} le même jour`;
+    case "spotless":
+      return `${count(step, "jour")} de suite sans lieu fermé pour saleté`;
+    case "unbreakable":
+      return `${count(step, "jour")} de suite sans panne`;
+    case "handyman":
+      return `${count(step, "coup")} de main`;
+    case "showman":
+      return `${count(step, "spectacle")}`;
+    case "tipHunter":
+      return `${count(step, "pourboire")} attrapés`;
+    case "welcomeBack":
+      return `Revenir après ${decimal(step / MS_PER_HOUR)} h d'absence`;
+    case "centenary":
+      return `Atteindre le jour ${decimal(step)}`;
+    case "alone":
+      return `${count(step, "jour")} de suite sans aucun employé`;
+    case "allForTheSnack":
+      return `Un snack au niveau ${step} ou plus, au-dessus de toutes les attractions`;
+    case "underTheRain":
+      return `Une note de ${decimal(step)} un jour de pluie`;
+    case "heatStroke":
+      return `${count(step, "visiteur")} un jour de canicule, sans point bloquant`;
+  }
+}
+
+/** « 45 sur 100 », vers le prochain palier. Vide quand il n'y a qu'une chose à faire. */
+function formatProgress(id: AchievementId, value: number, step: number): string {
+  if (step === 1) return "";
+  const { measure } = achievementOf(id);
+  // Arrondi vers le bas : un palier ne doit jamais s'afficher comme atteint avant de l'être.
+  if (measure === "awayMs") return `${decimal(Math.floor((10 * value) / MS_PER_HOUR) / 10)} h sur ${decimal(step / MS_PER_HOUR)}`;
+  if (measure.endsWith("Cents")) return `${formatMoneyShort(value < 10_000 ? value : value - (value % 100))} sur ${formatMoneyShort(step)}`;
+  if (measure === "rating" || measure === "rainRating") return `${decimal(value, 2)} sur ${decimal(step)}`;
+  return `${decimal(Math.floor(value))} sur ${decimal(step)}`;
+}
+
+export type AchievementView = { name: string; goal: string; progress: string; ratio: number; tier: number; tiers: number; hidden: boolean };
+
+/** Tout ce qu'une ligne de la liste affiche : le prochain palier, ou le dernier quand tout est atteint. */
+export function viewAchievement(state: DeepReadonly<GameState>, id: AchievementId): AchievementView {
+  const { group, steps } = achievementOf(id);
+  const tier = tierOf(state, id);
+  const done = tier === steps.length;
+  if (group === "secret" && tier === 0) return { name: "Succès secret", goal: "Caché jusqu'au déblocage", progress: "", ratio: 0, tier, tiers: steps.length, hidden: true };
+  const shown = done ? tier : tier + 1;
+  const value = measureOf(state, id);
+  return {
+    name: nameAchievement(id, shown),
+    goal: describeAchievement(id, shown),
+    progress: done ? "atteint" : formatProgress(id, value, steps[tier]!),
+    ratio: done ? 1 : Math.min(1, value / steps[tier]!),
+    tier,
+    tiers: steps.length,
+    hidden: false,
+  };
+}
+
+const formatBonus = (percent: number) => `${decimal(percent)} % de recettes`;
+
+export const summarizeAchievements = (state: DeepReadonly<GameState>): string =>
+  `${count(tiersReachedOf(state), "palier")} sur ${TIER_COUNT}, +${formatBonus(achievementBonusOf(state))}`;
+
+/** Un ou deux paliers sont nommés, au-delà leur nombre suffit. */
+export function describeTiers(reached: readonly { achievement: AchievementId; tier: number }[]): string {
+  if (reached.length > 2) return `${reached.length} paliers de succès atteints, +${formatBonus(reached.length * achievementSettings.bonusPercent)}.`;
+  return reached
+    .map(({ achievement, tier }) => {
+      const medal = achievementOf(achievement).steps.length > 1 ? `, ${tierNames[tier - 1]}` : "";
+      return `Succès : ${nameAchievement(achievement, tier)}${medal}, +${formatBonus(achievementSettings.bonusPercent)}.`;
+    })
+    .join(" ");
+}
+
+/** Une ligne par succès, pour la console. */
+export const listAchievements = (state: DeepReadonly<GameState>): string =>
+  ACHIEVEMENTS.map((id) => {
+    const { name, goal, progress, tier, tiers } = viewAchievement(state, id);
+    return [name, goal, progress, `${tier}/${tiers}`].filter(Boolean).join(" · ");
+  }).join("\n");
 
 /** Ce qui manque ou ce qui est de trop dans l'équipe, en une phrase. */
 export function describeAdvice({ reason, count: number }: StaffAdvice): string {
@@ -464,6 +634,8 @@ export function describeEvent(event: GameEvent): string {
       return `Météo : ${weathers[event.kind]} pour ${count(event.days, "jour")}, ${describeWeather(event.kind)}.`;
     case "goalReached":
       return describeRewards([event]);
+    case "achievementReached":
+      return describeTiers([event]);
     case "cameBack":
       return describeAbsence(event.report);
   }

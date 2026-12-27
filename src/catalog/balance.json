@@ -3,6 +3,8 @@
   "startEntryPriceCents": 2000,
   "startSnackPriceCents": 500,
   "ticksPerDay": 1800,
+  "daysPerMonth": 30,
+  "monthsPerYear": 12,
   "resalePercent": 50,
   "levels": [
     {

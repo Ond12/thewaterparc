@@ -168,6 +168,8 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
         ["Prix d'entrée de départ", formatMoney(balance.startEntryPriceCents)],
         ["Prix du snack de départ", formatMoney(balance.startSnackPriceCents)],
         ["Durée d'une journée", seconds(balance.ticksPerDay)],
+        ["Durée d'un mois", `${balance.daysPerMonth} jours`],
+        ["Durée d'une année", `${balance.monthsPerYear} mois`],
         ["Dernières arrivées à", seconds(settings.arrivalsStopAtTick)],
         ["Prix d'entrée où plus personne ne vient", formatMoney(settings.entryPriceLimitCents)],
       ],

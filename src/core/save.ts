@@ -1,7 +1,8 @@
 import { isModelId, MAX_LEVEL, MIN_LEVEL, NEEDS } from "./catalog.ts";
 import { DEFAULT_DIFFICULTY, isDifficulty } from "./difficulty.ts";
 import { isSeed } from "./lib/random.ts";
-import { allVariablesOn, COMPLAINTS, emptyDay, PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type Building, type GameState, type Visitor, VARIABLES } from "./state.ts";
+import { resultOf } from "./stats.ts";
+import { allVariablesOn, COMPLAINTS, emptyDay, PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type Building, type DayStats, type GameState, type Visitor, VARIABLES } from "./state.ts";
 
 export type SaveProblem = "unreadable" | "newerVersion" | "invalid";
 
@@ -47,8 +48,24 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
     const unknownCost = (day: unknown) => (isRecord(day) ? { ...day, dailyCostCents: null } : day);
     current = { ...current, version: 7, today: unknownCost(current.today), yesterday: unknownCost(current.yesterday) };
   }
+  if (current.version === 7) current = { ...current, version: 8, history: historyBefore(current) };
   return current;
 }
+
+/** Les jours passés sont inconnus, sauf ceux dont la partie garde encore les chiffres. */
+function historyBefore({ clock, today, yesterday }: Record<string, unknown>): (number | null)[] {
+  const closed = isRecord(clock) ? closedDaysOf(clock) : 0;
+  // Une partie abîmée peut annoncer un nombre de jours absurde : elle sera refusée ensuite.
+  if (!Number.isSafeInteger(closed) || closed < 1 || closed > 100_000) return [];
+  const history = Array<number | null>(closed).fill(null);
+  const recent = isRecord(clock) && clock.phase === "report" ? [today, yesterday] : [yesterday];
+  recent.forEach((day, i) => {
+    if (closed - 1 - i >= 0 && isDayStats(day)) history[closed - 1 - i] = resultOf(day);
+  });
+  return history;
+}
+
+const closedDaysOf = ({ day, phase }: Record<string, unknown>) => (day as number) - (phase === "report" ? 0 : 1);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -74,6 +91,9 @@ function isGameState(data: Record<string, unknown>): data is GameState {
     (phase === "open" || visitors.length === 0) &&
     isDayStats(today) &&
     (data.yesterday === null || isDayStats(data.yesterday)) &&
+    Array.isArray(data.history) &&
+    data.history.length === closedDaysOf(clock) &&
+    data.history.every((result) => result === null || Number.isSafeInteger(result)) &&
     hasAll(variables, VARIABLES, (value) => typeof value === "boolean")
   );
 }
@@ -83,7 +103,7 @@ const isLevel = (value: unknown) => typeof value === "number" && value >= 0 && v
 const hasAll = (value: unknown, keys: readonly string[], check: (item: unknown) => boolean) =>
   isRecord(value) && keys.every((key) => check(value[key]));
 
-function isDayStats(value: unknown): boolean {
+function isDayStats(value: unknown): value is DayStats {
   if (!isRecord(value) || (value.dailyCostCents !== null && !isCount(value.dailyCostCents))) return false;
   return (
     hasAll(value, ["arrivals", "departures", "ratingSum", "entryIncomeCents", "snackIncomeCents"], isCount) &&

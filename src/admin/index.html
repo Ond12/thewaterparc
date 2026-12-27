@@ -52,6 +52,23 @@
   </section>
 
   <section>
+    <h2>Gains et pertes
+      <span class="speeds" role="group" aria-label="Durée de chaque barre">
+        <button data-period="day">Jour</button>
+        <button data-period="month">Mois</button>
+        <button data-period="year">Année</button>
+      </span>
+    </h2>
+    <p id="history-outlook"><strong id="history-verdict"></strong> <span id="history-total" class="hint"></span></p>
+    <p id="history-value" aria-live="polite"></p>
+    <div id="history">
+      <div id="history-grid" aria-hidden="true"></div>
+      <div id="history-bars" tabindex="0" role="group" aria-label="Histogramme des gains et pertes. Flèches gauche et droite pour lire chaque barre."></div>
+    </div>
+    <details id="history-details"><summary>Voir les chiffres</summary><ol id="history-rows"></ol></details>
+  </section>
+
+  <section>
     <h2>Argent</h2>
     <form id="snack-form" class="line">
       <label for="snack-input">Snack (<span id="snack-price"></span>)</label>

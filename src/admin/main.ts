@@ -36,6 +36,7 @@ import {
   saveProblems,
   variables,
 } from "../text/fr.ts";
+import { prepareHistory, renderHistory } from "./history.ts";
 import { parameterSections } from "./parameters.ts";
 
 const STORAGE_KEY = "thewaterparc.partie";
@@ -50,9 +51,12 @@ const setText = (id: string, text: string) => {
 };
 
 let session: GameSession;
+/** Change à chaque partie commencée ou chargée. */
+let gameNumber = 0;
 
 function use(next: GameSession): void {
   session = next;
+  gameNumber += 1;
   session.on((event) => {
     log(describeEvent(event));
     if (event.type === "dayEnded") store();
@@ -87,6 +91,7 @@ function render(): void {
   renderVisitors();
   renderVariables();
   renderParameters();
+  renderHistory(session.state.history, gameNumber);
   if (el<HTMLDetailsElement>("raw-details").open) setText("raw", JSON.stringify(session.state, null, 2));
 }
 
@@ -535,6 +540,7 @@ document.addEventListener("visibilitychange", () => {
 el("difficulty").append(...DIFFICULTIES.map((key) => new Option(difficulties[key], key)));
 prepareVisitors();
 prepareVariables();
+prepareHistory();
 use(restore());
 
 let last = performance.now();

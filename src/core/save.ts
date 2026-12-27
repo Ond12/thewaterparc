@@ -1,4 +1,5 @@
 import { isModelId, maxLevelOf, MIN_LEVEL, NEEDS } from "./catalog.ts";
+import { isGoalId } from "./goals.ts";
 import { recordOf } from "./history.ts";
 import { isSeed } from "./lib/random.ts";
 import { resultOf } from "./stats.ts";
@@ -71,6 +72,8 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
   if (current.version === 15) current = { ...current, version: 16 };
   // Depuis la version 17, il n'y a plus qu'une difficulté, celle du catalogue.
   if (current.version === 16) current = { ...withoutDifficulty(current), version: 17 };
+  // La version 18 ajoute les objectifs. `GameSession.load` paie ceux déjà remplis.
+  if (current.version === 17) current = { ...current, version: 18, goals: [] };
   return current;
 }
 
@@ -167,9 +170,12 @@ function isGameState(data: Record<string, unknown>): data is GameState {
     Array.isArray(data.history) &&
     data.history.length === closedDaysOf(clock) &&
     data.history.every(isDayRecord) &&
+    areGoals(data.goals) &&
     hasAll(variables, VARIABLES, (value) => typeof value === "boolean")
   );
 }
+
+const areGoals = (list: unknown) => Array.isArray(list) && list.every(isGoalId) && new Set(list).size === list.length;
 
 const isCount = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0;
 const isLevel = (value: unknown) => typeof value === "number" && value >= 0 && value <= 100;

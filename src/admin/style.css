@@ -17,7 +17,7 @@
 [hidden] { display: none !important; }
 * { box-sizing: border-box; min-width: 0; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
-header, main, nav, #message { padding-inline: max(16px, calc((100vw - 1360px) / 2)); }
+header, main, nav, #message, #away { padding-inline: max(16px, calc((100vw - 1360px) / 2)); }
 header { background: var(--pool); padding-block: 10px 12px; }
 h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 h2 { display: flex; align-items: center; justify-content: space-between; min-height: 32px; margin: 0 0 4px; font-size: 16px; }
@@ -40,6 +40,9 @@ progress::-moz-progress-bar { background: var(--action); }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .time { flex: 1 1 260px; display: flex; align-items: center; gap: 10px; margin-left: 8px; }
 #clock { flex: none; }
+#next { margin-top: 8px; gap: 4px 10px; }
+#next progress { flex: 1 1 160px; width: auto; }
+#next-affordable { font-weight: 700; }
 .speeds { display: flex; }
 .speeds button { border-radius: 0; margin-left: -1px; }
 .speeds button:first-child { border-radius: 5px 0 0 5px; margin-left: 0; }
@@ -51,6 +54,8 @@ button.main, button[aria-pressed="true"] { background: var(--action); border-col
 :focus-visible { outline: 3px solid light-dark(#c2185b, #ff9ac1); outline-offset: 1px; }
 
 #message { position: sticky; top: 0; z-index: 1; background: var(--bg); min-height: 30px; padding-block: 5px; border-bottom: 1px solid var(--line); font-weight: 600; }
+#away { display: flex; align-items: center; justify-content: space-between; gap: 6px 16px; padding-block: 8px; background: var(--pool); border-bottom: 1px solid var(--line); }
+#away button { flex: none; }
 nav { display: flex; gap: 20px; padding-top: 6px; }
 nav button { padding-inline: 0; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--soft); }
 nav button[aria-selected="true"] { border-color: var(--ink); color: var(--ink); }
@@ -111,6 +116,10 @@ section { border-top: 2px solid var(--ink); padding-top: 4px; }
 .items li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; padding-block: 3px; border-bottom: 1px solid var(--line); }
 .items li > div:first-child { flex: 1 1 150px; }
 .items span { display: block; color: var(--soft); font-size: 13px; line-height: 1.3; }
+
+#goals-count { margin: 0; font-weight: 400; }
+#goals .row { justify-content: flex-end; }
+#goals progress { width: 72px; height: 8px; border: 1px solid var(--soft); }
 
 #worst-place { font-size: 13px; font-weight: 600; }
 .place { flex: 1 0 100%; }

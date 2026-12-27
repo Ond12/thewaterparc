@@ -3,6 +3,7 @@ import type { Emit } from "./events.ts";
 import { VARIABLES, SPEEDS, type GameState, type Speed, type Variable } from "./state.ts";
 import { build, hasChangingRooms, sell, upgrade } from "./systems/building.ts";
 import { setCash, setSnackPrice } from "./systems/finance.ts";
+import { updateGoals } from "./systems/goals.ts";
 import { startDay } from "./systems/time.ts";
 import { setVariable } from "./systems/visitors.ts";
 
@@ -38,6 +39,12 @@ const OK: Result = { ok: true };
 const result = (done: boolean, reason: RefusalReason): Result => (done ? OK : { ok: false, reason });
 
 export function applyCommand(state: GameState, command: Command, emit: Emit): Result {
+  const answer = execute(state, command, emit);
+  if (answer.ok) updateGoals(state, emit);
+  return answer;
+}
+
+function execute(state: GameState, command: Command, emit: Emit): Result {
   switch (command.type) {
     case "startDay":
       if (state.clock.phase !== "open" && !hasChangingRooms(state)) return result(false, "noChangingRooms");

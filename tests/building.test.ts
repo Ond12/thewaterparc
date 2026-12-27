@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { ATTRACTIONS, maxLevelOf, priceOf, resaleValueOf, SERVICES, statsOf, upgradePriceOf, visitorsOf, type ModelId } from "../src/core/catalog.ts";
 import type { GameEvent } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
+import { startWithoutGoals } from "./helpers.ts";
 
 const START = 30_000;
 
 function start() {
-  const session = GameSession.create(1);
+  const session = startWithoutGoals(1);
   const events: GameEvent[] = [];
   session.on((event) => events.push(event));
   return {

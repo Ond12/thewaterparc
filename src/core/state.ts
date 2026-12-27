@@ -1,8 +1,9 @@
 import balance from "../catalog/balance.json" with { type: "json" };
 import { NEEDS, type ModelId, type Need } from "./catalog.ts";
+import type { GoalId } from "./goals.ts";
 import { isSeed } from "./lib/random.ts";
 
-export const SAVE_VERSION = 17;
+export const SAVE_VERSION = 18;
 export const TICK_MS = 100;
 export const TICKS_PER_DAY = balance.ticksPerDay;
 
@@ -166,6 +167,8 @@ export type GameState = {
   yesterday: DayStats | null;
   /** Un relevé par jour terminé depuis le jour 1. */
   history: DayRecord[];
+  /** Objectifs atteints et payés. */
+  goals: GoalId[];
   variables: Record<Variable, boolean>;
 };
 
@@ -189,6 +192,7 @@ export function createState(seed: number): GameState {
     today: emptyDay(),
     yesterday: null,
     history: [],
+    goals: [],
     variables: allVariablesOn(),
   };
 }

@@ -5,12 +5,13 @@ import { GameSession } from "../src/core/session.ts";
 import type { GameState } from "../src/core/state.ts";
 import { occupancyOf } from "../src/core/stats.ts";
 import { expectedVisitors } from "../src/core/systems/visitors.ts";
+import { startWithoutGoals } from "./helpers.ts";
 
 const RICH = 100_000_000;
 const COMFORT: ModelId[] = ["paddlingPool", "straightSlide", "toilets", "snackBar", "deckchairs"];
 
 function park(models: ModelId[], seed = 3) {
-  const session = GameSession.create(seed);
+  const session = startWithoutGoals(seed);
   session.admin({ type: "setCash", cents: RICH });
   for (const model of ["changingRooms", ...models] as ModelId[]) session.dispatch({ type: "build", model });
   return session;

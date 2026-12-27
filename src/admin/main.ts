@@ -15,20 +15,29 @@ import {
   type ModelId,
 } from "../core/catalog.ts";
 import { latestReportOf, reportOf, worstPlaceOf } from "../core/places.ts";
+import { GOALS, goalOf, goalProgressOf, pendingGoalsOf, type GoalId } from "../core/goals.ts";
+import { nextPurchaseOf } from "../core/next.ts";
 import type { Result } from "../core/commands.ts";
+import type { AwayReport } from "../core/events.ts";
 import { isSeed } from "../core/lib/random.ts";
 import { SaveError } from "../core/save.ts";
 import { GameSession } from "../core/session.ts";
 import { COMPLAINTS, TICKS_PER_DAY, VARIABLES, type Speed, type Variable } from "../core/state.ts";
 import { averageRatingOf, incomeOf, resultOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
+import { MIN_AWAY_MS } from "../core/systems/absence.ts";
 import { dailyCostsOf } from "../core/systems/finance.ts";
 import { trendsOf, type Trend } from "../core/trends.ts";
 import { attendanceOf, entryPriceOf, expectedVisitors } from "../core/systems/visitors.ts";
 import {
   complaints,
+  describeAbsence,
   describeActivity,
   describeEvent,
+  describeGoal,
+  describeGoalProgress,
+  describeNextPurchase,
   describeReputation,
+  describeRewards,
   formatEuros,
   formatMoneyShort as formatMoney,
   formatRating,
@@ -47,6 +56,8 @@ import { prepareHistory, renderHistory } from "./history.ts";
 import { parameterSections } from "./parameters.ts";
 
 const STORAGE_KEY = "thewaterparc.partie";
+/** Heure de la dernière image jouée : au retour, elle donne la durée de l'absence. */
+const LAST_SEEN_KEY = "thewaterparc.derniereVisite";
 const LOG_LENGTH = 100;
 /** Après un gel de l'onglet, on ne rattrape pas le temps perdu. */
 const MAX_FRAME_MS = 250;
@@ -58,6 +69,9 @@ const setText = (id: string, text: string) => {
 };
 
 let session: GameSession;
+let lastSeen = Date.now();
+/** Objectifs atteints depuis le dernier message affiché. */
+let news: { goal: GoalId; rewardCents: number }[] = [];
 /** Change à chaque partie commencée ou chargée. */
 let gameNumber = 0;
 /** En mode auto, le jour suivant part tout seul après un court temps pour lire le bilan. */
@@ -71,9 +85,13 @@ function use(next: GameSession): void {
   session = next;
   gameNumber += 1;
   openPlaces.clear();
+  news = [];
+  el("away").hidden = true;
   setAuto(false);
   session.on((event) => {
     log(describeEvent(event));
+    if (event.type === "goalReached") news.push(event);
+    if (event.type === "cameBack") showAbsence(event.report);
     if (event.type === "dayEnded") store();
   });
   render();
@@ -121,6 +139,8 @@ function render(): void {
   setText("daily-cost", formatMoney(dailyCostsOf(session.state)));
   setText("snack-price", formatMoney(finance.snackPriceCents));
   setText("present", String(session.state.visitors.length));
+  renderNext();
+  renderGoals();
   renderPark();
   renderOccupancy();
   renderPlaces();
@@ -129,6 +149,54 @@ function render(): void {
   renderParameters();
   renderHistory(session.state.history, gameNumber);
   if (el<HTMLDetailsElement>("raw-details").open) setText("raw", JSON.stringify(session.state, null, 2));
+}
+
+function renderNext(): void {
+  const next = nextPurchaseOf(session.state);
+  el("next").hidden = !next;
+  if (!next) return;
+  const { name, delay, affordable } = describeNextPurchase(next);
+  setText("next-name", name);
+  setText("next-delay", delay);
+  setText("next-affordable", affordable);
+  el<HTMLProgressElement>("next-bar").value = 1 - next.missingCents / next.priceCents;
+}
+
+/** Les premiers objectifs suffisent : trop de buts à la fois n'en font plus un. */
+const SHOWN_GOALS = 3;
+let shownGoals = "";
+
+/** Appelé à chaque image : les lignes ne sont refaites que si la liste change. */
+function renderGoals(): void {
+  const pending = pendingGoalsOf(session.state);
+  const shown = pending.slice(0, SHOWN_GOALS);
+  setText("goals-count", pending.length === 0 ? "tous atteints" : `${GOALS.length - pending.length} atteints sur ${GOALS.length}`);
+  const signature = shown.join();
+  if (signature !== shownGoals) {
+    shownGoals = signature;
+    el("goals").replaceChildren(...shown.map(goalRow));
+  }
+  for (const id of shown) {
+    const { value, target } = goalProgressOf(session.state, id);
+    el<HTMLProgressElement>(`goal-bar-${id}`).value = value / target;
+    setText(`goal-text-${id}`, describeGoalProgress(session.state, id));
+  }
+}
+
+function goalRow(id: GoalId): HTMLLIElement {
+  const bar = document.createElement("progress");
+  bar.id = `goal-bar-${id}`;
+  bar.setAttribute("aria-label", `Avancement : ${describeGoal(id)}`);
+  const reward = document.createElement("strong");
+  reward.textContent = `+${formatMoney(goalOf(id).rewardCents)}`;
+  const row = itemRow(describeGoal(id), "", [bar, reward]);
+  row.querySelector("span")!.id = `goal-text-${id}`;
+  return row;
+}
+
+function showAbsence(report: AwayReport): void {
+  setText("away-text", describeAbsence(report));
+  el("away").hidden = false;
 }
 
 /** Prix d'entrée du parc une fois cet élément amélioré. */
@@ -203,10 +271,10 @@ let shownPark = "";
 let shownParameters = "";
 
 function renderParameters(): void {
-  const { buildings, history, variables: switches } = session.state;
+  const { buildings, goals, history, variables: switches } = session.state;
   const panel = el("panel-parameters");
   if (panel.hidden) return;
-  const signature = JSON.stringify([buildings, switches.reputation, history.length, gameNumber]);
+  const signature = JSON.stringify([buildings, switches.reputation, history.length, goals.length, gameNumber]);
   if (signature === shownParameters) return;
   shownParameters = signature;
   panel.replaceChildren(...parameterSections(session.state));
@@ -517,7 +585,8 @@ function log(text: string): void {
 const say = (text: string) => setText("message", text);
 
 function report(result: Result, success: string): void {
-  say(result.ok ? success : refusals[result.reason]);
+  say(result.ok ? `${success} ${describeRewards(news)}`.trim() : refusals[result.reason]);
+  news = [];
   if (result.ok) store();
   render();
 }
@@ -526,6 +595,7 @@ function report(result: Result, success: string): void {
 function store(): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, session.save());
+    localStorage.setItem(LAST_SEEN_KEY, String(lastSeen));
     return true;
   } catch {
     return false;
@@ -542,6 +612,8 @@ function restore(): GameSession {
   if (text === null) return GameSession.create(1);
   try {
     const restored = GameSession.load(text);
+    const seen = Number(localStorage.getItem(LAST_SEEN_KEY));
+    if (seen > 0) lastSeen = seen;
     say("Partie précédente reprise.");
     return restored;
   } catch (error) {
@@ -601,6 +673,19 @@ tabs.forEach((tab, i) => {
   });
 });
 
+el("away-close").addEventListener("click", () => {
+  el("away").hidden = true;
+});
+el("away-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const field = el<HTMLInputElement>("away-input");
+  const hours = Number(field.value.replace(",", ".") || field.placeholder);
+  if (!(hours > 0 && hours <= 8_760)) return say("Entrez un nombre d'heures, par exemple 8 ou 0,5.");
+  const report = session.comeBack(hours * 3_600_000);
+  say(report ? `Absence simulée. ${cashLeft()}` : "Absence simulée : le parc n'a rien gagné. Il lui faut des vestiaires et une attraction.");
+  store();
+});
+
 el("new-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const text = el<HTMLInputElement>("seed-input").value.trim();
@@ -653,9 +738,18 @@ use(restore());
 
 let last = performance.now();
 requestAnimationFrame(function frame(now) {
+  const awayMs = Date.now() - lastSeen;
+  lastSeen = Date.now();
+  // Page fermée, onglet caché ou ordinateur en veille : dans les trois cas, aucune image n'est jouée.
+  if (awayMs >= MIN_AWAY_MS) {
+    session.comeBack(awayMs);
+    store();
+  }
   const elapsedMs = Math.min(Math.max(now - last, 0), MAX_FRAME_MS);
   session.advance(elapsedMs);
   runAuto(elapsedMs);
+  if (news.length > 0) say(describeRewards(news));
+  news = [];
   last = now;
   render();
   requestAnimationFrame(frame);

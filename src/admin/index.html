@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Panneau admin du parc</title>
-<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y active ou désactive les variables des visiteurs, achète, améliore et vend des attractions et des services avec des boutons, lance les journées, observe les visiteurs, leurs files et leurs besoins, règle la vitesse, change le prix du snack et la trésorerie, consulte dans un onglet tous les paramètres des calculs, sauvegarde et recharge la partie, et lit le journal et les données brutes. Tableau de bord compact : bandeau turquoise avec le jour et l'horloge, puis colonnes serrées.">
+<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y active ou désactive les variables des visiteurs, achète, améliore et vend des attractions et des services avec des boutons, lance les journées, observe les visiteurs, leurs files et leurs besoins, règle la vitesse, change le prix du snack et la trésorerie, suit les objectifs payés et la barre vers le prochain achat, simule une absence, consulte dans un onglet tous les paramètres des calculs, sauvegarde et recharge la partie, et lit le journal et les données brutes. Tableau de bord compact : bandeau turquoise avec le jour et l'horloge, puis colonnes serrées.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./style.css">
@@ -35,9 +35,20 @@
     </div>
     <div class="time"><progress id="progress" value="0" aria-label="Avancement de la journée"></progress><span id="clock"></span></div>
   </div>
+  <div id="next" class="row">
+    <span>Prochain achat : <strong id="next-name"></strong></span>
+    <progress id="next-bar" value="0" aria-label="Argent réuni pour le prochain achat"></progress>
+    <span id="next-delay"></span>
+    <span id="next-affordable"></span>
+  </div>
 </header>
 
 <p id="message" role="status"></p>
+
+<div id="away" role="status" hidden>
+  <p id="away-text"></p>
+  <button id="away-close">Fermer</button>
+</div>
 
 <nav role="tablist" aria-label="Affichage">
   <button role="tab" id="tab-park" aria-controls="panel-park" aria-selected="true">Parc</button>
@@ -92,6 +103,11 @@
 
   <div class="col">
   <section>
+    <h2>Objectifs <span id="goals-count" class="hint"></span></h2>
+    <ul id="goals" class="items"></ul>
+  </section>
+
+  <section>
     <h2>Acheter</h2>
     <h3>Attractions</h3>
     <ul id="shop-attractions" class="items"></ul>
@@ -104,6 +120,10 @@
     <form id="new-form" class="line">
       <label for="seed-input">Graine du hasard</label>
       <input id="seed-input" inputmode="numeric" autocomplete="off" value="1"><button>Recommencer</button>
+    </form>
+    <form id="away-form" class="line">
+      <label for="away-input">Simuler une absence (h)</label>
+      <input id="away-input" inputmode="decimal" autocomplete="off" placeholder="8"><button>Simuler</button>
     </form>
     <p class="hint">Même graine et mêmes actions donnent la même partie. Recommencer remplace la partie en cours.</p>
     <details>

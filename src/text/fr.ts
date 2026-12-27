@@ -1,10 +1,12 @@
 import type { RefusalReason } from "../core/commands.ts";
 import type { ModelId, Need } from "../core/catalog.ts";
 import type { PeriodUnit } from "../core/history.ts";
-import type { DayReport, GameEvent } from "../core/events.ts";
+import type { AwayReport, DayReport, GameEvent } from "../core/events.ts";
+import { goalOf, goalProgressOf, type GoalId } from "../core/goals.ts";
+import type { NextPurchase } from "../core/next.ts";
 import type { PlaceReport, PlaceStatus } from "../core/places.ts";
 import type { SaveProblem } from "../core/save.ts";
-import { TICK_MS, type Activity, type Complaint, type DeepReadonly, type Phase, type Variable } from "../core/state.ts";
+import { TICK_MS, type Activity, type Complaint, type DeepReadonly, type GameState, type Phase, type Variable } from "../core/state.ts";
 
 export const phases: Record<Phase, string> = {
   preparation: "Préparation",
@@ -170,6 +172,79 @@ function describeReport(report: DayReport): string {
   return `${parts.join(" · ")}.`;
 }
 
+export function describeGoal(id: GoalId): string {
+  const goal = goalOf(id);
+  switch (goal.kind) {
+    case "own":
+      return `Acheter : ${models[goal.model]}`;
+    case "attractions":
+      return goal.count === 1 ? "Acheter une attraction" : `Avoir ${goal.count} attractions différentes`;
+    case "level":
+      return `Monter une attraction au niveau ${goal.level}`;
+    case "visitors":
+      return `Accueillir ${goal.count} visiteurs en tout`;
+    case "rating":
+      return `Finir un jour avec une note de ${decimal(goal.rating)}`;
+  }
+}
+
+/** Une ou deux récompenses sont nommées, au-delà un total suffit. */
+export function describeRewards(rewards: readonly { goal: GoalId; rewardCents: number }[]): string {
+  if (rewards.length > 2) {
+    const total = rewards.reduce((sum, { rewardCents }) => sum + rewardCents, 0);
+    return `${rewards.length} objectifs atteints, +${formatMoneyShort(total)}.`;
+  }
+  return rewards
+    .map(({ goal, rewardCents }) => `Objectif atteint : ${describeGoal(goal)}, +${formatMoneyShort(rewardCents)}.`)
+    .join(" ");
+}
+
+/** « 12 sur 100 », ou rien quand il n'y a qu'une chose à faire. */
+export function describeGoalProgress(state: DeepReadonly<GameState>, id: GoalId): string {
+  const { value, target } = goalProgressOf(state, id);
+  // Arrondi vers le bas : une note de 2,96 ne doit pas s'afficher comme un 3 déjà atteint.
+  return target === 1 ? "" : `${decimal(Math.floor(value * 10) / 10)} sur ${decimal(target)}`;
+}
+
+const describePurchase = ({ model, building, level }: NextPurchase) =>
+  building === null ? models[model] : `${models[model]} niveau ${level}`;
+
+/** Temps qu'il reste avant de pouvoir payer. */
+function describeDelay({ missingCents, days }: NextPurchase): string {
+  if (missingCents === 0) return "possible maintenant";
+  if (days === null) return `il manque ${formatMoneyShort(missingCents)}`;
+  return days < 1 ? "dans moins d'un jour" : `dans environ ${count(Math.ceil(days), "jour")}`;
+}
+
+export const describeNextPurchase = (next: NextPurchase): { name: string; delay: string; affordable: string } => ({
+  name: `${describePurchase(next)}, ${formatMoneyShort(next.priceCents)}`,
+  delay: describeDelay(next),
+  affordable:
+    next.missingCents === 0 || next.affordable === 0
+      ? ""
+      : next.affordable === 1
+        ? "1 autre achat déjà possible"
+        : `${next.affordable} autres achats déjà possibles`,
+});
+
+/** « 45 min », « 8 h » ou « 8 h 30 min ». */
+function formatDuration(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  const hours = Math.floor(minutes / 60);
+  if (hours === 0) return `${minutes} min`;
+  return minutes % 60 === 0 ? `${hours} h` : `${hours} h ${minutes % 60} min`;
+}
+
+export function describeAbsence({ awayMs, days, visitors, incomeCents, costCents, gainCents }: DeepReadonly<AwayReport>): string {
+  return [
+    `Pendant votre absence de ${formatDuration(awayMs)}, le parc a tourné ${decimal(days)} jour${days >= 2 ? "s" : ""}`,
+    count(visitors, "visiteur"),
+    `recettes ${formatMoneyShort(incomeCents)}`,
+    `coûts ${formatMoneyShort(costCents)}`,
+    `gain ${formatMoneyShort(gainCents)}`,
+  ].join(" · ") + ".";
+}
+
 export function describeEvent(event: GameEvent): string {
   switch (event.type) {
     case "dayStarted":
@@ -182,6 +257,10 @@ export function describeEvent(event: GameEvent): string {
       return `Amélioration : ${models[event.model]} n° ${event.building} passe au niveau ${event.level}, ${formatMoney(event.costCents)}.`;
     case "sold":
       return `Vente : ${models[event.model]} n° ${event.building}, ${formatMoney(event.refundCents)} récupérés${event.aidCents > 0 ? `, plus une aide de ${formatMoney(event.aidCents)} pour pouvoir rouvrir` : ""}.`;
+    case "goalReached":
+      return describeRewards([event]);
+    case "cameBack":
+      return describeAbsence(event.report);
   }
 }
 

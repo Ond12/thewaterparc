@@ -7,6 +7,10 @@
   "monthsPerYear": 12,
   "resalePercent": 50,
   "maxCostPercent": 80,
+  "away": {
+    "minutesPerDay": 15,
+    "minMinutes": 1
+  },
   "levels": [
     {
       "pricePercent": 60,

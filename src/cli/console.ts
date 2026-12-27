@@ -13,6 +13,8 @@ import {
   type ModelId,
 } from "../core/catalog.ts";
 import { latestReportOf } from "../core/places.ts";
+import { goalOf, pendingGoalsOf } from "../core/goals.ts";
+import { nextPurchaseOf } from "../core/next.ts";
 import type { Result } from "../core/commands.ts";
 import { isSeed } from "../core/lib/random.ts";
 import { SaveError } from "../core/save.ts";
@@ -22,6 +24,9 @@ import { averageRatingOf, occupancyOf, summarizeVisitors } from "../core/stats.t
 import { entryPriceOf, expectedVisitors } from "../core/systems/visitors.ts";
 import {
   describeEvent,
+  describeGoal,
+  describeGoalProgress,
+  describeNextPurchase,
   findModel,
   findVariable,
   formatMoney,
@@ -52,6 +57,8 @@ const HELP = `Commandes :
   details <n°>      visites, attente et files d'un élément
   ameliorer <n°>    passer un élément au niveau suivant
   vendre <n°>       vendre un élément
+  objectifs         voir les objectifs à atteindre et leur récompense
+  absence <heures>  simuler une absence, jeu fermé (test)
   visiteurs         voir qui est dans le parc
   snack <euros>     changer le prix du snack
   variables         voir les variables des visiteurs (test)
@@ -63,6 +70,8 @@ const HELP = `Commandes :
   nouveau [graine]  recommencer une partie
   aide              afficher cette liste
   quitter           fermer la console`;
+
+const MAX_AWAY_HOURS = 8_760;
 
 /** Console de test. Le temps n'avance que sur demande, pour des essais reproductibles. */
 export class TestConsole {
@@ -115,6 +124,13 @@ export class TestConsole {
         return this.#report(this.#session.dispatch({ type: "upgrade", building: Number(arg) }));
       case "vendre":
         return this.#report(this.#session.dispatch({ type: "sell", building: Number(arg) }));
+      case "objectifs":
+        return this.#goals();
+      case "absence": {
+        const hours = Number(arg.replace(",", "."));
+        if (arg === "" || !(hours >= 0 && hours <= MAX_AWAY_HOURS)) return `Indiquez une durée de 0 à ${MAX_AWAY_HOURS} heures.`;
+        return this.#session.comeBack(hours * 3_600_000) ? this.#status() : "Cette absence n'a rien rapporté.";
+      }
       case "visiteurs":
         return this.#visitors();
       case "snack":
@@ -162,10 +178,13 @@ export class TestConsole {
 
   #status(): string {
     const { clock, finance } = this.#session.state;
+    const next = nextPurchaseOf(this.#session.state);
+    const { name, delay } = next ? describeNextPurchase(next) : { name: "", delay: "" };
     const speed = clock.speed === 0 ? "pause" : `vitesse x${clock.speed}`;
     return [
       `Jour ${clock.day} · ${phases[clock.phase]} · ${formatTicks(clock.tick)} sur ${formatTicks(TICKS_PER_DAY)} · ${speed}`,
       `Trésorerie ${formatMoney(finance.cashCents)} · entrée ${formatMoney(entryPriceOf(this.#session.state))} · snack ${formatMoney(finance.snackPriceCents)}`,
+      ...(next ? [`Prochain achat : ${name}, ${delay}`] : []),
     ].join("\n");
   }
 
@@ -191,6 +210,15 @@ export class TestConsole {
           `revente ${formatMoney(resaleValueOf(model, level))}`,
         ].join(" · ");
       })
+      .join("\n");
+  }
+
+  #goals(): string {
+    const { state } = this.#session;
+    const pending = pendingGoalsOf(state);
+    if (pending.length === 0) return "Tous les objectifs sont atteints.";
+    return pending
+      .map((id) => [describeGoal(id), describeGoalProgress(state, id), `+${formatMoney(goalOf(id).rewardCents)}`].filter(Boolean).join(" · "))
       .join("\n");
   }
 

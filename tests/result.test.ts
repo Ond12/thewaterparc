@@ -1,10 +1,11 @@
 import { expect, it } from "vitest";
 import type { DayReport } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
+import { startWithoutGoals } from "./helpers.ts";
 import { incomeOf, resultOf } from "../src/core/stats.ts";
 
 function openPark() {
-  const session = GameSession.create(3);
+  const session = startWithoutGoals(3);
   for (const model of ["changingRooms", "paddlingPool"] as const) session.dispatch({ type: "build", model });
   session.dispatch({ type: "startDay" });
   return session;

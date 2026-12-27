@@ -76,3 +76,14 @@ it("coupe et remet une variable des visiteurs", () => {
   expect(game.run("activer FILES D'ATTENTE")).toContain("Files d'attente : activé");
   expect(game.run("desactiver gravité")).toContain("Variable inconnue");
 });
+
+it("montre les objectifs, le prochain achat, et simule une absence", () => {
+  const game = openConsole();
+  expect(game.run("objectifs")).toContain("Acheter : Vestiaires · +5,00");
+  expect(game.run("etat")).toContain("Prochain achat : Vestiaires");
+  expect(game.run("absence 8")).toContain("rien rapporté");
+  expect(game.run("acheter vestiaires")).toContain("Objectif atteint : Acheter : Vestiaires");
+  game.run("acheter pataugeoire");
+  expect(game.run("absence 8")).toContain("Pendant votre absence de 8 h, le parc a tourné 32 jours");
+  for (const wrong of ["absence", "absence -1", "absence demain", "absence 99999"]) expect(game.run(wrong)).toContain("Indiquez une durée");
+});

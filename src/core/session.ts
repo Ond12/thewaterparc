@@ -5,9 +5,11 @@ import {
   type Command,
   type Result,
 } from "./commands.ts";
-import type { GameEvent } from "./events.ts";
+import type { AwayReport, GameEvent } from "./events.ts";
 import { deserialize, serialize } from "./save.ts";
 import { createState, TICK_MS, type DeepReadonly, type GameState } from "./state.ts";
+import { payAbsence } from "./systems/absence.ts";
+import { updateGoals } from "./systems/goals.ts";
 import { runTick } from "./tick.ts";
 
 type Listener = (event: GameEvent) => void;
@@ -30,7 +32,10 @@ export class GameSession {
 
   /** Lève une `SaveError` si le texte n'est pas une partie valide. */
   static load(text: string): GameSession {
-    return new GameSession(deserialize(text));
+    const session = new GameSession(deserialize(text));
+    // Une partie d'avant les objectifs peut déjà en remplir : ils sont payés tout de suite, et annoncés à la prochaine action.
+    updateGoals(session.#state, session.#queue);
+    return session;
   }
 
   get state(): DeepReadonly<GameState> {
@@ -51,7 +56,7 @@ export class GameSession {
 
   /** Fait avancer le jeu d'une durée réelle. Sans effet en pause ou quand le parc est fermé. */
   advance(realMs: number): void {
-    if (!Number.isFinite(realMs) || realMs < 0) throw new RangeError("Durée invalide.");
+    checkDuration(realMs);
     const { clock } = this.#state;
     if (clock.phase !== "open") {
       this.#pendingMs = 0;
@@ -64,6 +69,17 @@ export class GameSession {
     }
     if (clock.phase !== "open") this.#pendingMs = 0;
     this.#publish();
+  }
+
+  /**
+   * À appeler au retour du joueur, avec la durée réelle de son absence : le parc a tourné sans lui.
+   * Le moteur ne lit jamais l'heure : c'est l'affichage qui la mesure. Null si l'absence ne rapporte rien.
+   */
+  comeBack(awayMs: number): AwayReport | null {
+    checkDuration(awayMs);
+    const report = payAbsence(this.#state, awayMs, this.#queue);
+    this.#publish();
+    return report;
   }
 
   /** Renvoie la fonction qui arrête l'écoute. */
@@ -86,4 +102,8 @@ export class GameSession {
     this.#events = [];
     for (const event of events) for (const listener of [...this.#listeners]) listener(event);
   }
+}
+
+function checkDuration(ms: number): void {
+  if (!Number.isFinite(ms) || ms < 0) throw new RangeError("Durée invalide.");
 }

@@ -2,11 +2,13 @@ import thresholds from "../catalog/analysis.json" with { type: "json" };
 import balance from "../catalog/balance.json" with { type: "json" };
 import settings from "../catalog/visitors.json" with { type: "json" };
 import { ATTRACTIONS, MIN_LEVEL, NEEDS, prestigeOf, priceOf, reliefOf, SERVICES, statsOf, TOP_LEVEL, useTicksOf, visitorsOf, type ModelId } from "../core/catalog.ts";
+import { forecastOf } from "../core/forecast.ts";
+import { GOALS, goalOf } from "../core/goals.ts";
 import { reputationFactorOf } from "../core/reputation.ts";
 import { TICK_MS, type DeepReadonly, type GameState } from "../core/state.ts";
 import { cappedCostsOf, dailyCostsOf } from "../core/systems/finance.ts";
 import { attendanceOf } from "../core/systems/visitors.ts";
-import { formatFactor, formatMoneyShort as formatMoney, models, needs, placeStatuses } from "../text/fr.ts";
+import { describeGoal, formatFactor, formatMoneyShort as formatMoney, models, needs, placeStatuses } from "../text/fr.ts";
 
 type Row = [label: string, ...values: string[]];
 
@@ -180,6 +182,23 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
         [placeStatuses.smooth, "dans les autres cas"],
       ],
       `Calculé sur la veille pendant les ${seconds(thresholds.minTicks)} qui suivent l'ouverture.`,
+    ),
+    table(
+      "Objectifs",
+      ["Objectif", "Récompense", "État"],
+      GOALS.map((id) => [describeGoal(id), formatMoney(goalOf(id).rewardCents), state.goals.includes(id) ? "atteint ✓" : "à faire"]),
+      "Chaque objectif est payé une seule fois, dès qu'il est rempli. Cet argent ne compte pas dans les recettes du jour.",
+    ),
+    table(
+      "Pendant l'absence",
+      [],
+      [
+        ["Un jour de parc dure", `${balance.away.minutesPerDay} min`],
+        ["Absence la plus courte comptée", `${balance.away.minMinutes} min`],
+        ["Durée maximum", "aucune"],
+        ["Gain par jour", formatMoney(forecastOf(state).gainCents)],
+      ],
+      "Entrées attendues et snack au rythme du dernier jour terminé, moins les coûts payés. Le numéro du jour, l'historique et les objectifs ne bougent pas. Compte aussi quand l'onglet est caché ou l'ordinateur en veille.",
     ),
     table(
       "Départ et journée",

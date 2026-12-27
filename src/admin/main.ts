@@ -394,9 +394,6 @@ slider.addEventListener("input", () => {
   render();
 });
 slider.addEventListener("change", () => report({ ok: true }, "Prix d'entrée modifié."));
-onAmount("price-form", "price-input", (cents) =>
-  report(session.dispatch({ type: "setPrice", item: "entry", cents }), "Prix d'entrée modifié."),
-);
 onAmount("snack-form", "snack-input", (cents) =>
   report(session.dispatch({ type: "setPrice", item: "snack", cents }), "Prix du snack modifié."),
 );

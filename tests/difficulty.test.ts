@@ -75,6 +75,8 @@ describe("difficulté", () => {
   it("se règle dans la console et reste la même dans une nouvelle partie", () => {
     const game = new TestConsole({ read: () => "", write: () => {} });
     expect(game.run("difficulte Expert")).toContain("Expert");
+    expect(game.run("difficulte tres difficile")).toContain("Très difficile");
+    expect(game.run("difficulte expert")).toContain("Expert");
     expect(game.run("nouveau 2")).toContain("Expert");
     expect(game.run("difficulte impossible")).toContain("Difficulté inconnue");
   });

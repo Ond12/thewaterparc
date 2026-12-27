@@ -54,7 +54,7 @@ const HELP = `Commandes :
   variables         voir les variables des visiteurs (test)
   activer <nom>     remettre une variable, par exemple : activer faim
   desactiver <nom>  couper une variable
-  difficulte <nom>  facile, normal, difficile ou expert (test)
+  difficulte <nom>  facile, normal, difficile, très difficile ou expert (test)
   prix <euros>      changer le prix d'entrée
   argent <euros>    fixer la trésorerie (test)
   sauver <nom>      enregistrer la partie dans un fichier

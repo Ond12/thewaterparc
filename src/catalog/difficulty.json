@@ -14,6 +14,11 @@
     "dailyCosts": 2,
     "needs": 1.2
   },
+  "veryHard": {
+    "visitors": 0.55,
+    "dailyCosts": 2.2,
+    "needs": 1.25
+  },
   "expert": {
     "visitors": 0.5,
     "dailyCosts": 2.4,

@@ -47,7 +47,7 @@ export const refusals: Record<RefusalReason, string> = {
   maxLevel: "Cet élément est déjà au niveau maximum.",
   notEnoughCash: "Il n'y a pas assez d'argent.",
   unknownVariable: "Variable inconnue : tapez « variables » pour voir la liste.",
-  unknownDifficulty: "Difficulté inconnue : facile, normal, difficile ou expert.",
+  unknownDifficulty: "Difficulté inconnue : facile, normal, difficile, très difficile ou expert.",
 };
 
 export const saveProblems: Record<SaveProblem, string> = {
@@ -67,6 +67,7 @@ export const difficulties: Record<Difficulty, string> = {
   easy: "Facile",
   normal: "Normal",
   hard: "Difficile",
+  veryHard: "Très difficile",
   expert: "Expert",
 };
 

@@ -51,7 +51,7 @@ it("lit les montants écrits à la française", () => {
 it("achète, améliore et vend par les noms français", () => {
   const game = openConsole();
   expect(game.run("parc")).toContain("vide");
-  expect(game.run("catalogue").split("\n")).toHaveLength(9);
+  expect(game.run("catalogue").split("\n")).toHaveLength(12);
   expect(game.run("acheter TOBOGGAN A BOUEES")).toContain("Toboggan à bouées n° 1");
   expect(game.run("ameliorer 1")).toContain("niveau 1");
   expect(game.run("parc")).toContain("niveau 1 ·");

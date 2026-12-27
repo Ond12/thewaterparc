@@ -9,6 +9,36 @@
       "fun": 40
     }
   },
+  "smallPool": {
+    "priceCents": 25000,
+    "dailyCostCents": 560,
+    "visitors": 28.75,
+    "capacity": 8,
+    "useTicks": 80,
+    "relief": {
+      "fun": 41
+    }
+  },
+  "largePool": {
+    "priceCents": 30000,
+    "dailyCostCents": 680,
+    "visitors": 30,
+    "capacity": 12,
+    "useTicks": 100,
+    "relief": {
+      "fun": 43
+    }
+  },
+  "sportsPool": {
+    "priceCents": 35000,
+    "dailyCostCents": 790,
+    "visitors": 31.25,
+    "capacity": 10,
+    "useTicks": 100,
+    "relief": {
+      "fun": 44
+    }
+  },
   "straightSlide": {
     "priceCents": 40000,
     "dailyCostCents": 900,

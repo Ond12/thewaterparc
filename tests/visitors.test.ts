@@ -77,7 +77,7 @@ describe("arrivées", () => {
       for (let i = 0; i < 3; i++) session.dispatch({ type: "upgrade", building: id });
       before = expectedVisitors(session.state);
     }
-    expect(before).toBe(320);
+    expect(before).toBe(464);
   });
 
   it("restent proches du nombre attendu", () => {

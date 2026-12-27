@@ -67,6 +67,8 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
   if (current.version === 13) current = { ...current, version: 14, finance: withoutDebt(current.finance) };
   // La version 15 divise l'entrée et le snack par 10, et tous les autres montants par 20 : le parc attire deux fois moins de monde.
   if (current.version === 14) current = { ...withSmallerAmounts(current), version: 15 };
+  // La version 16 ajoute trois bassins : rien à convertir.
+  if (current.version === 15) current = { ...current, version: 16 };
   return current;
 }
 

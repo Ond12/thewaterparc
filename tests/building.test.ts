@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ATTRACTIONS, maxLevelOf, priceOf, resaleValueOf, SERVICES, statsOf, upgradePriceOf, type ModelId } from "../src/core/catalog.ts";
+import { ATTRACTIONS, maxLevelOf, priceOf, resaleValueOf, SERVICES, statsOf, upgradePriceOf, visitorsOf, type ModelId } from "../src/core/catalog.ts";
 import type { GameEvent } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
 
@@ -44,8 +44,16 @@ describe("achat", () => {
     expect(start().build(model as ModelId)).toEqual({ ok: false, reason: "unknownModel" });
   });
 
-  it("propose 5 attractions et 4 services", () => {
-    expect([ATTRACTIONS.length, SERVICES.length]).toEqual([5, 4]);
+  it("propose 8 attractions et 4 services", () => {
+    expect([ATTRACTIONS.length, SERVICES.length]).toEqual([8, 4]);
+  });
+
+  it("range les attractions de la moins chère à la plus chère, avec un coût et un attrait qui montent aussi", () => {
+    expect(ATTRACTIONS.slice(0, 5)).toEqual(["paddlingPool", "smallPool", "largePool", "sportsPool", "straightSlide"]);
+    for (const read of [priceOf, (model: ModelId) => statsOf(model, 1).dailyCostCents, (model: ModelId) => visitorsOf(model, 1)]) {
+      const values = ATTRACTIONS.map(read);
+      expect(values).toEqual([...new Set(values)].sort((a, b) => a - b));
+    }
   });
 });
 

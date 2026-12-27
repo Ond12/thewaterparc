@@ -15,6 +15,9 @@ export const phases: Record<Phase, string> = {
 
 export const models: Record<ModelId, string> = {
   paddlingPool: "Pataugeoire",
+  smallPool: "Petit bassin",
+  largePool: "Grand bassin",
+  sportsPool: "Bassin sportif",
   straightSlide: "Toboggan droit",
   lazyRiver: "Rivière lente",
   tubeSlide: "Toboggan à bouées",

@@ -3,7 +3,7 @@ import { NEEDS, type ModelId, type Need } from "./catalog.ts";
 import { DEFAULT_DIFFICULTY, type Difficulty } from "./difficulty.ts";
 import { isSeed } from "./lib/random.ts";
 
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 export const TICK_MS = 100;
 export const TICKS_PER_DAY = balance.ticksPerDay;
 
@@ -16,7 +16,7 @@ export type Speed = (typeof SPEEDS)[number];
 export type Building = {
   id: number;
   model: ModelId;
-  /** De `MIN_LEVEL` à `MAX_LEVEL`. */
+  /** De `MIN_LEVEL` à `maxLevelOf(model)`. */
   level: number;
 };
 

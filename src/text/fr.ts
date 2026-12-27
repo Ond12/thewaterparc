@@ -200,17 +200,23 @@ export function describeEvent(event: GameEvent): string {
 const euros = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
 export const formatMoney = (cents: number): string => euros.format(cents / 100);
 
+const compactEuros = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", notation: "compact", maximumFractionDigits: 2 });
+/** Dès le million : « 1,25 M € ». */
+const millionsOf = (cents: number): string | null => (Math.abs(cents) >= 100_000_000 ? compactEuros.format(cents / 100) : null);
+
 const shortEuros = new Intl.NumberFormat("fr-FR", {
   style: "currency",
   currency: "EUR",
   trailingZeroDisplay: "stripIfInteger",
 });
 /** Sans centimes quand le montant est rond : « 4 000 € », mais « 25,50 € ». */
-export const formatMoneyShort = (cents: number): string => shortEuros.format(cents / 100);
+export const formatMoneyShort = (cents: number): string => millionsOf(cents) ?? shortEuros.format(cents / 100);
 
 const wholeEuros = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 /** À l'euro près, pour les cases étroites. */
-export const formatEuros = (cents: number): string => wholeEuros.format(cents / 100).replace("-", "−");
+export const formatEuros = (cents: number): string => (millionsOf(cents) ?? wholeEuros.format(cents / 100)).replace("-", "−");
+
+export const formatFactor = (value: number): string => decimal(value, 2);
 
 /** « 20 », « 20,5 » ou « 1 000.25 » en centimes, ou null si ce n'est pas un montant. */
 export function parseMoney(text: string): number | null {

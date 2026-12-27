@@ -68,7 +68,7 @@ describe("sauvegarde", () => {
     const old =
       '{"version":1,"seed":1,"rng":1,"clock":{"day":2,"tick":64,"phase":"open","speed":4},"finance":{"cashCents":-50000,"entryPriceCents":2550}}';
     const { state } = GameSession.load(old);
-    expect(state).toMatchObject({ version: 11, difficulty: "normal", buildings: [], nextBuildingId: 1, visitors: [] });
+    expect(state).toMatchObject({ version: 12, difficulty: "normal", buildings: [], nextBuildingId: 1, visitors: [] });
     expect(state.clock.day).toBe(2);
     expect(state.finance).toEqual({ cashCents: -50_000, entryPriceCents: 2_550, snackPriceCents: 500 });
   });
@@ -121,7 +121,8 @@ describe("sauvegarde", () => {
   it.each([
     ["liste absente", undefined, 2],
     ["modèle inconnu", [{ ...slide, model: "toString" }], 2],
-    ["niveau trop haut", [{ ...slide, level: 4 }], 2],
+    ["niveau trop haut", [{ ...slide, level: 91 }], 2],
+    ["service au-delà du niveau 3", [{ id: 1, model: "toilets", level: 4 }], 2],
     ["niveau négatif", [{ ...slide, level: -1 }], 2],
     ["numéro en double", [slide, slide], 2],
     ["prochain numéro déjà pris", [slide], 1],

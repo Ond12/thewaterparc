@@ -27,7 +27,11 @@ export const ATTRACTIONS = Object.keys(attractions) as AttractionId[];
 export const SERVICES = Object.keys(services) as ServiceId[];
 /** Niveau à l'achat. */
 export const MIN_LEVEL = 0;
-export const MAX_LEVEL = balance.levels.length - 1;
+/** Dernier niveau du tableau. Les services s'y arrêtent, les attractions continuent au-delà en gagnant du prestige. */
+export const TOP_LEVEL = balance.levels.length - 1;
+
+/** Pour une attraction, la limite est technique : les montants doivent rester des entiers exacts. Aucune partie ne l'atteint. */
+export const maxLevelOf = (model: ModelId): number => (isAttraction(model) ? balance.prestige.maxLevel : TOP_LEVEL);
 
 export const isAttraction = (model: ModelId): boolean => Object.hasOwn(attractions, model);
 
@@ -36,13 +40,28 @@ export const isModelId = (value: unknown): value is ModelId =>
 
 const percent = (value: number, rate: number) => Math.round((value * rate) / 100);
 
+/** Croissance composée à partir du dernier niveau du tableau, 1 avant. */
+const growth = (percentPerLevel: number, level: number) => (percentPerLevel / 100) ** Math.max(0, level - TOP_LEVEL);
+
+/** Prestige d'une attraction : de combien il multiplie les prix que les visiteurs acceptent. */
+export const prestigeOf = (level: number): number => growth(balance.prestige.valuePercent, level);
+
 function rates(level: number) {
-  const found = balance.levels[level];
+  const found = balance.levels[Math.min(level, TOP_LEVEL)];
   if (!found) throw new RangeError(`Niveau inconnu : ${level}`);
-  return found;
+  const { pricePercent, dailyCostPercent } = balance.prestige;
+  return {
+    ...found,
+    pricePercent: found.pricePercent * growth(pricePercent, level),
+    dailyCostPercent: found.dailyCostPercent * growth(dailyCostPercent, level),
+  };
 }
 
-const levelPriceOf = (model: ModelId, level: number) => percent(models[model].priceCents, rates(level).pricePercent);
+/** Au-delà du tableau, les montants sont arrondis à l'euro. */
+const amount = (cents: number, rate: number, level: number) =>
+  level <= TOP_LEVEL ? percent(cents, rate) : Math.round((cents * rate) / 10_000) * 100;
+
+const levelPriceOf = (model: ModelId, level: number) => amount(models[model].priceCents, rates(level).pricePercent, level);
 
 /** Prix d'achat, au premier niveau. */
 export const priceOf = (model: ModelId): number => levelPriceOf(model, MIN_LEVEL);
@@ -55,7 +74,7 @@ export function statsOf(model: ModelId, level: number): { capacity: number; dail
   const { capacityPercent, dailyCostPercent } = rates(level);
   return {
     capacity: percent(models[model].capacity, capacityPercent),
-    dailyCostCents: percent(models[model].dailyCostCents, dailyCostPercent),
+    dailyCostCents: amount(models[model].dailyCostCents, dailyCostPercent, level),
   };
 }
 
@@ -65,7 +84,7 @@ export const visitorsOf = (model: ModelId, level: number): number =>
 
 /** Prix pour passer de ce niveau au suivant, ou null au niveau maximum. */
 export function upgradePriceOf(model: ModelId, level: number): number | null {
-  return level >= MAX_LEVEL ? null : levelPriceOf(model, level + 1);
+  return level >= maxLevelOf(model) ? null : levelPriceOf(model, level + 1);
 }
 
 /** Une part de tout ce qui a été dépensé pour l'élément : achat et améliorations. */

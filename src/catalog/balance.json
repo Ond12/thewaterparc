@@ -31,5 +31,11 @@
       "visitorsPercent": 160,
       "dailyCostPercent": 140
     }
-  ]
+  ],
+  "prestige": {
+    "pricePercent": 125,
+    "valuePercent": 115,
+    "dailyCostPercent": 115,
+    "maxLevel": 90
+  }
 }

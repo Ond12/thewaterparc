@@ -1,4 +1,4 @@
-import { isModelId, MAX_LEVEL, type ModelId } from "./catalog.ts";
+import { isModelId, maxLevelOf, type ModelId } from "./catalog.ts";
 import { isDifficulty, type Difficulty } from "./difficulty.ts";
 import type { Emit } from "./events.ts";
 import { VARIABLES, SPEEDS, type GameState, type Speed, type Variable } from "./state.ts";
@@ -60,7 +60,7 @@ export function applyCommand(state: GameState, command: Command, emit: Emit): Re
     case "upgrade": {
       const building = state.buildings.find(({ id }) => id === command.building);
       if (!building) return result(false, "unknownBuilding");
-      if (building.level >= MAX_LEVEL) return result(false, "maxLevel");
+      if (building.level >= maxLevelOf(building.model)) return result(false, "maxLevel");
       return result(upgrade(state, building, emit), "notEnoughCash");
     }
     case "sell":

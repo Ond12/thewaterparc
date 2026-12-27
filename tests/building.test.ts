@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ATTRACTIONS, SERVICES, statsOf, type ModelId } from "../src/core/catalog.ts";
+import { ATTRACTIONS, maxLevelOf, resaleValueOf, SERVICES, statsOf, upgradePriceOf, type ModelId } from "../src/core/catalog.ts";
 import type { GameEvent } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
 
@@ -50,19 +50,38 @@ describe("achat", () => {
 });
 
 describe("amélioration", () => {
-  it("coûte 40 %, 60 % puis 80 % du prix de référence, et s'arrête au niveau 3", () => {
-    const { session, build, upgrade, cash } = start();
+  it("coûte 40 %, 60 % puis 80 % du prix de référence, puis 25 % de plus à chaque niveau", () => {
+    const { session, build, upgrade } = start();
+    session.admin({ type: "setCash", cents: 100_000_000 });
     build("straightSlide");
-    upgrade(1);
-    expect(cash()).toBe(START - 800_000);
-    upgrade(1);
-    expect(cash()).toBe(START - 800_000 - 480_000);
-    upgrade(1);
-    expect(cash()).toBe(START - 800_000 - 480_000 - 640_000);
-    expect(session.state.buildings[0]?.level).toBe(3);
+    const costs = Array.from({ length: 5 }, () => {
+      const before = session.state.finance.cashCents;
+      upgrade(1);
+      return before - session.state.finance.cashCents;
+    });
+    expect(costs).toEqual([320_000, 480_000, 640_000, 800_000, 1_000_000]);
+    expect(session.state.buildings[0]?.level).toBe(5);
+    expect(GameSession.load(session.save()).state.buildings[0]?.level).toBe(5);
+  });
+
+  it("s'arrête au niveau 3 pour un service", () => {
+    const { session, build, upgrade } = start();
+    build("toilets");
+    for (let i = 0; i < 3; i++) expect(upgrade(1)).toEqual({ ok: true });
     const before = session.save();
     expect(upgrade(1)).toEqual({ ok: false, reason: "maxLevel" });
     expect(session.save()).toBe(before);
+  });
+
+  it("garde des montants exacts jusqu'à la limite technique des attractions", () => {
+    for (const model of ATTRACTIONS) {
+      const max = maxLevelOf(model);
+      expect(upgradePriceOf(model, max)).toBeNull();
+      for (let level = 0; level <= max; level++) {
+        const amounts = [resaleValueOf(model, level), statsOf(model, level).dailyCostCents, upgradePriceOf(model, level) ?? 0];
+        expect(amounts.every(Number.isSafeInteger), `${model} ${level}`).toBe(true);
+      }
+    }
   });
 
   it("augmente la capacité et le coût par jour", () => {

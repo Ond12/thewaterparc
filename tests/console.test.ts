@@ -53,7 +53,7 @@ it("achète, améliore et vend par les noms français", () => {
   expect(game.run("catalogue").split("\n")).toHaveLength(9);
   expect(game.run("acheter TOBOGGAN A BOUEES")).toContain("Toboggan à bouées n° 1");
   expect(game.run("ameliorer 1")).toContain("niveau 1");
-  expect(game.run("parc")).toContain("niveau 1 sur 3");
+  expect(game.run("parc")).toContain("niveau 1 ·");
   expect(game.run("vendre 1")).toContain("Vente");
   expect(game.run("vendre 1")).toContain("n'est pas dans le parc");
   expect(game.run("acheter fusée")).toContain("n'existe pas");

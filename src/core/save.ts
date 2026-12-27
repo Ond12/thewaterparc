@@ -1,4 +1,4 @@
-import { isModelId, MAX_LEVEL, MIN_LEVEL, NEEDS } from "./catalog.ts";
+import { isModelId, maxLevelOf, MIN_LEVEL, NEEDS } from "./catalog.ts";
 import { DEFAULT_DIFFICULTY, isDifficulty } from "./difficulty.ts";
 import { recordOf } from "./history.ts";
 import { isSeed } from "./lib/random.ts";
@@ -59,6 +59,8 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
     const { variables } = current;
     current = { ...current, version: 11, variables: isRecord(variables) ? { ...variables, reputation: true } : variables };
   }
+  // La version 12 autorise les attractions au-delà du niveau 3 : rien à convertir.
+  if (current.version === 11) current = { ...current, version: 12 };
   return current;
 }
 
@@ -187,7 +189,7 @@ function areBuildings(list: unknown, nextId: number): list is Building[] {
     if (!isRecord(item) || !isModelId(item.model)) return false;
     const { id, level } = item as { id: number; level: number };
     if (!Number.isSafeInteger(id) || id <= previous) return false;
-    if (!Number.isInteger(level) || level < MIN_LEVEL || level > MAX_LEVEL) return false;
+    if (!Number.isInteger(level) || level < MIN_LEVEL || level > maxLevelOf(item.model)) return false;
     previous = id;
   }
   return nextId > previous;

@@ -1,13 +1,15 @@
 import {
   ATTRACTIONS,
   isAttraction,
-  MAX_LEVEL,
+  maxLevelOf,
   MIN_LEVEL,
   NEEDS,
+  prestigeOf,
   priceOf,
   resaleValueOf,
   SERVICES,
   statsOf,
+  TOP_LEVEL,
   upgradePriceOf,
   visitorsOf,
   type ModelId,
@@ -22,7 +24,7 @@ import { COMPLAINTS, TICKS_PER_DAY, VARIABLES, type Speed, type Variable } from 
 import { averageRatingOf, incomeOf, resultOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
 import { dailyCostsOf } from "../core/systems/finance.ts";
 import { trendsOf, type Trend } from "../core/trends.ts";
-import { attendanceOf, ENTRY_PRICE_LIMIT_CENTS, expectedVisitors } from "../core/systems/visitors.ts";
+import { attendanceOf, entryPriceLimitOf, expectedVisitors } from "../core/systems/visitors.ts";
 import {
   complaints,
   describeActivity,
@@ -30,6 +32,7 @@ import {
   describeReputation,
   difficulties,
   formatEuros,
+  formatFactor,
   formatMoneyShort as formatMoney,
   formatRating,
   formatTicks,
@@ -56,6 +59,8 @@ const setText = (id: string, text: string) => {
   const node = el(id);
   if (node.textContent !== text) node.textContent = text;
 };
+
+const slider = el<HTMLInputElement>("price-slider");
 
 let session: GameSession;
 /** Change à chaque partie commencée ou chargée. */
@@ -118,7 +123,7 @@ function render(): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]")) {
     button.setAttribute("aria-pressed", String(Number(button.dataset.speed) === clock.speed));
   }
-  el<HTMLInputElement>("price-slider").value = String(finance.entryPriceCents / 100);
+  renderPrice();
   el<HTMLSelectElement>("difficulty").value = session.state.difficulty;
   setText("daily-cost", formatMoney(dailyCostsOf(session.state)));
   setText("snack-price", formatMoney(finance.snackPriceCents));
@@ -134,9 +139,23 @@ function render(): void {
   if (el<HTMLDetailsElement>("raw-details").open) setText("raw", JSON.stringify(session.state, null, 2));
 }
 
+/** Le curseur s'allonge avec le prestige du parc, par pas ronds. */
+function renderPrice(): void {
+  const { entryPriceCents } = session.state.finance;
+  const limit = entryPriceLimitOf(session.state) / 100;
+  const step = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((size) => limit / size <= 150) ?? 1_000;
+  const max = String(Math.ceil(limit / step) * step);
+  if (slider.max !== max) [slider.step, slider.max] = [String(step), max];
+  slider.value = String(entryPriceCents / 100);
+  setText("price-limit", `(max ${formatEuros(limit * 100)})`);
+}
+
+/** Les centimes ne comptent plus dès 1 000 €. */
+const formatDaily = (cents: number) => `${cents < 100_000 ? formatMoney(cents) : formatEuros(cents)}/j`;
+
 const describeStats = (model: ModelId, level: number) => {
   const dailyCost = dailyCostOf(session.state.difficulty, model, level);
-  return `${statsOf(model, level).capacity} places · ${formatMoney(dailyCost)}/j`;
+  return `${statsOf(model, level).capacity} places · ${formatDaily(dailyCost)}`;
 };
 
 function button(key: string, text: string, purpose: string, onClick: () => void): HTMLButtonElement {
@@ -221,7 +240,7 @@ function renderPark(): void {
   shownPark = signature;
 
   const rows = buildings.map(({ id, model, level }) => {
-    const title = `${models[model]} n° ${id} · niv. ${level}/${MAX_LEVEL}`;
+    const title = `${models[model]} n° ${id} · niv. ${level}${isAttraction(model) ? "" : `/${maxLevelOf(model)}`}`;
     const price = upgradePriceOf(model, level);
     const buttons = [
       button(`sell-${id}`, `Vendre ${formatMoney(resaleValueOf(model, level))}`, `Vendre ${models[model]} n° ${id}`, () =>
@@ -230,7 +249,10 @@ function renderPark(): void {
     ];
     let details = "Niveau maximum";
     if (price !== null) {
-      details = `Niv. ${level + 1} : ${describeStats(model, level + 1)}`;
+      details =
+        level < TOP_LEVEL
+          ? `Niv. ${level + 1} : ${describeStats(model, level + 1)}`
+          : `Niv. ${level + 1} : ${formatDaily(dailyCostOf(difficulty, model, level + 1))} · prestige × ${formatFactor(prestigeOf(level + 1))}`;
       buttons.unshift(
         button(`upgrade-${id}`, `Améliorer ${formatMoney(price)}`, `Améliorer ${models[model]} n° ${id}`, () =>
           report(
@@ -571,8 +593,6 @@ el("auto").addEventListener("click", () => {
   const paused = session.state.clock.speed === 0 ? " Choisissez une vitesse pour commencer." : "";
   say(auto ? `Mode auto : les jours s'enchaînent.${paused}` : "Mode auto arrêté : le jour en cours se termine normalement.");
 });
-const slider = el<HTMLInputElement>("price-slider");
-slider.max = String(ENTRY_PRICE_LIMIT_CENTS / 100);
 // Le prix suit le curseur en direct ; la partie n'est sauvegardée qu'une fois le curseur lâché.
 slider.addEventListener("input", () => {
   session.dispatch({ type: "setPrice", item: "entry", cents: Math.round(Number(slider.value) * 100) });

@@ -1,13 +1,13 @@
 import thresholds from "../catalog/analysis.json" with { type: "json" };
 import balance from "../catalog/balance.json" with { type: "json" };
 import settings from "../catalog/visitors.json" with { type: "json" };
-import { ATTRACTIONS, MIN_LEVEL, NEEDS, priceOf, reliefOf, SERVICES, statsOf, useTicksOf, visitorsOf, type ModelId } from "../core/catalog.ts";
+import { ATTRACTIONS, MIN_LEVEL, NEEDS, prestigeOf, priceOf, reliefOf, SERVICES, statsOf, TOP_LEVEL, useTicksOf, visitorsOf, type ModelId } from "../core/catalog.ts";
 import { dailyCostOf, DIFFICULTIES, factorsOf } from "../core/difficulty.ts";
 import { reputationFactorOf } from "../core/reputation.ts";
 import { TICK_MS, type DeepReadonly, type GameState } from "../core/state.ts";
 import { dailyCostsOf } from "../core/systems/finance.ts";
 import { attendanceOf } from "../core/systems/visitors.ts";
-import { difficulties, formatMoneyShort as formatMoney, models, needs, placeStatuses } from "../text/fr.ts";
+import { difficulties, formatFactor, formatMoneyShort as formatMoney, models, needs, placeStatuses } from "../text/fr.ts";
 
 type Row = [label: string, ...values: string[]];
 
@@ -45,12 +45,12 @@ function table(title: string, head: string[], rows: Row[], note?: string): HTMLE
 }
 
 function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
-  const { attracted, base, priceFactor, rating, reputationFactor, difficultyFactor, expected } = attendanceOf(state);
+  const { attracted, base, prestige, entryPriceLimitCents, priceFactor, rating, reputationFactor, difficultyFactor, expected } = attendanceOf(state);
   const { entryPriceCents } = state.finance;
   const income = expected * entryPriceCents;
   const costs = dailyCostsOf(state);
   const priceDetail = state.variables.price
-    ? `${number(settings.freeEntryFactor)} × (1 − ${formatMoney(entryPriceCents)} ÷ ${formatMoney(settings.entryPriceLimitCents)})`
+    ? `${number(settings.freeEntryFactor)} × (1 − ${formatMoney(entryPriceCents)} ÷ ${formatMoney(Math.round(entryPriceLimitCents))})`
     : "sensibilité au prix coupée";
   const { neutralRating, perStar, days } = settings.reputation;
   const ratingDetail = !state.variables.reputation
@@ -63,6 +63,7 @@ function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
     ["Étape", "Calcul", "Résultat"],
     [
       ["Visiteurs attirés", attracted.map(({ model, visitors }) => `${models[model]} ${number(visitors)}`).join(" + ") || "aucune attraction", number(base)],
+      ["Prix maximum", `${formatMoney(settings.entryPriceLimitCents)} × prestige ${formatFactor(prestige)}`, formatMoney(Math.round(entryPriceLimitCents))],
       ["Effet du prix", priceDetail, `× ${number(priceFactor)}`],
       ["Effet de la note", ratingDetail, `× ${number(reputationFactor)}`],
       ["Effet de la difficulté", difficulties[state.difficulty], `× ${number(difficultyFactor)}`],
@@ -125,6 +126,17 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
       `100 % = prix d'une installation de niveau 1, achat et première amélioration compris. La vente rend ${balance.resalePercent} % de tout ce qui a été dépensé pour l'élément.`,
     ),
     table(
+      `Attractions après le niveau ${TOP_LEVEL}, sans limite`,
+      ["Niveau", "Prix", "Coût par jour", "Prestige"],
+      [TOP_LEVEL, TOP_LEVEL + 1, 5, 10, 20, 30].map((level) => [
+        String(level),
+        `× ${formatFactor((balance.prestige.pricePercent / 100) ** (level - TOP_LEVEL))}`,
+        `× ${formatFactor((balance.prestige.dailyCostPercent / 100) ** (level - TOP_LEVEL))}`,
+        `× ${formatFactor(prestigeOf(level))}`,
+      ]),
+      `Comparé au niveau ${TOP_LEVEL}. À chaque niveau : prix +${balance.prestige.pricePercent - 100} %, coût par jour +${balance.prestige.dailyCostPercent - 100} %, prestige +${balance.prestige.valuePercent - 100} %. Le prestige du parc est la moyenne des attractions, selon les visiteurs que chacune attire. Il multiplie les prix acceptés à l'entrée et au snack. Places et visiteurs attirés n'augmentent plus.`,
+    ),
+    table(
       "Visiteurs attirés par jour",
       ["Attraction", ...balance.levels.map((_, level) => `Niv. ${level}`)],
       ATTRACTIONS.map((model) => [models[model], ...balance.levels.map((_, level) => number(visitorsOf(model, level)))]),
@@ -171,7 +183,7 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
         ["Marche vers la sortie", seconds(settings.leaveTicks)],
         ["Un besoin est ignoré sous", number(settings.calmNeed)],
         ["Envie de refaire le même lieu", `× ${number(settings.repeatFactor)}`],
-        ["Prix maximum accepté au snack", range(settings.snackBudgetCents, formatMoney)],
+        ["Prix maximum accepté au snack, sans prestige", range(settings.snackBudgetCents, formatMoney)],
       ],
     ),
     table(
@@ -196,7 +208,7 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
         ["Durée d'un mois", `${balance.daysPerMonth} jours`],
         ["Durée d'une année", `${balance.monthsPerYear} mois`],
         ["Dernières arrivées à", seconds(settings.arrivalsStopAtTick)],
-        ["Prix d'entrée où plus personne ne vient", formatMoney(settings.entryPriceLimitCents)],
+        ["Prix d'entrée où plus personne ne vient, sans prestige", formatMoney(settings.entryPriceLimitCents)],
       ],
     ),
   ];

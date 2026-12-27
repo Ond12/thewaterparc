@@ -1,7 +1,7 @@
 import {
   ATTRACTIONS,
   isAttraction,
-  MAX_LEVEL,
+  maxLevelOf,
   MIN_LEVEL,
   NEEDS,
   priceOf,
@@ -198,7 +198,7 @@ export class TestConsole {
         const upgrade = upgradePriceOf(model, level);
         return [
           `n° ${id} ${models[model]}`,
-          `niveau ${level} sur ${MAX_LEVEL}`,
+          isAttraction(model) ? `niveau ${level}` : `niveau ${level} sur ${maxLevelOf(model)}`,
           this.#stats(model, level),
           `${occupancy.get(id)?.using ?? 0} dedans, ${occupancy.get(id)?.queue.length ?? 0} en file`,
           upgrade === null ? "niveau maximum" : `amélioration ${formatMoney(upgrade)}`,

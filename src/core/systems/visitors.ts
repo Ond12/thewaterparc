@@ -1,5 +1,5 @@
 import settings from "../../catalog/visitors.json" with { type: "json" };
-import { isAttraction, NEEDS, reliefOf, statsOf, useTicksOf, visitorsOf, type ModelId, type Need } from "../catalog.ts";
+import { isAttraction, NEEDS, prestigeOf, reliefOf, statsOf, useTicksOf, visitorsOf, type ModelId, type Need } from "../catalog.ts";
 import { factorsOf } from "../difficulty.ts";
 import { placeOf } from "../places.ts";
 import { nextRandom } from "../lib/random.ts";
@@ -16,13 +16,14 @@ import {
 import { mainComplaintOf, occupancyOf, type Occupancy } from "../stats.ts";
 import { sellEntry } from "./finance.ts";
 
-/** À partir de ce prix d'entrée, plus personne ne vient. */
-export const ENTRY_PRICE_LIMIT_CENTS = settings.entryPriceLimitCents;
-
 export type Attendance = {
   /** Le meilleur exemplaire de chaque attraction différente, et les visiteurs qu'il attire. */
   attracted: { model: ModelId; level: number; visitors: number }[];
   base: number;
+  /** Moyenne des attractions, selon les visiteurs que chacune attire. 1 sans attraction. */
+  prestige: number;
+  /** À partir de ce prix d'entrée, plus personne ne vient. */
+  entryPriceLimitCents: number;
   priceFactor: number;
   /** Note moyenne récente, ou null si le parc n'en a pas encore. */
   rating: number | null;
@@ -44,15 +45,21 @@ function attractedBy(state: DeepReadonly<GameState>): Attendance["attracted"] {
 export function attendanceOf(state: DeepReadonly<GameState>): Attendance {
   const attracted = attractedBy(state);
   const base = attracted.reduce((sum, { visitors }) => sum + visitors, 0);
+  const prestige =
+    base === 0 ? 1 : attracted.reduce((sum, { level, visitors }) => sum + visitors * prestigeOf(level), 0) / base;
+  const entryPriceLimitCents = settings.entryPriceLimitCents * prestige;
   const priceFactor = state.variables.price
-    ? Math.max(0, settings.freeEntryFactor * (1 - state.finance.entryPriceCents / ENTRY_PRICE_LIMIT_CENTS))
+    ? Math.max(0, settings.freeEntryFactor * (1 - state.finance.entryPriceCents / entryPriceLimitCents))
     : 1;
   const rating = reputationOf(state.history);
   const reputationFactor = state.variables.reputation ? reputationFactorOf(rating) : 1;
   const difficultyFactor = factorsOf(state.difficulty).visitors;
   const expected = Math.round(base * priceFactor * reputationFactor * difficultyFactor);
-  return { attracted, base, priceFactor, rating, reputationFactor, difficultyFactor, expected };
+  return { attracted, base, prestige, entryPriceLimitCents, priceFactor, rating, reputationFactor, difficultyFactor, expected };
 }
+
+/** Le prix d'entrée où plus personne ne vient, avec le prestige du parc. */
+export const entryPriceLimitOf = (state: DeepReadonly<GameState>): number => attendanceOf(state).entryPriceLimitCents;
 
 export const expectedVisitors = (state: DeepReadonly<GameState>): number => attendanceOf(state).expected;
 
@@ -80,7 +87,7 @@ function welcome(state: GameState): void {
     activity: { kind: "idle" },
     leaveAt: state.clock.tick + between(state, settings.stayTicks),
     lastBuilding: null,
-    snackBudgetCents: between(state, settings.snackBudgetCents),
+    snackBudgetCents: Math.round(between(state, settings.snackBudgetCents) * attendanceOf(state).prestige),
     complaints: noComplaints(),
   };
   // La visite commence toujours par les vestiaires, les moins chargés s'il y en a plusieurs.

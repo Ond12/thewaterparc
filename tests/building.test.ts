@@ -3,7 +3,7 @@ import { ATTRACTIONS, maxLevelOf, priceOf, resaleValueOf, SERVICES, statsOf, upg
 import type { GameEvent } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
 
-const START = 100_000;
+const START = 30_000;
 
 function start() {
   const session = GameSession.create(1);
@@ -24,18 +24,18 @@ describe("achat", () => {
     const { session, events, build, cash } = start();
     expect(build("straightSlide")).toEqual({ ok: true });
     expect(session.state.buildings).toEqual([{ id: 1, model: "straightSlide", level: 0 }]);
-    expect(cash()).toBe(START - 43_200);
-    expect(events).toEqual([{ type: "built", building: 1, model: "straightSlide", costCents: 43_200 }]);
+    expect(cash()).toBe(START - 21_600);
+    expect(events).toEqual([{ type: "built", building: 1, model: "straightSlide", costCents: 21_600 }]);
   });
 
   it("est possible avec exactement la somme, refusé avec un centime de moins", () => {
     const { session, events, build, cash } = start();
-    session.admin({ type: "setCash", cents: 43_199 });
+    session.admin({ type: "setCash", cents: 21_599 });
     expect(build("straightSlide")).toEqual({ ok: false, reason: "notEnoughCash" });
-    expect(cash()).toBe(43_199);
+    expect(cash()).toBe(21_599);
     expect(session.state.buildings).toEqual([]);
     expect(events).toEqual([]);
-    session.admin({ type: "setCash", cents: 43_200 });
+    session.admin({ type: "setCash", cents: 21_600 });
     expect(build("straightSlide")).toEqual({ ok: true });
     expect(cash()).toBe(0);
   });
@@ -67,7 +67,7 @@ describe("amélioration", () => {
       upgrade(1);
       return before - session.state.finance.cashCents;
     });
-    expect(costs).toEqual([28_800, 43_200, 57_600, 72_000, 90_000]);
+    expect(costs).toEqual([14_400, 21_600, 28_800, 36_000, 45_000]);
     expect(session.state.buildings[0]?.level).toBe(5);
     expect(GameSession.load(session.save()).state.buildings[0]?.level).toBe(5);
   });
@@ -111,7 +111,7 @@ describe("amélioration", () => {
   it("est refusée sans assez d'argent, ou pour un élément absent", () => {
     const { session, build, upgrade } = start();
     build("straightSlide");
-    session.admin({ type: "setCash", cents: 28_799 });
+    session.admin({ type: "setCash", cents: 14_399 });
     expect(upgrade(1)).toEqual({ ok: false, reason: "notEnoughCash" });
     expect(upgrade(9)).toEqual({ ok: false, reason: "unknownBuilding" });
     expect(session.state.buildings[0]?.level).toBe(0);
@@ -121,11 +121,12 @@ describe("amélioration", () => {
 describe("vente", () => {
   it("rend la moitié de l'achat et des améliorations", () => {
     const { session, build, upgrade, sell, cash } = start();
+    session.admin({ type: "setCash", cents: 100_000 });
     build("straightSlide");
     upgrade(1);
     const before = cash();
     expect(sell(1)).toEqual({ ok: true });
-    expect(cash() - before).toBe(36_000);
+    expect(cash() - before).toBe(18_000);
     expect(session.state.buildings).toEqual([]);
     expect(sell(1)).toEqual({ ok: false, reason: "unknownBuilding" });
   });
@@ -162,6 +163,14 @@ describe("aide pour rouvrir", () => {
 });
 
 describe("journée", () => {
+  it("peut commencer avec l'argent de départ : vestiaires, une attraction, et il reste de l'argent", () => {
+    const { session, build, cash } = start();
+    expect(build("changingRooms")).toEqual({ ok: true });
+    expect(build("paddlingPool")).toEqual({ ok: true });
+    expect(cash()).toBeGreaterThan(0);
+    expect(session.dispatch({ type: "startDay" })).toEqual({ ok: true });
+  });
+
   it("ne s'ouvre pas sans vestiaires", () => {
     const { session, build } = start();
     expect(session.dispatch({ type: "startDay" })).toEqual({ ok: false, reason: "noChangingRooms" });

@@ -1,5 +1,5 @@
 {
-  "startCashCents": 100000,
+  "startCashCents": 30000,
   "entryPriceCents": 100,
   "startSnackPriceCents": 50,
   "ticksPerDay": 1800,

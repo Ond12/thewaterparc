@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NEEDS, type ModelId } from "../src/core/catalog.ts";
+import { NEEDS, statsOf, type ModelId } from "../src/core/catalog.ts";
 import { GameSession } from "../src/core/session.ts";
 import { VARIABLES, type Variable } from "../src/core/state.ts";
 import { occupancyOf } from "../src/core/stats.ts";
@@ -8,7 +8,7 @@ import { expectedVisitors } from "../src/core/systems/visitors.ts";
 const TOILETS = 6;
 
 function openPark(...off: Variable[]) {
-  const session = GameSession.create(3, "easy");
+  const session = GameSession.create(3);
   session.admin({ type: "setCash", cents: 100_000_000 });
   const models: ModelId[] = ["changingRooms", "straightSlide", "wavePool", "lazyRiver", "tubeSlide", "toilets", "snackBar"];
   for (const model of models) session.dispatch({ type: "build", model });
@@ -88,11 +88,12 @@ it("files coupées : personne n'attend, et la capacité s'applique de nouveau un
 
   const crowded = openPark("queues");
   const using = () => occupancyOf(crowded.state).get(TOILETS)?.using ?? 0;
-  while (using() <= 8 && crowded.state.clock.phase === "open") crowded.advance(100);
-  expect(using()).toBeGreaterThan(8);
+  const { capacity } = statsOf("toilets", 0);
+  while (using() <= capacity && crowded.state.clock.phase === "open") crowded.advance(100);
+  expect(using()).toBeGreaterThan(capacity);
   set(crowded, "queues", true);
   crowded.advance(4_100);
-  expect(using()).toBeLessThanOrEqual(8);
+  expect(using()).toBeLessThanOrEqual(capacity);
 });
 
 it("prix du snack coupé : il ne fait renoncer personne", () => {
@@ -112,7 +113,7 @@ it("effet de la note coupé : la fréquentation ne suit plus la note", () => {
   set(session, "reputation", true);
   const { departures, ratingSum } = session.state.today;
   expect(Math.sign(expectedVisitors(session.state) - neutral)).toBe(Math.sign(ratingSum / departures - 3.5));
-  expect(neutral).toBe(121);
+  expect(neutral).toBe(72);
 });
 
 it("tout couper laisse la journée se terminer, et le réglage est sauvegardé", () => {
@@ -124,5 +125,5 @@ it("tout couper laisse la journée se terminer, et le réglage est sauvegardé",
 });
 
 it("une variable inconnue est refusée", () => {
-  expect(set(GameSession.create(1, "easy"), "toString" as Variable, false)).toEqual({ ok: false, reason: "unknownVariable" });
+  expect(set(GameSession.create(1), "toString" as Variable, false)).toEqual({ ok: false, reason: "unknownVariable" });
 });

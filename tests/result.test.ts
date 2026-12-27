@@ -28,7 +28,7 @@ it("vaut 0 sans aucune recette : les coûts ne sont pas payés", () => {
 });
 
 it("garde au moins 20 % des recettes quand les coûts sont trop élevés", () => {
-  const session = GameSession.create(3, "expert");
+  const session = GameSession.create(3);
   session.admin({ type: "setCash", cents: 100_000_000 });
   for (const model of ["changingRooms", "paddlingPool"] as const) session.dispatch({ type: "build", model });
   for (let i = 0; i < 30; i++) session.dispatch({ type: "build", model: "toilets" });
@@ -44,12 +44,11 @@ it("garde au moins 20 % des recettes quand les coûts sont trop élevés", () =>
   expect(session.state.finance.cashCents).toBeGreaterThan(0);
 });
 
-it("ne bouge plus le soir, même après un achat ou un changement de difficulté", () => {
+it("ne bouge plus le soir, même après un achat", () => {
   const session = openPark();
   session.admin({ type: "finishDay" });
   const result = resultOf(session.state.today);
   session.dispatch({ type: "build", model: "straightSlide" });
-  session.admin({ type: "setDifficulty", difficulty: "expert" });
   expect(resultOf(session.state.today)).toBe(result);
   expect(resultOf(GameSession.load(session.save()).state.today)).toBe(result);
   session.dispatch({ type: "startDay" });

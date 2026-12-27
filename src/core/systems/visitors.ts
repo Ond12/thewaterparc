@@ -1,7 +1,6 @@
 import balance from "../../catalog/balance.json" with { type: "json" };
 import settings from "../../catalog/visitors.json" with { type: "json" };
 import { isAttraction, NEEDS, prestigeOf, reliefOf, statsOf, useTicksOf, visitorsOf, type ModelId, type Need } from "../catalog.ts";
-import { factorsOf } from "../difficulty.ts";
 import { placeOf } from "../places.ts";
 import { nextRandom } from "../lib/random.ts";
 import { reputationFactorOf, reputationOf } from "../reputation.ts";
@@ -28,7 +27,6 @@ export type Attendance = {
   /** Note moyenne récente, ou null si le parc n'en a pas encore. */
   rating: number | null;
   reputationFactor: number;
-  difficultyFactor: number;
   expected: number;
 };
 
@@ -49,9 +47,8 @@ export function attendanceOf(state: DeepReadonly<GameState>): Attendance {
   const entryPriceCents = Math.round(balance.entryPriceCents * prestige);
   const rating = reputationOf(state.history);
   const reputationFactor = state.variables.reputation ? reputationFactorOf(rating) : 1;
-  const difficultyFactor = factorsOf(state.difficulty).visitors;
-  const expected = Math.round(base * reputationFactor * difficultyFactor);
-  return { attracted, base, prestige, entryPriceCents, rating, reputationFactor, difficultyFactor, expected };
+  const expected = Math.round(base * reputationFactor);
+  return { attracted, base, prestige, entryPriceCents, rating, reputationFactor, expected };
 }
 
 export const entryPriceOf = (state: DeepReadonly<GameState>): number => attendanceOf(state).entryPriceCents;
@@ -124,13 +121,12 @@ export function releaseVisitorsOf(state: GameState, building: number): void {
 }
 
 function feelNeeds(state: GameState, visitor: Visitor): void {
-  const speed = factorsOf(state.difficulty).needs;
   for (const need of NEEDS) {
     if (!state.variables[need]) {
       visitor.needs[need] = 0;
       continue;
     }
-    visitor.needs[need] = Math.min(100, visitor.needs[need] + settings.needPerTick[need] * speed);
+    visitor.needs[need] = Math.min(100, visitor.needs[need] + settings.needPerTick[need]);
     if (visitor.needs[need] >= settings.urgentNeed) {
       suffer(state, visitor, complaintFor(state, visitor, need), settings.urgentPenaltyPerTick);
     }

@@ -5,7 +5,7 @@ import { dailyCostsOf } from "../src/core/systems/finance.ts";
 import { attendanceOf } from "../src/core/systems/visitors.ts";
 
 function park(levels: Partial<Record<ModelId, number>>) {
-  const session = GameSession.create(3, "easy");
+  const session = GameSession.create(3);
   session.admin({ type: "setCash", cents: 1_000_000_000_000 });
   for (const [model, level] of Object.entries({ changingRooms: 0, ...levels })) {
     session.dispatch({ type: "build", model: model as ModelId });

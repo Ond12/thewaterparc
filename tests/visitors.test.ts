@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ATTRACTIONS, priceOf, statsOf, visitorsOf, type ModelId } from "../src/core/catalog.ts";
+import { ATTRACTIONS, isAttraction, priceOf, statsOf, visitorsOf, type ModelId } from "../src/core/catalog.ts";
 import type { DayReport } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
 import type { GameState } from "../src/core/state.ts";
@@ -10,7 +10,7 @@ const RICH = 100_000_000;
 const COMFORT: ModelId[] = ["paddlingPool", "straightSlide", "toilets", "snackBar", "deckchairs"];
 
 function park(models: ModelId[], seed = 3) {
-  const session = GameSession.create(seed, "easy");
+  const session = GameSession.create(seed);
   session.admin({ type: "setCash", cents: RICH });
   for (const model of ["changingRooms", ...models] as ModelId[]) session.dispatch({ type: "build", model });
   return session;
@@ -39,9 +39,9 @@ describe("arrivées", () => {
   it("dépendent des attractions, et un double n'attire personne de plus", () => {
     expect(expectedVisitors(park([]).state)).toBe(0);
     expect(expectedVisitors(park(["toilets"]).state)).toBe(0);
-    expect(expectedVisitors(park(["paddlingPool"]).state)).toBe(19);
-    expect(expectedVisitors(park(["paddlingPool", "paddlingPool"]).state)).toBe(19);
-    expect(expectedVisitors(park(["paddlingPool", "wavePool"]).state)).toBe(56);
+    expect(expectedVisitors(park(["paddlingPool"]).state)).toBe(12);
+    expect(expectedVisitors(park(["paddlingPool", "paddlingPool"]).state)).toBe(12);
+    expect(expectedVisitors(park(["paddlingPool", "wavePool"]).state)).toBe(34);
   });
 
   it("sont plus nombreuses pour une attraction plus chère, à niveau égal", () => {
@@ -56,14 +56,14 @@ describe("arrivées", () => {
       session.dispatch({ type: "upgrade", building: id });
       return expectedVisitors(session.state);
     };
-    expect(upgrade("toilets")).toBe(56);
-    expect(["paddlingPool", "wavePool", "wavePool", "wavePool"].map((model) => upgrade(model as ModelId))).toEqual([64, 80, 96, 112]);
+    expect(upgrade("toilets")).toBe(34);
+    expect(["paddlingPool", "wavePool", "wavePool", "wavePool"].map((model) => upgrade(model as ModelId))).toEqual([39, 48, 57, 67]);
   });
 
   it("un double compte avec son meilleur niveau", () => {
     const session = park(["paddlingPool", "paddlingPool"]);
     session.dispatch({ type: "upgrade", building: session.state.buildings.at(-1)!.id });
-    expect(expectedVisitors(session.state)).toBe(28);
+    expect(expectedVisitors(session.state)).toBe(17);
   });
 
   it("montent toujours à l'achat d'une attraction différente, même à côté d'attractions au maximum", () => {
@@ -77,14 +77,14 @@ describe("arrivées", () => {
       for (let i = 0; i < 3; i++) session.dispatch({ type: "upgrade", building: id });
       before = expectedVisitors(session.state);
     }
-    expect(before).toBe(464);
+    expect(before).toBe(278);
   });
 
   it("restent proches du nombre attendu", () => {
     for (const seed of [1, 2, 3]) {
       const { visitors } = playDay(park(COMFORT, seed));
-      expect(visitors).toBeGreaterThan(32);
-      expect(visitors).toBeLessThan(53);
+      expect(visitors).toBeGreaterThan(18);
+      expect(visitors).toBeLessThan(34);
     }
   });
 
@@ -102,6 +102,10 @@ describe("arrivées", () => {
 describe("files et places", () => {
   it("ne dépassent jamais la capacité, et servent dans l'ordre d'arrivée", () => {
     const session = park(["straightSlide", "wavePool", "lazyRiver", "tubeSlide", "toilets"]);
+    // Les attractions au niveau 3 attirent assez de monde pour créer des files.
+    for (const { id, model } of session.state.buildings.filter(({ model }) => isAttraction(model))) {
+      for (let i = 0; i < 3; i++) expect(session.dispatch({ type: "upgrade", building: id }), model).toEqual({ ok: true });
+    }
     session.dispatch({ type: "startDay" });
     let queued = 0;
     let previous = new Map<number, number[]>();
@@ -176,7 +180,7 @@ describe("besoins", () => {
     });
     const visitor = () => tired.state.visitors[0]!;
     tired.advance(1_000);
-    expect(visitor().needs.hygiene).toBeCloseTo(91);
+    expect(visitor().needs.hygiene).toBeCloseTo(91.2);
     expect(visitor().activity).toMatchObject({ kind: "walking", building: 2 });
     expect(visitor().complaints.hygiene).toBe(10);
     tired.advance(13_000);

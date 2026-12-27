@@ -1,5 +1,4 @@
 import { isModelId, maxLevelOf, type ModelId } from "./catalog.ts";
-import { isDifficulty, type Difficulty } from "./difficulty.ts";
 import type { Emit } from "./events.ts";
 import { VARIABLES, SPEEDS, type GameState, type Speed, type Variable } from "./state.ts";
 import { build, hasChangingRooms, sell, upgrade } from "./systems/building.ts";
@@ -20,8 +19,7 @@ export type Command =
 export type AdminCommand =
   | { type: "setCash"; cents: number }
   | { type: "finishDay" }
-  | { type: "setVariable"; variable: Variable; on: boolean }
-  | { type: "setDifficulty"; difficulty: Difficulty };
+  | { type: "setVariable"; variable: Variable; on: boolean };
 
 export type RefusalReason =
   | "alreadyOpen"
@@ -33,8 +31,7 @@ export type RefusalReason =
   | "unknownBuilding"
   | "maxLevel"
   | "notEnoughCash"
-  | "unknownVariable"
-  | "unknownDifficulty";
+  | "unknownVariable";
 export type Result = { ok: true } | { ok: false; reason: RefusalReason };
 
 const OK: Result = { ok: true };
@@ -77,10 +74,6 @@ export function applyAdminCommand(state: GameState, command: AdminCommand, tick:
     case "setVariable":
       if (!VARIABLES.includes(command.variable)) return result(false, "unknownVariable");
       setVariable(state, command.variable, command.on);
-      return OK;
-    case "setDifficulty":
-      if (!isDifficulty(command.difficulty)) return result(false, "unknownDifficulty");
-      state.difficulty = command.difficulty;
       return OK;
   }
 }

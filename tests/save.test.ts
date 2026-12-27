@@ -13,7 +13,7 @@ const problemOf = (text: string) => {
 };
 
 function midDay() {
-  const session = GameSession.create(7, "easy");
+  const session = GameSession.create(7);
   session.dispatch({ type: "build", model: "changingRooms" });
   session.dispatch({ type: "build", model: "straightSlide" });
   session.dispatch({ type: "upgrade", building: 2 });
@@ -33,7 +33,7 @@ describe("sauvegarde", () => {
   });
 
   it("accepte chaque phase de la journée", () => {
-    const session = GameSession.create(7, "easy");
+    const session = GameSession.create(7);
     expect(problemOf(session.save())).toBeNull();
     session.dispatch({ type: "build", model: "changingRooms" });
     session.dispatch({ type: "startDay" });
@@ -69,7 +69,7 @@ describe("sauvegarde", () => {
     const old =
       '{"version":1,"seed":1,"rng":1,"clock":{"day":2,"tick":64,"phase":"open","speed":4},"finance":{"cashCents":-50000,"entryPriceCents":2550}}';
     const { state } = GameSession.load(old);
-    expect(state).toMatchObject({ version: 16, difficulty: "normal", buildings: [], nextBuildingId: 1, visitors: [] });
+    expect(state).toMatchObject({ version: 17, buildings: [], nextBuildingId: 1, visitors: [] });
     expect(state.clock.day).toBe(2);
     expect(state.finance).toEqual({ cashCents: 0, snackPriceCents: 50 });
   });
@@ -84,7 +84,7 @@ describe("sauvegarde", () => {
   });
 
   it("reprend une partie de la version 3 avec toutes les variables activées", () => {
-    const { variables, difficulty: _, ...old } = midDay().state;
+    const { variables, ...old } = midDay().state;
     const { state } = GameSession.load(JSON.stringify({ ...old, version: 3 }));
     expect(state.variables).toEqual(variables);
     const smaller = old.visitors.map((visitor) => ({ ...visitor, snackBudgetCents: Math.round(visitor.snackBudgetCents / 10) }));
@@ -97,6 +97,13 @@ describe("sauvegarde", () => {
     const loaded = GameSession.load(JSON.stringify({ ...state, version: 10, variables }));
     expect(loaded.state.variables).toEqual({ ...variables, reputation: true });
     expect(problemOf(JSON.stringify({ ...state, version: 10, variables: null }))).toBe("invalid");
+  });
+
+  it("reprend une partie de la version 16, quelle que soit sa difficulté", () => {
+    const { state } = midDay();
+    for (const difficulty of ["easy", "expert"]) {
+      expect(GameSession.load(JSON.stringify({ ...state, version: 16, difficulty })).state).toEqual(state);
+    }
   });
 
   it("réduit les montants d'une partie de la version 14, sans toucher au parc", () => {

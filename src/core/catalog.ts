@@ -85,7 +85,7 @@ export function statsOf(model: ModelId, level: number): { capacity: number; dail
   };
 }
 
-/** Visiteurs attirés par jour, avant les effets du prix, de la note et de la difficulté. */
+/** Visiteurs attirés par jour, avant l'effet de la note. */
 export const visitorsOf = (model: ModelId, level: number): number =>
   ((models[model].visitors ?? 0) * rates(level).visitorsPercent) / 100;
 

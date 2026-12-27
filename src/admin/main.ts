@@ -14,7 +14,6 @@ import {
   visitorsOf,
   type ModelId,
 } from "../core/catalog.ts";
-import { dailyCostOf, DIFFICULTIES, type Difficulty } from "../core/difficulty.ts";
 import { latestReportOf, reportOf, worstPlaceOf } from "../core/places.ts";
 import type { Result } from "../core/commands.ts";
 import { isSeed } from "../core/lib/random.ts";
@@ -30,7 +29,6 @@ import {
   describeActivity,
   describeEvent,
   describeReputation,
-  difficulties,
   formatEuros,
   formatMoneyShort as formatMoney,
   formatRating,
@@ -120,11 +118,9 @@ function render(): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]")) {
     button.setAttribute("aria-pressed", String(Number(button.dataset.speed) === clock.speed));
   }
-  el<HTMLSelectElement>("difficulty").value = session.state.difficulty;
   setText("daily-cost", formatMoney(dailyCostsOf(session.state)));
   setText("snack-price", formatMoney(finance.snackPriceCents));
   setText("present", String(session.state.visitors.length));
-  renderShop();
   renderPark();
   renderOccupancy();
   renderPlaces();
@@ -144,11 +140,11 @@ const entryPriceAfter = (id: number) =>
     ),
   });
 
-/** Les centimes ne comptent plus dès 1 000 €. */
+/** Les centimes ne comptent plus dès 100 €. */
 const formatDaily = (cents: number) => `${cents < 10_000 ? formatMoney(cents) : formatEuros(cents)}/j`;
 
 const describeStats = (model: ModelId, level: number) => {
-  const dailyCost = dailyCostOf(session.state.difficulty, model, level);
+  const dailyCost = statsOf(model, level).dailyCostCents;
   return `${statsOf(model, level).capacity} places · ${formatDaily(dailyCost)}`;
 };
 
@@ -204,23 +200,13 @@ function markOwned(): void {
 }
 
 let shownPark = "";
-let shownShop: Difficulty | null = null;
 let shownParameters = "";
 
-/** Les coûts affichés dans la boutique dépendent de la difficulté. */
-function renderShop(): void {
-  const { difficulty } = session.state;
-  if (difficulty === shownShop) return;
-  shownShop = difficulty;
-  fillShop("shop-attractions", ATTRACTIONS);
-  fillShop("shop-services", SERVICES);
-}
-
 function renderParameters(): void {
-  const { buildings, difficulty, history, variables: switches } = session.state;
+  const { buildings, history, variables: switches } = session.state;
   const panel = el("panel-parameters");
   if (panel.hidden) return;
-  const signature = JSON.stringify([buildings, difficulty, switches.reputation, history.length, gameNumber]);
+  const signature = JSON.stringify([buildings, switches.reputation, history.length, gameNumber]);
   if (signature === shownParameters) return;
   shownParameters = signature;
   panel.replaceChildren(...parameterSections(session.state));
@@ -228,8 +214,8 @@ function renderParameters(): void {
 
 /** Appelé à chaque image : la liste n'est refaite que si le parc a changé. */
 function renderPark(): void {
-  const { buildings, difficulty } = session.state;
-  const signature = JSON.stringify([gameNumber, buildings, difficulty]);
+  const { buildings } = session.state;
+  const signature = JSON.stringify([gameNumber, buildings]);
   if (signature === shownPark) return;
   shownPark = signature;
 
@@ -246,7 +232,7 @@ function renderPark(): void {
       details =
         level < TOP_LEVEL
           ? `Niv. ${level + 1} : ${describeStats(model, level + 1)}`
-          : `Niv. ${level + 1} : ${formatDaily(dailyCostOf(difficulty, model, level + 1))} · entrée +${formatMoney(entryPriceAfter(id) - entryPriceOf(session.state))}`;
+          : `Niv. ${level + 1} : ${formatDaily(statsOf(model, level + 1).dailyCostCents)} · entrée +${formatMoney(entryPriceAfter(id) - entryPriceOf(session.state))}`;
       buttons.unshift(
         button(`upgrade-${id}`, `Améliorer ${formatMoney(price)}`, `Améliorer ${models[model]} n° ${id}`, () =>
           report(
@@ -594,11 +580,6 @@ onAmount("cash-form", "cash-input", (cents) =>
   report(session.admin({ type: "setCash", cents }), "Trésorerie modifiée."),
 );
 
-const difficultyChoice = el<HTMLSelectElement>("difficulty");
-difficultyChoice.addEventListener("change", () => {
-  const difficulty = difficultyChoice.value as Difficulty;
-  report(session.admin({ type: "setDifficulty", difficulty }), `Difficulté : ${difficulties[difficulty]}.`);
-});
 
 const tabs = [...document.querySelectorAll<HTMLButtonElement>("[role=tab]")];
 function openTab(tab: HTMLButtonElement): void {
@@ -627,7 +608,7 @@ el("new-form").addEventListener("submit", (event) => {
   if (!isSeed(seed)) return say("La graine est un nombre entier entre 0 et 4294967295.");
   el("log").replaceChildren();
   el("log-empty").hidden = false;
-  use(GameSession.create(seed, session.state.difficulty));
+  use(GameSession.create(seed));
   store();
   say("Nouvelle partie.");
 });
@@ -663,7 +644,8 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) store();
 });
 
-el("difficulty").append(...DIFFICULTIES.map((key) => new Option(difficulties[key], key)));
+fillShop("shop-attractions", ATTRACTIONS);
+fillShop("shop-services", SERVICES);
 prepareVisitors();
 prepareVariables();
 prepareHistory();

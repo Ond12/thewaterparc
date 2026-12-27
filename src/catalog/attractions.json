@@ -1,8 +1,8 @@
 {
   "paddlingPool": {
-    "priceCents": 30000,
-    "dailyCostCents": 450,
-    "visitors": 27.5,
+    "priceCents": 36000,
+    "dailyCostCents": 900,
+    "visitors": 16.5,
     "capacity": 7,
     "useTicks": 80,
     "relief": {
@@ -10,9 +10,9 @@
     }
   },
   "smallPool": {
-    "priceCents": 37500,
-    "dailyCostCents": 560,
-    "visitors": 28.75,
+    "priceCents": 45000,
+    "dailyCostCents": 1120,
+    "visitors": 17.25,
     "capacity": 8,
     "useTicks": 80,
     "relief": {
@@ -20,9 +20,9 @@
     }
   },
   "largePool": {
-    "priceCents": 45000,
-    "dailyCostCents": 680,
-    "visitors": 30,
+    "priceCents": 54000,
+    "dailyCostCents": 1360,
+    "visitors": 18,
     "capacity": 12,
     "useTicks": 100,
     "relief": {
@@ -30,9 +30,9 @@
     }
   },
   "sportsPool": {
-    "priceCents": 52500,
-    "dailyCostCents": 790,
-    "visitors": 31.25,
+    "priceCents": 63000,
+    "dailyCostCents": 1580,
+    "visitors": 18.75,
     "capacity": 10,
     "useTicks": 100,
     "relief": {
@@ -40,9 +40,9 @@
     }
   },
   "straightSlide": {
-    "priceCents": 60000,
-    "dailyCostCents": 900,
-    "visitors": 32.5,
+    "priceCents": 72000,
+    "dailyCostCents": 1800,
+    "visitors": 19.5,
     "capacity": 5,
     "useTicks": 50,
     "relief": {
@@ -50,9 +50,9 @@
     }
   },
   "lazyRiver": {
-    "priceCents": 112500,
-    "dailyCostCents": 1350,
-    "visitors": 40,
+    "priceCents": 135000,
+    "dailyCostCents": 2700,
+    "visitors": 24,
     "capacity": 16,
     "useTicks": 120,
     "relief": {
@@ -61,9 +61,9 @@
     }
   },
   "tubeSlide": {
-    "priceCents": 135000,
-    "dailyCostCents": 1800,
-    "visitors": 47.5,
+    "priceCents": 162000,
+    "dailyCostCents": 3600,
+    "visitors": 28.5,
     "capacity": 8,
     "useTicks": 80,
     "relief": {
@@ -71,9 +71,9 @@
     }
   },
   "wavePool": {
-    "priceCents": 187500,
-    "dailyCostCents": 2700,
-    "visitors": 52.5,
+    "priceCents": 225000,
+    "dailyCostCents": 5400,
+    "visitors": 31.5,
     "capacity": 25,
     "useTicks": 120,
     "relief": {

@@ -12,7 +12,6 @@ import {
   visitorsOf,
   type ModelId,
 } from "../core/catalog.ts";
-import { dailyCostOf, type Difficulty } from "../core/difficulty.ts";
 import { latestReportOf } from "../core/places.ts";
 import type { Result } from "../core/commands.ts";
 import { isSeed } from "../core/lib/random.ts";
@@ -23,8 +22,6 @@ import { averageRatingOf, occupancyOf, summarizeVisitors } from "../core/stats.t
 import { entryPriceOf, expectedVisitors } from "../core/systems/visitors.ts";
 import {
   describeEvent,
-  difficulties,
-  findDifficulty,
   findModel,
   findVariable,
   formatMoney,
@@ -60,7 +57,6 @@ const HELP = `Commandes :
   variables         voir les variables des visiteurs (test)
   activer <nom>     remettre une variable, par exemple : activer faim
   desactiver <nom>  couper une variable
-  difficulte <nom>  facile, normal, difficile, très difficile ou expert (test)
   argent <euros>    fixer la trésorerie (test)
   sauver <nom>      enregistrer la partie dans un fichier
   charger <nom>     reprendre une partie
@@ -134,11 +130,6 @@ export class TestConsole {
         const result = this.#session.admin({ type: "setVariable", variable, on: name === "activer" });
         return result.ok ? this.#variables() : refusals[result.reason];
       }
-      case "difficulte":
-      case "difficulté":
-        return this.#report(
-          this.#session.admin({ type: "setDifficulty", difficulty: findDifficulty(arg) as Difficulty }),
-        );
       case "details":
       case "détails": {
         const building = this.#session.state.buildings.find(({ id }) => id === Number(arg));
@@ -173,13 +164,13 @@ export class TestConsole {
     const { clock, finance } = this.#session.state;
     const speed = clock.speed === 0 ? "pause" : `vitesse x${clock.speed}`;
     return [
-      `Jour ${clock.day} · ${phases[clock.phase]} · ${formatTicks(clock.tick)} sur ${formatTicks(TICKS_PER_DAY)} · ${speed} · ${difficulties[this.#session.state.difficulty]}`,
+      `Jour ${clock.day} · ${phases[clock.phase]} · ${formatTicks(clock.tick)} sur ${formatTicks(TICKS_PER_DAY)} · ${speed}`,
       `Trésorerie ${formatMoney(finance.cashCents)} · entrée ${formatMoney(entryPriceOf(this.#session.state))} · snack ${formatMoney(finance.snackPriceCents)}`,
     ].join("\n");
   }
 
   #stats(model: ModelId, level: number): string {
-    const dailyCost = dailyCostOf(this.#session.state.difficulty, model, level);
+    const dailyCost = statsOf(model, level).dailyCostCents;
     const attracted = isAttraction(model) ? ` · attire ${Math.round(visitorsOf(model, level))} visiteurs` : "";
     return `${statsOf(model, level).capacity} places · ${formatMoney(dailyCost)} par jour${attracted}`;
   }
@@ -262,7 +253,7 @@ export class TestConsole {
   #restart(arg: string): string {
     const seed = arg === "" ? 1 : Number(arg);
     if (!isSeed(seed)) return "La graine est un nombre entier entre 0 et 4294967295.";
-    this.#session = this.#listen(GameSession.create(seed, this.#session.state.difficulty));
+    this.#session = this.#listen(GameSession.create(seed));
     return this.#status();
   }
 }

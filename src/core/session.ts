@@ -5,7 +5,6 @@ import {
   type Command,
   type Result,
 } from "./commands.ts";
-import type { Difficulty } from "./difficulty.ts";
 import type { GameEvent } from "./events.ts";
 import { deserialize, serialize } from "./save.ts";
 import { createState, TICK_MS, type DeepReadonly, type GameState } from "./state.ts";
@@ -25,8 +24,8 @@ export class GameSession {
     this.#state = state;
   }
 
-  static create(seed: number, difficulty?: Difficulty): GameSession {
-    return new GameSession(createState(seed, difficulty));
+  static create(seed: number): GameSession {
+    return new GameSession(createState(seed));
   }
 
   /** Lève une `SaveError` si le texte n'est pas une partie valide. */

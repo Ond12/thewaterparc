@@ -141,7 +141,6 @@ table { width: 100%; min-width: 600px; border-collapse: collapse; font-variant-n
 #panel-parameters :is(th, td):nth-child(2) { text-align: right; }
 #panel-parameters :is(th, td):last-child { padding-right: 0; }
 #panel-parameters td:last-child:not(:nth-child(2)) { white-space: nowrap; }
-#difficulty { min-height: 26px; padding-block: 0; }
 th, td { padding: 3px 12px 3px 0; border-bottom: 1px solid var(--line); text-align: right; }
 th { font-size: 13px; color: var(--soft); font-weight: 600; }
 th:nth-child(-n+2), td:nth-child(-n+2) { text-align: left; }
@@ -153,5 +152,4 @@ th:nth-child(-n+2), td:nth-child(-n+2) { text-align: left; }
   .variable { min-height: 44px; }
   .variable input { min-height: 0; }
   .place summary { display: list-item; padding-block: 11px; }
-  #difficulty { min-height: 44px; }
 }

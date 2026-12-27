@@ -6,7 +6,7 @@ import { TICKS_PER_DAY, type Speed } from "../src/core/state.ts";
 const DAY_MS = 180_000;
 
 function openPark() {
-  const session = GameSession.create(42, "easy");
+  const session = GameSession.create(42);
   const events: GameEvent[] = [];
   session.dispatch({ type: "build", model: "changingRooms" });
   session.on((event) => events.push(event));
@@ -16,7 +16,7 @@ function openPark() {
 
 describe("nouvelle partie", () => {
   it("commence au jour 1, parc fermé, avec 1 000 €", () => {
-    const { clock, finance } = GameSession.create(42, "easy").state;
+    const { clock, finance } = GameSession.create(42).state;
     expect(clock).toEqual({ day: 1, tick: 0, phase: "preparation", speed: 1 });
     expect(finance).toEqual({ cashCents: 100_000, snackPriceCents: 50 });
   });
@@ -28,7 +28,7 @@ describe("nouvelle partie", () => {
 
 describe("horloge", () => {
   it("n'avance pas tant que le parc est fermé", () => {
-    const session = GameSession.create(42, "easy");
+    const session = GameSession.create(42);
     session.advance(DAY_MS);
     expect(session.state.clock.tick).toBe(0);
   });
@@ -43,7 +43,7 @@ describe("horloge", () => {
       { type: "dayStarted", day: 1 },
       {
         type: "dayEnded",
-        report: { day: 1, visitors: 0, averageRating: null, mainComplaint: null, incomeCents: 0, dailyCostCents: 0, fullCostCents: 180 },
+        report: { day: 1, visitors: 0, averageRating: null, mainComplaint: null, incomeCents: 0, dailyCostCents: 0, fullCostCents: 360 },
       },
     ]);
   });
@@ -129,7 +129,7 @@ describe("commandes d'administration", () => {
 
 describe("événements", () => {
   it("arrivent quand l'état est à jour, et l'écoute peut s'arrêter", () => {
-    const session = GameSession.create(42, "easy");
+    const session = GameSession.create(42);
     session.dispatch({ type: "build", model: "changingRooms" });
     const phases: string[] = [];
     const stop = session.on(() => phases.push(session.state.clock.phase));

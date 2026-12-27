@@ -1,5 +1,4 @@
 import { isModelId, maxLevelOf, MIN_LEVEL, NEEDS } from "./catalog.ts";
-import { DEFAULT_DIFFICULTY, isDifficulty } from "./difficulty.ts";
 import { recordOf } from "./history.ts";
 import { isSeed } from "./lib/random.ts";
 import { resultOf } from "./stats.ts";
@@ -43,7 +42,8 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
     current = { ...current, version: 3, finance, visitors: [], nextVisitorId: 1, today: emptyDay() };
   }
   if (current.version === 3) current = { ...current, version: 4, variables: allVariablesOn() };
-  if (current.version === 4) current = { ...current, version: 5, difficulty: DEFAULT_DIFFICULTY };
+  // Les versions 5 à 16 gardaient une difficulté : elle est retirée plus bas.
+  if (current.version === 4) current = { ...current, version: 5 };
   if (current.version === 5) current = { ...current, version: 6, yesterday: null };
   if (current.version === 6) {
     const unknownCost = (day: unknown) => (isRecord(day) ? { ...day, dailyCostCents: null } : day);
@@ -69,6 +69,8 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
   if (current.version === 14) current = { ...withSmallerAmounts(current), version: 15 };
   // La version 16 ajoute trois bassins : rien à convertir.
   if (current.version === 15) current = { ...current, version: 16 };
+  // Depuis la version 17, il n'y a plus qu'une difficulté, celle du catalogue.
+  if (current.version === 16) current = { ...withoutDifficulty(current), version: 17 };
   return current;
 }
 
@@ -100,6 +102,11 @@ function withSmallerAmounts(data: Record<string, unknown>): Record<string, unkno
     history: Array.isArray(history) ? history.map((day) => change(day, { resultCents: 20 })) : history,
     visitors: Array.isArray(visitors) ? visitors.map((visitor) => change(visitor, { snackBudgetCents: 10 })) : visitors,
   };
+}
+
+function withoutDifficulty(data: Record<string, unknown>): Record<string, unknown> {
+  const { difficulty: _, ...others } = data;
+  return others;
 }
 
 function withoutDebt(finance: unknown): unknown {
@@ -140,7 +147,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isGameState(data: Record<string, unknown>): data is GameState {
   const { version, seed, rng, clock, finance, buildings, nextBuildingId, visitors, nextVisitorId, today, variables } = data;
-  if (version !== SAVE_VERSION || !isDifficulty(data.difficulty) || !isSeed(seed) || !isSeed(rng)) return false;
+  if (version !== SAVE_VERSION || !isSeed(seed) || !isSeed(rng)) return false;
   if (!isRecord(clock) || !isRecord(finance)) return false;
   const { day, tick, phase, speed } = clock;
   if (!Number.isSafeInteger(day) || (day as number) < 1) return false;

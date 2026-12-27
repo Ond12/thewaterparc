@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TestConsole } from "../src/cli/console.ts";
-import { statsOf, type ModelId } from "../src/core/catalog.ts";
+import { isAttraction, statsOf, type ModelId } from "../src/core/catalog.ts";
 import { latestReportOf, reportOf, worstPlaceOf } from "../src/core/places.ts";
 import { GameSession } from "../src/core/session.ts";
 import { occupancyOf } from "../src/core/stats.ts";
@@ -8,7 +8,7 @@ import { occupancyOf } from "../src/core/stats.ts";
 const BIG: ModelId[] = ["changingRooms", "paddlingPool", "straightSlide", "lazyRiver", "tubeSlide", "wavePool", "toilets", "snackBar"];
 
 function open(models: ModelId[]) {
-  const session = GameSession.create(3, "easy");
+  const session = GameSession.create(3);
   session.admin({ type: "setCash", cents: 100_000_000 });
   for (const model of models) session.dispatch({ type: "build", model });
   session.dispatch({ type: "startDay" });
@@ -65,6 +65,10 @@ describe("mesures d'un élément", () => {
 describe("points bloquants", () => {
   it("désignent l'élément où l'on attend le plus, et disparaissent une fois la place ajoutée", () => {
     const session = open(BIG);
+    // Des attractions au niveau 3 remplissent le parc sans agrandir les services.
+    for (const { id, model } of session.state.buildings.filter(({ model }) => isAttraction(model))) {
+      for (let i = 0; i < 3; i++) expect(session.dispatch({ type: "upgrade", building: id }), model).toEqual({ ok: true });
+    }
     session.admin({ type: "finishDay" });
     const worst = worstPlaceOf(session.state)!;
     expect(worst.building.model).toBe("snackBar");

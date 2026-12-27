@@ -5,7 +5,7 @@ import { entryPriceOf, expectedVisitors } from "../src/core/systems/visitors.ts"
 import { trendsOf } from "../src/core/trends.ts";
 
 function playedDay() {
-  const session = GameSession.create(3, "easy");
+  const session = GameSession.create(3);
   for (const model of ["changingRooms", "paddlingPool", "straightSlide"] as const) session.dispatch({ type: "build", model });
   session.dispatch({ type: "startDay" });
   session.admin({ type: "finishDay" });
@@ -23,7 +23,7 @@ it("compare le jour à la veille, et la note seulement après un premier départ
   const first = session.state.today;
   session.dispatch({ type: "startDay" });
   expect(session.state.yesterday).toEqual(first);
-  expect(trendsOf(session.state).visitors).toEqual({ today: 37, yesterday: first.arrivals });
+  expect(trendsOf(session.state).visitors).toEqual({ today: 19, yesterday: first.arrivals });
   expect(trendsOf(session.state).rating).toBeNull();
   session.admin({ type: "finishDay" });
   const { today } = session.state;

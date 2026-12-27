@@ -2,12 +2,11 @@ import thresholds from "../catalog/analysis.json" with { type: "json" };
 import balance from "../catalog/balance.json" with { type: "json" };
 import settings from "../catalog/visitors.json" with { type: "json" };
 import { ATTRACTIONS, MIN_LEVEL, NEEDS, prestigeOf, priceOf, reliefOf, SERVICES, statsOf, TOP_LEVEL, useTicksOf, visitorsOf, type ModelId } from "../core/catalog.ts";
-import { dailyCostOf, DIFFICULTIES, factorsOf } from "../core/difficulty.ts";
 import { reputationFactorOf } from "../core/reputation.ts";
 import { TICK_MS, type DeepReadonly, type GameState } from "../core/state.ts";
 import { cappedCostsOf, dailyCostsOf } from "../core/systems/finance.ts";
 import { attendanceOf } from "../core/systems/visitors.ts";
-import { difficulties, formatFactor, formatMoneyShort as formatMoney, models, needs, placeStatuses } from "../text/fr.ts";
+import { formatFactor, formatMoneyShort as formatMoney, models, needs, placeStatuses } from "../text/fr.ts";
 
 type Row = [label: string, ...values: string[]];
 
@@ -45,7 +44,7 @@ function table(title: string, head: string[], rows: Row[], note?: string): HTMLE
 }
 
 function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
-  const { attracted, base, prestige, entryPriceCents, rating, reputationFactor, difficultyFactor, expected } = attendanceOf(state);
+  const { attracted, base, prestige, entryPriceCents, rating, reputationFactor, expected } = attendanceOf(state);
   const income = expected * entryPriceCents;
   const fullCosts = dailyCostsOf(state);
   const costs = cappedCostsOf(fullCosts, income);
@@ -61,11 +60,10 @@ function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
     [
       ["Visiteurs attirés", attracted.map(({ model, visitors }) => `${models[model]} ${number(visitors)}`).join(" + ") || "aucune attraction", number(base)],
       ["Effet de la note", ratingDetail, `× ${number(reputationFactor)}`],
-      ["Effet de la difficulté", difficulties[state.difficulty], `× ${number(difficultyFactor)}`],
-      ["Visiteurs attendus", `${number(base)} × ${number(reputationFactor)} × ${number(difficultyFactor)}`, number(expected)],
+      ["Visiteurs attendus", `${number(base)} × ${number(reputationFactor)}`, number(expected)],
       ["Prix d'entrée", `${formatMoney(balance.entryPriceCents)} × prestige ${formatFactor(prestige)}`, formatMoney(entryPriceCents)],
       ["Entrées prévues", `${number(expected)} × ${formatMoney(entryPriceCents)}`, formatMoney(income)],
-      ["Coûts du jour", `coûts du parc × ${number(factorsOf(state.difficulty).dailyCosts)}`, `− ${formatMoney(fullCosts)}`],
+      ["Coûts du jour", "somme des installations", `− ${formatMoney(fullCosts)}`],
       ["Coûts payés", `au plus ${balance.maxCostPercent} % des recettes`, `− ${formatMoney(costs)}`],
       ["Gain prévu", "par jour, sans compter le snack", formatMoney(income - costs)],
     ],
@@ -73,7 +71,7 @@ function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
   );
 }
 
-function catalogTable(state: DeepReadonly<GameState>): HTMLElement {
+function catalogTable(): HTMLElement {
   const describeRelief = (model: ModelId) =>
     NEEDS.flatMap((need) => {
       const value = reliefOf(model)[need];
@@ -85,12 +83,11 @@ function catalogTable(state: DeepReadonly<GameState>): HTMLElement {
     [...ATTRACTIONS, ...SERVICES].map((model) => [
       models[model],
       formatMoney(priceOf(model)),
-      formatMoney(dailyCostOf(state.difficulty, model, MIN_LEVEL)),
+      formatMoney(statsOf(model, MIN_LEVEL).dailyCostCents),
       String(statsOf(model, MIN_LEVEL).capacity),
       seconds(useTicksOf(model)),
       describeRelief(model),
     ]),
-    `Coûts par jour affichés pour la difficulté « ${difficulties[state.difficulty]} ».`,
   );
   section.className = "double";
   return section;
@@ -100,16 +97,7 @@ function catalogTable(state: DeepReadonly<GameState>): HTMLElement {
 export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[] {
   return [
     liveCalculation(state),
-    catalogTable(state),
-    table(
-      "Niveaux de difficulté",
-      ["Niveau", "Visiteurs", "Coûts par jour", "Montée des besoins"],
-      DIFFICULTIES.map((key) => {
-        const { visitors, dailyCosts, needs: speed } = factorsOf(key);
-        const name = key === state.difficulty ? `${difficulties[key]} (choisi)` : difficulties[key];
-        return [name, `× ${number(visitors)}`, `× ${number(dailyCosts)}`, `× ${number(speed)}`];
-      }),
-    ),
+    catalogTable(),
     table(
       "Améliorations et vente",
       ["Niveau", "Prix", "Places", "Coût par jour", "Visiteurs"],
@@ -151,9 +139,8 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
       NEEDS.map((need) => [
         needs[need],
         range(settings.startNeeds[need], number),
-        perSecond(settings.needPerTick[need] * factorsOf(state.difficulty).needs),
+        perSecond(settings.needPerTick[need]),
       ]),
-      `Montée affichée pour la difficulté « ${difficulties[state.difficulty]} ».`,
     ),
     table(
       "Satisfaction, de 0 à 100",

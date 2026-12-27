@@ -40,10 +40,10 @@
     ]
   },
   "needPerTick": {
-    "fun": 0.14,
-    "hunger": 0.12,
-    "rest": 0.09,
-    "hygiene": 0.1
+    "fun": 0.168,
+    "hunger": 0.144,
+    "rest": 0.108,
+    "hygiene": 0.12
   },
   "repeatFactor": 0.5,
   "calmNeed": 25,

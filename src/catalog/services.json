@@ -1,6 +1,6 @@
 {
   "deckchairs": {
-    "priceCents": 2500,
+    "priceCents": 3000,
     "dailyCostCents": 0,
     "capacity": 5,
     "useTicks": 120,
@@ -9,8 +9,8 @@
     }
   },
   "toilets": {
-    "priceCents": 7500,
-    "dailyCostCents": 135,
+    "priceCents": 9000,
+    "dailyCostCents": 270,
     "capacity": 4,
     "useTicks": 40,
     "relief": {
@@ -18,15 +18,15 @@
     }
   },
   "changingRooms": {
-    "priceCents": 15000,
-    "dailyCostCents": 225,
+    "priceCents": 18000,
+    "dailyCostCents": 450,
     "capacity": 15,
     "useTicks": 40,
     "relief": {}
   },
   "snackBar": {
-    "priceCents": 15000,
-    "dailyCostCents": 270,
+    "priceCents": 18000,
+    "dailyCostCents": 540,
     "capacity": 5,
     "useTicks": 60,
     "relief": {

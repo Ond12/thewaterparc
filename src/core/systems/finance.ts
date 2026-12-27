@@ -1,5 +1,5 @@
 import balance from "../../catalog/balance.json" with { type: "json" };
-import { dailyCostOf } from "../difficulty.ts";
+import { statsOf } from "../catalog.ts";
 import type { DeepReadonly, GameState } from "../state.ts";
 import { incomeOf } from "../stats.ts";
 
@@ -43,8 +43,8 @@ export function earn(state: GameState, cents: number): void {
 }
 
 /** Coûts prévus, avant leur limite. */
-export const dailyCostsOf = ({ buildings, difficulty }: DeepReadonly<GameState>): number =>
-  buildings.reduce((sum, { model, level }) => sum + dailyCostOf(difficulty, model, level), 0);
+export const dailyCostsOf = ({ buildings }: DeepReadonly<GameState>): number =>
+  buildings.reduce((sum, { model, level }) => sum + statsOf(model, level).dailyCostCents, 0);
 
 /** Les coûts ne prennent jamais plus qu'une part des recettes : une journée ne peut pas faire perdre d'argent. */
 export const cappedCostsOf = (costCents: number, incomeCents: number): number =>

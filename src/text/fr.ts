@@ -185,6 +185,9 @@ export const complaints: Record<Complaint, string> = {
   breakdown: "une attraction en panne",
 };
 
+/** La même chose en un mot, pour un tableau serré. */
+export const complaintNames: Record<Complaint, string> = { ...needs, queue: "Attente", dirt: "Saleté", breakdown: "Pannes" };
+
 export const formatRating = (rating: number | null): string =>
   rating === null ? "aucune note" : `${rating.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} sur 5`;
 
@@ -279,6 +282,20 @@ export function describeDebuff(debuff: Debuff): string {
       return `Sale : −${debuff.satisfactionLoss} de satisfaction par visite`;
     case "unguarded":
       return `Sans surveillance : −${percent(debuff.visitorsLostPercent)} de visiteurs`;
+  }
+}
+
+/** Le malus en quelques mots, pour une étiquette. */
+export function nameDebuff(debuff: Debuff): string {
+  switch (debuff.kind) {
+    case "broken":
+      return "En panne : fermé";
+    case "tooDirty":
+      return "Trop sale : fermé";
+    case "dirty":
+      return `Sale : −${debuff.satisfactionLoss} satisfaction`;
+    case "unguarded":
+      return `Sans surveillance : −${percent(debuff.visitorsLostPercent)}`;
   }
 }
 

@@ -33,11 +33,11 @@
     </div>
     <div class="time"><progress id="progress" value="0" aria-label="Avancement de la journée"></progress><span id="clock"></span></div>
   </div>
-  <div id="next" class="row">
-    <span>Prochain achat conseillé : <strong id="next-name"></strong></span>
+  <div id="next">
+    <span id="next-title" class="cut">Prochain achat conseillé : <strong id="next-name"></strong></span>
     <progress id="next-bar" value="0" aria-label="Argent réuni pour le prochain achat"></progress>
-    <span id="next-delay"></span>
-    <span id="next-affordable"></span>
+    <span id="next-delay" class="cut"></span>
+    <span id="next-affordable" class="cut"></span>
   </div>
 </header>
 
@@ -61,7 +61,6 @@
     <div id="variables"></div>
     <h3>Plaintes du jour</h3>
     <ul id="complaints"></ul>
-    <p id="complaints-empty" class="hint">Aucune plainte pour l'instant.</p>
   </section>
 
   <section>
@@ -72,7 +71,8 @@
         <button data-period="year">Année</button>
       </span>
     </h2>
-    <p id="history-outlook"><strong id="history-verdict"></strong> <span id="history-total" class="hint"></span></p>
+    <p id="history-verdict" class="cut"></p>
+    <p id="history-total" class="cut"></p>
     <p id="history-value" aria-live="polite"></p>
     <div id="history">
       <h3>Gains</h3>
@@ -141,16 +141,18 @@
   <div class="col last">
   <section>
     <h2>Mon parc</h2>
-    <p id="worst-place"></p>
-    <p id="closed-places" class="down"></p>
+    <p id="worst-place" class="cut"></p>
+    <p id="closed-places" class="cut"></p>
     <ul id="park" class="items"></ul>
     <p id="park-empty" class="hint">Le parc est vide. Achetez d'abord des vestiaires : ils sont obligatoires pour ouvrir.</p>
   </section>
 
   <section>
     <h2>Journal</h2>
-    <ol id="log" reversed></ol>
-    <p id="log-empty" class="hint">Lancez une journée : les événements du parc apparaîtront ici.</p>
+    <div id="log-box">
+      <ol id="log" reversed></ol>
+      <p id="log-empty" class="hint">Lancez une journée : les événements du parc apparaîtront ici.</p>
+    </div>
   </section>
   </div>
 

@@ -107,15 +107,21 @@ function select(index: number | null): void {
 /** La réponse avant le détail : gagne-t-on ou perd-on sur la durée ? */
 function drawOutlook(history: History): void {
   const outlook = outlookOf(history);
-  el("history-outlook").hidden = outlook === null;
-  if (!outlook) return;
+  if (!outlook) {
+    el("history-verdict").textContent = "Pas encore de bilan";
+    el("history-verdict").className = "cut";
+    el("history-total").textContent = "Il arrive à la fin du premier jour.";
+    return;
+  }
   const { recentAverageCents: average, recentDays, totalCents, days } = outlook;
   const verdict = el("history-verdict");
   verdict.textContent =
     average === 0 ? "Vous êtes à l'équilibre" : `Vous ${average > 0 ? "gagnez" : "perdez"} ${formatEuros(Math.abs(average))} par jour`;
-  verdict.className = average === 0 ? "" : average > 0 ? "up" : "down";
+  verdict.className = `cut ${average === 0 ? "" : average > 0 ? "up" : "down"}`;
   const plural = (count: number) => (count > 1 ? `${count} jours` : "1 jour");
-  el("history-total").textContent = `En moyenne sur ${plural(recentDays)}. Total : ${signed(totalCents)} en ${plural(days)}.`;
+  const total = el("history-total");
+  total.textContent = `Moyenne sur ${plural(recentDays)} · total ${signed(totalCents)}`;
+  total.title = `Total sur ${plural(days)}`;
 }
 
 function draw(history: History): void {
@@ -148,7 +154,6 @@ function draw(history: History): void {
       return row;
     }),
   );
-  el("history-details").hidden = periods.length === 0;
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-period]")) {
     button.setAttribute("aria-pressed", String(button.dataset.period === unit));
   }

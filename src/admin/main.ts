@@ -33,6 +33,7 @@ import { MIN_AWAY_MS } from "../core/systems/absence.ts";
 import { trendsOf, type Trend } from "../core/trends.ts";
 import { attendanceOf, entryPriceOf, expectedVisitors } from "../core/systems/visitors.ts";
 import {
+  complaintNames,
   complaints,
   describeAbsence,
   describeActivity,
@@ -52,6 +53,7 @@ import {
   formatClock,
   formatWait,
   jobs,
+  nameDebuff,
   models,
   parseMoney,
   phases,
@@ -74,7 +76,10 @@ const MAX_FRAME_MS = 250;
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const setText = (id: string, text: string) => {
   const node = el(id);
-  if (node.textContent !== text) node.textContent = text;
+  if (node.textContent === text) return;
+  node.textContent = text;
+  // Un texte coupé faute de place reste lisible au survol.
+  if (node.classList.contains("cut")) node.title = text;
 };
 
 let session: GameSession;
@@ -166,6 +171,7 @@ function renderNext(): void {
   if (!next) return;
   const { name, delay, affordable } = describeNextPurchase(next);
   setText("next-name", name);
+  el("next-title").title = name;
   setText("next-delay", delay);
   setText("next-affordable", affordable);
   el<HTMLProgressElement>("next-bar").value = 1 - next.missingCents / next.priceCents;
@@ -184,6 +190,7 @@ function renderGoals(): void {
   if (signature !== shownGoals) {
     shownGoals = signature;
     el("goals").replaceChildren(...shown.map(goalRow));
+    el("goals").classList.toggle("pending", shown.length > 0);
   }
   for (const id of shown) {
     const { value, target } = goalProgressOf(session.state, id);
@@ -198,8 +205,14 @@ function goalRow(id: GoalId): HTMLLIElement {
   bar.setAttribute("aria-label", `Avancement : ${describeGoal(id)}`);
   const reward = document.createElement("strong");
   reward.textContent = `+${formatMoney(goalOf(id).rewardCents)}`;
-  const row = itemRow(describeGoal(id), "", [bar, reward]);
-  row.querySelector("span")!.id = `goal-text-${id}`;
+  const name = document.createElement("strong");
+  name.className = "cut";
+  name.textContent = describeGoal(id);
+  name.title = name.textContent;
+  const text = document.createElement("span");
+  text.id = `goal-text-${id}`;
+  const row = document.createElement("li");
+  row.append(name, reward, bar, text);
   return row;
 }
 
@@ -264,6 +277,7 @@ function prepareStaff(): void {
       row.title = `${jobs[job].one} : ${jobs[job].role}`;
       row.querySelector("strong")!.id = `staff-name-${job}`;
       row.querySelector("span")!.id = `staff-info-${job}`;
+      row.querySelector("span")!.className = "cut";
       const advice = document.createElement("span");
       advice.id = `staff-advice-${job}`;
       row.firstElementChild!.append(advice);
@@ -278,15 +292,14 @@ function renderStaff(): void {
   const advice = staffAdviceOf(state);
   setText("wages", `salaires ${formatMoney(wagesOf(state))}/j`);
   for (const job of JOBS) {
-    const guarded = `attractions surveillées : ${attracted.filter((item) => item.guarded).length} sur ${attracted.length}`;
+    const guarded = `${attracted.filter((item) => item.guarded).length} sur ${attracted.length} surveillées`;
     const work = job === "lifeguard" ? (state.variables.lifeguards ? guarded : "") : describeWork(busyPercentOf(state, job));
     setText(`staff-name-${job}`, `${jobs[job].many} : ${state.staff[job]}`);
-    setText(`staff-info-${job}`, [`${formatMoney(wageOf(job, entryPriceOf(state)))}/j chacun`, work].filter(Boolean).join(" · "));
+    setText(`staff-info-${job}`, [`${formatMoney(wageOf(job, entryPriceOf(state)))}/j`, work].filter(Boolean).join(" · "));
     const found = advice.find((item) => item.job === job);
     const node = el(`staff-advice-${job}`);
-    node.hidden = !found;
-    node.className = found?.change === 1 ? "down" : "";
-    setText(node.id, found ? describeAdvice(found) : "");
+    node.className = `cut advice ${found?.change === 1 ? "down" : ""}`;
+    setText(node.id, found ? describeAdvice(found) : "Rien à signaler");
     document.querySelector<HTMLButtonElement>(`[data-key="fire-${job}"]`)!.disabled = state.staff[job] === 0;
   }
 }
@@ -345,12 +358,12 @@ function renderPark(): void {
         report(session.dispatch({ type: "sell", building: id }), `${models[model]} n° ${id} : vente faite. ${cashLeft()}`),
       ),
     ];
-    let details = "Niveau maximum";
+    let details = "niveau maximum";
     if (price !== null) {
       details =
         level < TOP_LEVEL
-          ? `Niv. ${level + 1} : ${describeStats(model, level + 1)}`
-          : `Niv. ${level + 1} : ${formatDaily(statsOf(model, level + 1).dailyCostCents)} · entrée +${formatMoney(entryPriceAfter(id) - entryPriceOf(session.state))}`;
+          ? `niv. ${level + 1} : ${describeStats(model, level + 1)}`
+          : `niv. ${level + 1} : ${formatDaily(statsOf(model, level + 1).dailyCostCents)} · entrée +${formatMoney(entryPriceAfter(id) - entryPriceOf(session.state))}`;
       buttons.unshift(
         button(`upgrade-${id}`, `Améliorer ${formatMoney(price)}`, `Améliorer ${models[model]} n° ${id}`, () =>
           report(
@@ -360,16 +373,18 @@ function renderPark(): void {
         ),
       );
     }
-    const row = itemRow(title, details, buttons);
+    const row = itemRow(title, `${formatDaily(statsOf(model, level).dailyCostCents)} · ${details}`, buttons);
     const live = document.createElement("span");
     live.id = `occupancy-${id}`;
+    live.className = "cut";
     const condition = document.createElement("span");
     condition.id = `condition-${id}`;
+    condition.className = "cut";
     const debuffs = document.createElement("div");
     debuffs.id = `debuffs-${id}`;
     debuffs.className = "debuffs";
-    row.querySelector("strong")?.after(debuffs, live, condition);
-    row.append(placeDetails(id, model));
+    row.querySelector("strong")?.after(live, condition);
+    row.append(debuffs, placeDetails(id, model));
     return row;
   });
 
@@ -436,28 +451,31 @@ function renderPlaces(): void {
     });
   }
   const worst = worstPlaceOf(state);
-  el("worst-place").hidden = !worst;
-  el("worst-place").className = "down";
-  if (worst) {
-    const { model, id } = worst.building;
-    setText("worst-place", `Point bloquant : ${models[model]} n° ${id}, ${formatWait(worst.report.averageWaitTicks)} d'attente en moyenne`);
-  }
+  el("worst-place").classList.toggle("down", worst !== null);
+  setText(
+    "worst-place",
+    worst
+      ? `Bloquant : ${models[worst.building.model]} n° ${worst.building.id}, ${formatWait(worst.report.averageWaitTicks)} d'attente`
+      : "Aucun point bloquant",
+  );
 }
 
 /** Une étiquette par malus, rouge si l'élément est fermé. Refaites seulement quand elles changent. */
 function renderDebuffs(id: number, debuffs: Debuff[]): void {
   const box = el(`debuffs-${id}`);
   const signature = JSON.stringify(debuffs);
-  if ((box.dataset.shown ?? "[]") === signature) return;
+  if (box.dataset.shown === signature) return;
   box.dataset.shown = signature;
   box.replaceChildren(
     ...debuffs.map((debuff) => {
       const tag = document.createElement("b");
       if (debuff.kind === "broken" || debuff.kind === "tooDirty") tag.className = "closed";
-      tag.textContent = describeDebuff(debuff);
+      tag.textContent = nameDebuff(debuff);
+      tag.title = describeDebuff(debuff);
       return tag;
     }),
   );
+  if (debuffs.length === 0) box.textContent = "Aucun malus";
 }
 
 function renderConditions(): void {
@@ -469,8 +487,9 @@ function renderConditions(): void {
     renderDebuffs(id, debuffs.get(id) ?? []);
   }
   const closed = buildings.filter(closureOf);
-  el("closed-places").hidden = closed.length === 0;
-  setText("closed-places", `Fermé : ${closed.map(({ id, model }) => `${models[model]} n° ${id}`).join(", ")}`);
+  el("closed-places").classList.toggle("down", closed.length > 0);
+  const names = closed.map(({ id, model }) => `${models[model]} n° ${id}`).join(", ");
+  setText("closed-places", names ? `Fermé : ${names}` : "Rien de fermé");
 }
 
 function renderOccupancy(): void {
@@ -478,7 +497,7 @@ function renderOccupancy(): void {
   const occupancy = occupancyOf(session.state);
   for (const { id, model, level } of session.state.buildings) {
     const { using, queue } = occupancy.get(id) ?? { using: 0, queue: [] };
-    setText(`occupancy-${id}`, `${using}/${describeStats(model, level)} · ${queue.length} en file`);
+    setText(`occupancy-${id}`, `${using}/${statsOf(model, level).capacity} places · ${queue.length} en file`);
   }
 }
 
@@ -516,7 +535,11 @@ function prepareVisitors(): void {
   el("complaints").append(
     ...COMPLAINTS.map((complaint) => {
       const row = document.createElement("li");
+      const count = document.createElement("strong");
       row.id = `complaint-${complaint}`;
+      row.title = complaints[complaint];
+      count.id = `complaint-count-${complaint}`;
+      row.append(complaintNames[complaint], count);
       return row;
     }),
   );
@@ -545,7 +568,7 @@ function prepareVariables(): void {
       row.title = `Désactivé : ${variables[key].whenOff}`;
       name.textContent = variables[key].name;
       live.id = `variable-live-${key}`;
-      live.className = hasGauge(key) ? "value" : "live";
+      live.className = hasGauge(key) ? "value" : "live cut";
       input.type = "checkbox";
       input.setAttribute("role", "switch");
       input.setAttribute("aria-label", variables[key].name);
@@ -586,8 +609,8 @@ function renderVariables(): void {
     queues: `${summary?.queueing ?? 0} en file`,
     walking: `${summary?.walking ?? 0} en marche`,
     reputation: describeReputation(attendanceOf(state)),
-    lifeguards: `${attendanceOf(state).attracted.filter(({ guarded }) => !guarded).length} sans surveillance`,
-    cleanliness: `${state.buildings.filter(({ tooDirty }) => tooDirty).length} fermés pour saleté`,
+    lifeguards: `${attendanceOf(state).attracted.filter(({ guarded }) => !guarded).length} attractions sans`,
+    cleanliness: `${state.buildings.filter(({ tooDirty }) => tooDirty).length} trop sales`,
     breakdowns: `${state.buildings.filter(({ repairTicks }) => repairTicks !== null).length} en panne`,
   };
   for (const key of VARIABLES) {
@@ -637,10 +660,9 @@ function renderVisitors(): void {
 
   for (const complaint of COMPLAINTS) {
     const count = today.complaints[complaint];
-    el(`complaint-${complaint}`).hidden = count === 0;
-    setText(`complaint-${complaint}`, `${count} × ${complaints[complaint]}`);
+    el(`complaint-${complaint}`).classList.toggle("none", count === 0);
+    setText(`complaint-count-${complaint}`, String(count));
   }
-  el("complaints-empty").hidden = COMPLAINTS.some((complaint) => today.complaints[complaint] > 0);
 
   const placeName = (id: number) => {
     const place = buildings.find((building) => building.id === id);
@@ -649,7 +671,7 @@ function renderVisitors(): void {
   for (let i = 0; i < SAMPLE_SIZE; i++) {
     const row = el<HTMLTableRowElement>(`sample-${i}`);
     const visitor = visitors[i];
-    row.hidden = !visitor;
+    row.classList.toggle("vacant", !visitor);
     if (!visitor) continue;
     const { id, activity, satisfaction } = visitor;
     const cells = [
@@ -663,7 +685,7 @@ function renderVisitors(): void {
       if (cell && cell.textContent !== text) cell.textContent = text;
     });
   }
-  el("sample-empty").hidden = visitors.length > 0;
+  el("sample-empty").classList.toggle("vacant", visitors.length > 0);
 }
 
 function log(text: string): void {
@@ -675,7 +697,10 @@ function log(text: string): void {
   el("log-empty").hidden = true;
 }
 
-const say = (text: string) => setText("message", text);
+const say = (text: string) => {
+  setText("message", text);
+  el("message").title = text;
+};
 
 function report(result: Result, success: string): void {
   say(result.ok ? `${success} ${describeRewards(news)}`.trim() : refusals[result.reason]);

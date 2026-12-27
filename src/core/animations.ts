@@ -38,5 +38,11 @@ export function animationIn(state: ReadState, id: AnimationId): Animation {
 export const runningAnimationOf = (state: ReadState): Animation | null =>
   state.animations.running ? animationIn(state, state.animations.running.kind) : null;
 
-/** Le même parc sans animation, pour prévoir une journée ordinaire. */
+/** Le même parc sans animation, le même jour. */
 export const withoutAnimation = (state: ReadState): ReadState => ({ ...state, animations: { ...state.animations, running: null } });
+
+/** Le même parc sans animation ni météo, pour prévoir une journée ordinaire. */
+export const onOrdinaryDay = (state: ReadState): ReadState => ({
+  ...withoutAnimation(state),
+  variables: { ...state.variables, weather: false },
+});

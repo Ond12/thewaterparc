@@ -25,6 +25,7 @@ import type { Result } from "../core/commands.ts";
 import { isSeed } from "../core/lib/random.ts";
 import { SaveError } from "../core/save.ts";
 import { GameSession } from "../core/session.ts";
+import { currentWeatherOf, WEATHERS, type WeatherId } from "../core/weather.ts";
 import balance from "../catalog/balance.json" with { type: "json" };
 import { SPEEDS, TICK_MS, TICKS_PER_DAY, VARIABLES, type Speed, type Variable } from "../core/state.ts";
 import { overallRatingOf } from "../core/reputation.ts";
@@ -38,6 +39,10 @@ import {
   describeCondition,
   describeDebuff,
   describeEffect,
+  describeNextWeather,
+  describeWeather,
+  findWeather,
+  weathers,
   traits,
   describeEvent,
   describeGoal,
@@ -85,6 +90,7 @@ const HELP = `Commandes :
   animer <nom>      lancer une animation, par exemple : animer publicité
   attraper          prendre le pourboire laissé par un visiteur
   aider <n°>        nettoyer ou réparer un élément soi-même
+  meteo [temps]     voir la météo et la prévision, ou la changer (test) : meteo pluie
   recharger         remplir la jauge des animations (test)
   pourboire         faire apparaître un pourboire (test)
   panne <n°>        mettre une attraction en panne (test)
@@ -168,6 +174,11 @@ export class TestConsole {
         const result = this.#session.dispatch({ type: "launchAnimation", kind: findAnimation(arg) as AnimationId });
         return result.ok ? this.#animations() : refusals[result.reason];
       }
+      case "meteo":
+      case "météo": {
+        const result: Result = arg === "" ? { ok: true } : this.#session.admin({ type: "setWeather", kind: findWeather(arg) as WeatherId });
+        return result.ok ? this.#weather() : refusals[result.reason];
+      }
       case "attraper":
         return this.#report(this.#session.dispatch({ type: "catchTip" }));
       case "aider":
@@ -234,10 +245,17 @@ export class TestConsole {
     const { name, delay } = next ? describeNextPurchase(next) : { name: "", delay: "" };
     const speed = clock.speed === 0 ? "pause" : `vitesse ${formatSpeed(clock.speed)}`;
     return [
-      `Jour ${clock.day} · ${phases[clock.phase]} · ${formatClock(clock.tick)}, fermeture à ${formatClock(TICKS_PER_DAY)} · ${speed}`,
+      `Jour ${clock.day} · ${phases[clock.phase]} · ${formatClock(clock.tick)}, fermeture à ${formatClock(TICKS_PER_DAY)} · ${speed} · météo : ${weathers[currentWeatherOf(this.#session.state)]}`,
       `Trésorerie ${formatMoney(finance.cashCents)} · entrée ${formatMoney(entryPriceOf(this.#session.state))} · snack ${formatMoney(snackPriceOf(this.#session.state))}`,
       ...(next ? [`Prochain achat conseillé : ${name}, ${delay}`] : []),
     ].join("\n");
+  }
+
+  #weather(): string {
+    const { state } = this.#session;
+    const kind = currentWeatherOf(state);
+    const list = WEATHERS.map((item) => `${weathers[item]} : ${describeWeather(item)}`);
+    return [`Météo : ${weathers[kind]}${state.variables.weather ? `, puis ${describeNextWeather(state.weather)}` : ""}`, ...list].join("\n");
   }
 
   #owns(model: ModelId): boolean {

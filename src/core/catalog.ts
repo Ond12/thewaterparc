@@ -43,6 +43,10 @@ export type Effects = {
   prestigePercent: number;
   /** Force des animations du parc. */
   animationPercent: number;
+  /** Garde tous ses visiteurs sous la pluie. */
+  rainproof: boolean;
+  /** Repos donné pendant la canicule. */
+  heatRestPercent: number;
 };
 
 export const NO_EFFECT: Effects = {
@@ -57,6 +61,8 @@ export const NO_EFFECT: Effects = {
   queuePenaltyPercent: 100,
   prestigePercent: 100,
   animationPercent: 100,
+  rainproof: false,
+  heatRestPercent: 100,
 };
 
 type Attraction = {
@@ -153,7 +159,12 @@ const levelPriceOf = (model: ModelId, level: number) => amount(models[model].pri
 export const priceOf = (model: ModelId): number => levelPriceOf(model, MIN_LEVEL);
 
 export const useTicksOf = (model: ModelId): number => models[model].useTicks;
-export const satisfactionFactorOf = (model: ModelId): number => models[model].satisfactionFactor ?? 1;
+/** `joyPercent` : poids du Plaisir, que la météo peut changer. Un service n'a pas de Plaisir. */
+export function satisfactionFactorOf(model: ModelId, joyPercent = 100): number {
+  const { satisfactionFactor = 1 } = models[model];
+  const fromJoy = isAttraction(model) ? satisfactionFactor - balance.points.baseSatisfaction : 0;
+  return satisfactionFactor + (fromJoy * (joyPercent - 100)) / 100;
+}
 export const reliefOf = (model: ModelId): Partial<Record<Need, number>> => models[model].relief;
 
 /** Capacité et coût par jour d'un élément à un niveau donné. */

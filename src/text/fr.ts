@@ -1,7 +1,7 @@
 import balance from "../catalog/balance.json" with { type: "json" };
 import { animationOf, type AnimationId } from "../core/animations.ts";
 import type { RefusalReason } from "../core/commands.ts";
-import { effectOf, pointsOf, reliefOf, type ModelId, type Need, type Trait } from "../core/catalog.ts";
+import { effectOf, NEEDS, pointsOf, reliefOf, type ModelId, type Need, type Trait } from "../core/catalog.ts";
 import type { Debuff } from "../core/debuffs.ts";
 import type { PeriodUnit } from "../core/history.ts";
 import type { AwayReport, DayReport, GameEvent } from "../core/events.ts";
@@ -11,6 +11,7 @@ import type { Job } from "../core/staff.ts";
 import type { NextPurchase } from "../core/next.ts";
 import type { Closure, PlaceReport, PlaceStatus } from "../core/places.ts";
 import type { SaveProblem } from "../core/save.ts";
+import { weatherOf, type WeatherId } from "../core/weather.ts";
 import { type Activity, type Complaint, type DeepReadonly, type GameState, type Phase, type Variable } from "../core/state.ts";
 
 export const phases: Record<Phase, string> = {
@@ -64,8 +65,9 @@ export function describeEffect(model: ModelId): string {
     effect.queuePenaltyPercent !== undefined && `L'attente y agace ${formatFactor(100 / effect.queuePenaltyPercent)} fois moins`,
     effect.prestigePercent !== undefined && `Compte ${formatFactor(effect.prestigePercent / 100)} fois plus dans le prix d'entrée`,
     effect.animationPercent !== undefined && `Animations ${effect.animationPercent - 100} % plus fortes`,
-    rest && (rest >= 60 ? "Repose beaucoup" : "Repose"),
-    effect.crowdedChoicePercent && "attire ceux qui attendraient ailleurs",
+    rest && (rest >= 60 ? "Repose beaucoup" : effect.heatRestPercent ? "Repose, surtout en canicule" : "Repose"),
+    effect.rainproof && "garde son monde sous la pluie",
+    effect.crowdedChoicePercent && "désengorge les files",
   ]
     .filter(Boolean)
     .join(", ");
@@ -117,6 +119,7 @@ export const refusals: Record<RefusalReason, string> = {
   noTip: "Il n'y a pas de pourboire à attraper.",
   tipAlreadyThere: "Un pourboire attend déjà.",
   nothingToFix: "Rien à nettoyer ni à réparer ici.",
+  unknownWeather: "Ce temps n'existe pas : tapez « meteo » pour voir la liste.",
   helpNotReady: "Reprenez votre souffle avant le prochain coup de main.",
 };
 
@@ -196,6 +199,7 @@ export const variables: Record<Variable, { name: string; whenOff: string }> = {
   cleanliness: { name: "Propreté", whenOff: "Tout redevient propre et le reste." },
   breakdowns: { name: "Pannes", whenOff: "Tout est réparé, plus rien ne s'use." },
   effects: { name: "Effets uniques", whenOff: "Chaque attraction perd son effet unique, sauf le coût par jour réduit." },
+  weather: { name: "Météo", whenOff: "Il fait toujours soleil." },
 };
 
 /** Ce que fait un visiteur, avec le nom du lieu quand il y en a un. */
@@ -381,6 +385,29 @@ export function describeAnimation(id: AnimationId): string {
   return [...effects, ...(days > 0 ? [count(days, "jour")] : [])].join(", ");
 }
 
+export const weathers: Record<WeatherId, string> = { sun: "Soleil", clouds: "Nuages", heatwave: "Canicule", rain: "Pluie" };
+
+/** Ce que ce temps change, ou « journée normale ». */
+export function describeWeather(kind: WeatherId): string {
+  const { visitorsPercent, needPercent, joyPercent, queuePenaltyPercent } = weatherOf(kind);
+  const change = visitorsPercent - 100;
+  const faster = NEEDS.filter((need) => needPercent[need]).map((need) => needs[need].toLowerCase());
+  const effects = [
+    ...(change === 0 ? [] : [`${change > 0 ? "+" : "−"}${percent(Math.abs(change))} de visiteurs`]),
+    ...(faster.length > 0 ? [`${faster.join(" et ")} montent plus vite`] : []),
+    ...(joyPercent > 100 ? ["le Plaisir compte plus"] : []),
+    ...(queuePenaltyPercent < 100 ? ["l'attente agace moins"] : []),
+  ];
+  return effects.join(", ") || "journée normale";
+}
+
+/** Le changement de temps à venir, par exemple « Pluie dans 2 jours ». */
+export const describeNextWeather = ({ daysLeft, next }: DeepReadonly<GameState["weather"]>): string =>
+  `${weathers[next.kind]} ${daysLeft === 1 ? "demain" : `dans ${daysLeft} jours`}`;
+
+export const findWeather = (name: string): WeatherId | null =>
+  (Object.keys(weathers) as WeatherId[]).find((kind) => plain(weathers[kind]) === plain(name)) ?? null;
+
 /** « prête », ou le temps d'ouverture qu'il manque. */
 export function describeCharge(missingTicks: number): string {
   if (missingTicks <= 0) return "prête";
@@ -433,6 +460,8 @@ export function describeEvent(event: GameEvent): string {
       return `Pourboire attrapé : +${formatMoneyShort(event.cents)}.`;
     case "tipLost":
       return "Le pourboire a disparu.";
+    case "weatherChanged":
+      return `Météo : ${weathers[event.kind]} pour ${count(event.days, "jour")}, ${describeWeather(event.kind)}.`;
     case "goalReached":
       return describeRewards([event]);
     case "cameBack":

@@ -13,6 +13,8 @@ import { fire, hire } from "./systems/staff.ts";
 import { catchTip, offerTip } from "./systems/tips.ts";
 import { startDay } from "./systems/time.ts";
 import { setVariable } from "./systems/visitors.ts";
+import { setWeather } from "./systems/weather.ts";
+import { isWeatherId, type WeatherId } from "./weather.ts";
 
 /** Ce que le joueur peut faire. */
 export type Command =
@@ -33,6 +35,7 @@ export type AdminCommand =
   | { type: "finishDay" }
   | { type: "chargeAnimations" }
   | { type: "offerTip" }
+  | { type: "setWeather"; kind: WeatherId }
   | { type: "breakDown"; building: number }
   | { type: "soil"; building: number }
   | { type: "setVariable"; variable: Variable; on: boolean };
@@ -61,7 +64,8 @@ export type RefusalReason =
   | "noTip"
   | "tipAlreadyThere"
   | "nothingToFix"
-  | "helpNotReady";
+  | "helpNotReady"
+  | "unknownWeather";
 export type Result = { ok: true } | { ok: false; reason: RefusalReason };
 
 const OK: Result = { ok: true };
@@ -133,6 +137,11 @@ export function applyAdminCommand(state: GameState, command: AdminCommand, tick:
     case "offerTip":
       if (state.tips.offered) return result(false, "tipAlreadyThere");
       offerTip(state, emit);
+      return OK;
+    case "setWeather":
+      if (!isWeatherId(command.kind)) return result(false, "unknownWeather");
+      if (!state.variables.weather) return result(false, "variableOff");
+      setWeather(state, command.kind);
       return OK;
     case "breakDown":
     case "soil": {

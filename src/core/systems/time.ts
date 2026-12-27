@@ -1,6 +1,7 @@
 import type { DayReport, Emit } from "../events.ts";
 import { restoreOvernight } from "./maintenance.ts";
 import { emptyDay, TICKS_PER_DAY, type GameState } from "../state.ts";
+import { advanceWeather } from "./weather.ts";
 
 /** Ouvre le parc. Depuis le bilan, passe d'abord au jour suivant. */
 export function startDay(state: GameState, emit: Emit): boolean {
@@ -28,5 +29,6 @@ export function isClosingTime(state: GameState): boolean {
 
 export function closeDay(state: GameState, report: DayReport, emit: Emit): void {
   state.clock.phase = "report";
+  advanceWeather(state, emit);
   emit({ type: "dayEnded", report });
 }

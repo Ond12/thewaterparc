@@ -5,6 +5,7 @@ import type { Emit } from "../events.ts";
 import { closureOf, placeOf } from "../places.ts";
 import type { Building, GameState, Visitor } from "../state.ts";
 import { occupancyOf } from "../stats.ts";
+import { currentWeatherOf, weatherOf } from "../weather.ts";
 import { sellSnack } from "./finance.ts";
 import { dislikeDirt, wearOut } from "./maintenance.ts";
 import { changeSatisfaction, snackPriceOf } from "./visitors.ts";
@@ -69,14 +70,16 @@ function startUse(state: GameState, visitor: Visitor, { id, model }: Building, w
 
 function finishUse(state: GameState, visitor: Visitor, building: Building, emit: Emit): void {
   const { id, model } = building;
-  const relief = reliefOf(model);
+  const relief = { ...reliefOf(model) };
+  const weather = currentWeatherOf(state);
+  if (relief.rest && weather === "heatwave") relief.rest = (relief.rest * effectsOf(state, model).heatRestPercent) / 100;
   let relieved = 0;
   for (const need of NEEDS) {
     const amount = Math.min(visitor.needs[need], relief[need] ?? 0);
     visitor.needs[need] -= amount;
     relieved += amount;
   }
-  changeSatisfaction(state, visitor, relieved * settings.satisfactionPerRelief * satisfactionFactorOf(model));
+  changeSatisfaction(state, visitor, relieved * settings.satisfactionPerRelief * satisfactionFactorOf(model, weatherOf(weather).joyPercent));
   if (state.variables.hunger) visitor.needs.hunger = Math.min(100, visitor.needs.hunger + effectsOf(state, model).hunger);
   dislikeDirt(state, visitor, building);
   visitor.lastBuilding = id;

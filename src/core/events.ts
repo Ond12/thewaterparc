@@ -4,6 +4,7 @@ import type { GoalId } from "./goals.ts";
 import type { Closure } from "./places.ts";
 import type { Job } from "./staff.ts";
 import type { Complaint } from "./state.ts";
+import type { WeatherId } from "./weather.ts";
 
 export type DayReport = {
   day: number;
@@ -45,6 +46,7 @@ export type GameEvent =
   | { type: "tipOffered"; cents: number }
   | { type: "tipCaught"; cents: number }
   | { type: "tipLost" }
+  | { type: "weatherChanged"; kind: WeatherId; days: number }
   | { type: "goalReached"; goal: GoalId; rewardCents: number }
   | { type: "cameBack"; report: AwayReport };
 

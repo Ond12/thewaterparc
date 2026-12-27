@@ -22,6 +22,7 @@ import { debuffsOf, type Debuff } from "../core/debuffs.ts";
 import { closureOf, latestReportOf, reportOf, worstPlaceOf } from "../core/places.ts";
 import { busyPercentOf, staffAdviceOf } from "../core/staffing.ts";
 import { JOBS, wageOf, type Job } from "../core/staff.ts";
+import { currentWeatherOf, WEATHERS } from "../core/weather.ts";
 import { animationOf, ANIMATIONS, CHARGE_TICKS, isAnimationReady } from "../core/animations.ts";
 import { GOALS, goalOf, goalProgressOf, pendingGoalsOf, type GoalId } from "../core/goals.ts";
 import { nextPurchaseOf } from "../core/next.ts";
@@ -49,6 +50,9 @@ import {
   describeCondition,
   describeDebuff,
   describeEffect,
+  describeNextWeather,
+  describeWeather,
+  weathers,
   traits,
   describeEvent,
   describeGoal,
@@ -150,6 +154,9 @@ function render(): void {
   setText("phase", clock.phase === "open" && clock.speed === 0 ? "En pause" : phases[clock.phase]);
   setText("cash", formatMoney(finance.cashCents));
   setText("price", formatMoney(entryPriceOf(session.state)));
+  setText("weather-label", session.state.clock.phase === "report" ? "Météo demain" : "Météo");
+  setText("weather", weathers[currentWeatherOf(session.state)]);
+  setText("next-weather", session.state.variables.weather ? describeNextWeather(session.state.weather) : "aucune");
   setText("clock", `${formatClock(clock.tick)} / ${formatClock(TICKS_PER_DAY)}`);
   el<HTMLProgressElement>("progress").value = clock.tick / TICKS_PER_DAY;
 
@@ -165,6 +172,7 @@ function render(): void {
   renderNext();
   renderGoals();
   renderStaff();
+  renderWeather();
   renderActions();
   renderPark();
   renderAffordable();
@@ -297,6 +305,29 @@ function prepareActions(): void {
   el("offer-tip").addEventListener("click", () => report(session.admin({ type: "offerTip" }), "Un pourboire est apparu."));
 }
 
+function prepareWeather(): void {
+  el("weather-choice").append(
+    ...WEATHERS.map((kind) =>
+      button(`weather-${kind}`, weathers[kind], `${weathers[kind]} : ${describeWeather(kind)}`, () =>
+        report(session.admin({ type: "setWeather", kind }), `${weathers[kind]} : ${describeWeather(kind)}.`),
+      ),
+    ),
+  );
+}
+
+/** Le soir, la météo affichée est déjà celle du lendemain. */
+function renderWeather(): void {
+  const current = currentWeatherOf(session.state);
+  const effect = describeWeather(current);
+  setText("weather-effect", `${session.state.clock.phase === "report" ? "Demain" : "Aujourd'hui"} : ${effect}`);
+  el("weather-effect").title = effect;
+  for (const kind of WEATHERS) {
+    const node = document.querySelector<HTMLButtonElement>(`[data-key="weather-${kind}"]`)!;
+    node.setAttribute("aria-pressed", String(kind === current));
+    node.disabled = !session.state.variables.weather;
+  }
+}
+
 function renderActions(): void {
   const { animations: gauge, tips, buildings } = session.state;
   const { running } = gauge;
@@ -415,7 +446,7 @@ function renderParameters(): void {
   const { animations, buildings, goals, history, staff, variables: switches } = session.state;
   const panel = el("panel-parameters");
   if (panel.hidden) return;
-  const signature = JSON.stringify([buildings.map(({ id, level }) => [id, level]), staff, switches.reputation, switches.lifeguards, history.length, goals.length, animations.running?.kind, gameNumber]);
+  const signature = JSON.stringify([buildings.map(({ id, level }) => [id, level]), staff, switches.reputation, switches.lifeguards, currentWeatherOf(session.state), history.length, goals.length, animations.running?.kind, gameNumber]);
   if (signature === shownParameters) return;
   shownParameters = signature;
   panel.replaceChildren(...parameterSections(session.state));
@@ -733,6 +764,7 @@ function renderVariables(): void {
     lifeguards: `${attendanceOf(state).attracted.filter(({ guarded }) => !guarded).length} attractions sans`,
     cleanliness: `${state.buildings.filter(({ tooDirty }) => tooDirty).length} trop sales`,
     effects: `${state.buildings.filter(({ model }) => describeEffect(model)).length} en action`,
+    weather: weathers[currentWeatherOf(state)],
     breakdowns: `${state.buildings.filter(({ repairTicks }) => repairTicks !== null).length} en panne`,
   };
   for (const key of VARIABLES) {
@@ -970,6 +1002,7 @@ fillShop("shop-attractions", ATTRACTIONS);
 fillShop("shop-services", SERVICES);
 prepareVisitors();
 prepareStaff();
+prepareWeather();
 prepareActions();
 prepareVariables();
 prepareHistory();

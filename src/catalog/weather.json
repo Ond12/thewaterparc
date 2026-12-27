@@ -1,0 +1,10 @@
+{
+  "firstDays": 3,
+  "periodDays": [2, 4],
+  "kinds": {
+    "sun": { "chance": 54.5, "visitorsPercent": 100, "needPercent": {}, "joyPercent": 100, "queuePenaltyPercent": 100 },
+    "clouds": { "chance": 24.7, "visitorsPercent": 95, "needPercent": {}, "joyPercent": 100, "queuePenaltyPercent": 50 },
+    "heatwave": { "chance": 10.4, "visitorsPercent": 140, "needPercent": { "hunger": 110, "rest": 110 }, "joyPercent": 100, "queuePenaltyPercent": 100 },
+    "rain": { "chance": 10.4, "visitorsPercent": 65, "needPercent": {}, "joyPercent": 200, "queuePenaltyPercent": 100 }
+  }
+}

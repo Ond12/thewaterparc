@@ -16,6 +16,7 @@ import {
   type Variable,
   type Visitor,
 } from "../state.ts";
+import { currentWeatherOf, weatherOf } from "../weather.ts";
 import { mainComplaintOf, occupancyOf, type Occupancy } from "../stats.ts";
 import { sellEntry } from "./finance.ts";
 
@@ -32,6 +33,8 @@ export type Attendance = {
   reputationFactor: number;
   /** Effet de l'animation en cours : 1 sans animation. */
   animationFactor: number;
+  /** Effet de la météo, moyenne de toutes les attractions. */
+  weatherFactor: number;
   expected: number;
 };
 
@@ -66,6 +69,17 @@ function openShareOf(state: GameState): number {
   return base === 0 ? 0 : attracted.reduce((sum, { model, visitors }) => sum + (open.has(model) ? visitors : 0), 0) / base;
 }
 
+function weatherFactorOf(state: DeepReadonly<GameState>, attracted: Attendance["attracted"], base: number): number {
+  const kind = currentWeatherOf(state);
+  const { visitorsPercent } = weatherOf(kind);
+  if (base === 0) return visitorsPercent / 100;
+  const coming = attracted.reduce((sum, { model, visitors }) => {
+    const sheltered = kind === "rain" && effectsOf(state, model).rainproof;
+    return sum + (visitors * (sheltered ? 100 : visitorsPercent)) / 100;
+  }, 0);
+  return coming / base;
+}
+
 /** Détail du calcul des visiteurs attendus sur une journée entière. */
 export function attendanceOf(state: DeepReadonly<GameState>): Attendance {
   const attracted = attractedBy(state);
@@ -75,8 +89,9 @@ export function attendanceOf(state: DeepReadonly<GameState>): Attendance {
   const rating = reputationOf(state.history);
   const reputationFactor = state.variables.reputation ? reputationFactorOf(rating) : 1;
   const animationFactor = 1 + (runningAnimationOf(state)?.visitorsPercent ?? 0) / 100;
-  const expected = Math.round(base * reputationFactor * animationFactor);
-  return { attracted, base, prestige, entryPriceCents, rating, reputationFactor, animationFactor, expected };
+  const weatherFactor = weatherFactorOf(state, attracted, base);
+  const expected = Math.round(base * reputationFactor * animationFactor * weatherFactor);
+  return { attracted, base, prestige, entryPriceCents, rating, reputationFactor, animationFactor, weatherFactor, expected };
 }
 
 export const entryPriceOf = (state: DeepReadonly<GameState>): number => attendanceOf(state).entryPriceCents;
@@ -155,12 +170,13 @@ export function evacuate(state: GameState, building: number, react: (visitor: Vi
 }
 
 function feelNeeds(state: GameState, visitor: Visitor): void {
+  const { needPercent } = weatherOf(currentWeatherOf(state));
   for (const need of NEEDS) {
     if (!state.variables[need]) {
       visitor.needs[need] = 0;
       continue;
     }
-    visitor.needs[need] = Math.min(100, visitor.needs[need] + settings.needPerTick[need]);
+    visitor.needs[need] = Math.min(100, visitor.needs[need] + (settings.needPerTick[need] * (needPercent[need] ?? 100)) / 100);
     if (visitor.needs[need] >= settings.urgentNeed) {
       suffer(state, visitor, need, settings.urgentPenaltyPerTick);
     }
@@ -210,7 +226,8 @@ function act(state: GameState, visitor: Visitor, occupancy: Map<number, Occupanc
       const waited = tick - activity.since;
       if (waited > settings.patienceTicks) {
         const { model } = state.buildings.find(({ id }) => id === activity.building)!;
-        suffer(state, visitor, "queue", (settings.queuePenaltyPerTick * effectsOf(state, model).queuePenaltyPercent) / 100);
+        const weatherPercent = weatherOf(currentWeatherOf(state)).queuePenaltyPercent;
+        suffer(state, visitor, "queue", (settings.queuePenaltyPerTick * effectsOf(state, model).queuePenaltyPercent * weatherPercent) / 10_000);
       }
       if (waited >= settings.giveUpTicks) {
         const place = placeOf(state, activity.building);

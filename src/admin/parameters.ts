@@ -17,8 +17,10 @@ import { JOBS, wageOf } from "../core/staff.ts";
 import { cappedCostsOf } from "../core/systems/finance.ts";
 import { breakdownRiskOf } from "../core/systems/maintenance.ts";
 import { tipValueOf } from "../core/tips.ts";
+import weatherSettings from "../catalog/weather.json" with { type: "json" };
+import { currentWeatherOf, frequencyOf, weatherOf, WEATHERS } from "../core/weather.ts";
 import { attendanceOf, snackPriceOf } from "../core/systems/visitors.ts";
-import { animations, describeEffect, describeGoal, formatClock, formatFactor, formatMoneyShort as formatMoney, formatWait, jobs, models, needs, placeStatuses, traits } from "../text/fr.ts";
+import { animations, describeEffect, describeGoal, formatClock, formatFactor, formatMoneyShort as formatMoney, formatWait, jobs, models, needs, placeStatuses, traits, weathers } from "../text/fr.ts";
 
 type Row = [label: string, ...values: string[]];
 
@@ -55,7 +57,7 @@ function table(title: string, head: string[], rows: Row[], note?: string): HTMLE
 }
 
 function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
-  const { attracted, base, prestige, entryPriceCents, rating, reputationFactor, animationFactor, expected } = attendanceOf(state);
+  const { attracted, base, prestige, entryPriceCents, rating, reputationFactor, animationFactor, weatherFactor, expected } = attendanceOf(state);
   const income = expected * entryPriceCents;
   const fullCosts = buildingCostsOf(state) + wagesOf(state);
   const costs = cappedCostsOf(fullCosts, income);
@@ -72,7 +74,8 @@ function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
       ["Visiteurs attirés", attracted.map(({ model, visitors, guarded }) => `${models[model]} ${number(visitors)}${guarded ? "" : " (sans surveillance)"}`).join(" + ") || "aucune attraction", number(base)],
       ["Effet de la note", ratingDetail, `× ${number(reputationFactor)}`],
       ["Effet de l'animation", runningAnimationOf(state) ? animations[state.animations.running!.kind] : "aucune en cours", `× ${number(animationFactor)}`],
-      ["Visiteurs attendus", `${number(base)} × ${number(reputationFactor)} × ${number(animationFactor)}`, number(expected)],
+      ["Effet de la météo", weathers[currentWeatherOf(state)], `× ${number(weatherFactor)}`],
+      ["Visiteurs attendus", `${number(base)} × ${number(reputationFactor)} × ${number(animationFactor)} × ${number(weatherFactor)}`, number(expected)],
       ["Prix d'entrée", `${formatMoney(balance.entryPriceCents)} × prestige ${formatFactor(prestige)}`, formatMoney(entryPriceCents)],
       ["Entrées prévues", `${number(expected)} × ${formatMoney(entryPriceCents)}`, formatMoney(income)],
       ["Coûts du jour", `installations ${formatMoney(buildingCostsOf(state))} + salaires ${formatMoney(wagesOf(state))}`, `− ${formatMoney(fullCosts)}`],
@@ -245,6 +248,21 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
         ["Sans technicien", "réparée pendant la nuit"],
       ],
       "Une attraction fermée n'attire plus personne tant qu'elle n'a pas rouvert.",
+    ),
+    table(
+      "Météo",
+      ["Temps", "Fréquence", "Effet"],
+      WEATHERS.map((kind) => {
+        const { visitorsPercent, needPercent, joyPercent, queuePenaltyPercent } = weatherOf(kind);
+        const effects = [
+          `visiteurs × ${number(visitorsPercent / 100)}`,
+          ...NEEDS.flatMap((need) => (needPercent[need] ? [`${needs[need].toLowerCase()} × ${number(needPercent[need] / 100)}`] : [])),
+          ...(joyPercent === 100 ? [] : [`poids du Plaisir × ${number(joyPercent / 100)}`]),
+          ...(queuePenaltyPercent === 100 ? [] : [`agacement dans les files × ${number(queuePenaltyPercent / 100)}`]),
+        ];
+        return [weathers[kind], `${Math.round(100 * frequencyOf(kind))} % des jours`, effects.join(", ")];
+      }),
+      `Un temps dure de ${weatherSettings.periodDays.join(" à ")} jours, puis change toujours. Une partie commence par ${weatherSettings.firstDays} jours de soleil. Les bains à remous gardent tous leurs visiteurs sous la pluie. La rivière lente repose ${attractions.lazyRiver.effect.heatRestPercent / 100} fois plus pendant la canicule. Les pourboires et les gains pendant l'absence comptent une journée de soleil.`,
     ),
     table(
       "Animations",

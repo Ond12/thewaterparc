@@ -45,7 +45,9 @@
     "relief": {
       "rest": 70
     },
-    "effect": {}
+    "effect": {
+      "rainproof": true
+    }
   },
   "largePool": {
     "priceCents": 62000,
@@ -142,7 +144,8 @@
       "rest": 40
     },
     "effect": {
-      "crowdedChoicePercent": 300
+      "crowdedChoicePercent": 300,
+      "heatRestPercent": 200
     }
   },
   "tubeSlide": {

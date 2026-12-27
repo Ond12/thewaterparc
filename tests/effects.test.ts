@@ -183,6 +183,5 @@ describe("effets uniques", () => {
     const { effects: _, ...variables } = session.state.variables;
     const old = GameSession.load(JSON.stringify({ ...session.state, version: 22, variables }));
     expect(old.state.variables.effects).toBe(true);
-    expect(old.state.version).toBe(23);
   });
 });

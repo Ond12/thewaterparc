@@ -1,6 +1,6 @@
 import { isModelId, MAX_LEVEL, NEEDS } from "./catalog.ts";
 import { isSeed } from "./lib/random.ts";
-import { COMPLAINTS, emptyDay, PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type Building, type DayStats, type GameState, type Visitor } from "./state.ts";
+import { allVariablesOn, COMPLAINTS, emptyDay, PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type Building, type DayStats, type GameState, type Visitor, VARIABLES } from "./state.ts";
 
 export type SaveProblem = "unreadable" | "newerVersion" | "invalid";
 
@@ -39,6 +39,7 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
     const finance = isRecord(current.finance) ? { ...current.finance, snackPriceCents: 500 } : null;
     current = { ...current, version: 3, finance, visitors: [], nextVisitorId: 1, today: emptyDay() };
   }
+  if (current.version === 3) current = { ...current, version: 4, variables: allVariablesOn() };
   return current;
 }
 
@@ -47,7 +48,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isGameState(data: Record<string, unknown>): data is GameState {
-  const { version, seed, rng, clock, finance, buildings, nextBuildingId, visitors, nextVisitorId, today } = data;
+  const { version, seed, rng, clock, finance, buildings, nextBuildingId, visitors, nextVisitorId, today, variables } = data;
   if (version !== SAVE_VERSION || !isSeed(seed) || !isSeed(rng)) return false;
   if (!isRecord(clock) || !isRecord(finance)) return false;
   const { day, tick, phase, speed } = clock;
@@ -64,7 +65,8 @@ function isGameState(data: Record<string, unknown>): data is GameState {
     Number.isSafeInteger(nextVisitorId) &&
     areVisitors(visitors, nextVisitorId as number, new Set(buildings.map(({ id }) => id))) &&
     (phase === "open" || visitors.length === 0) &&
-    isDayStats(today)
+    isDayStats(today) &&
+    hasAll(variables, VARIABLES, (value) => typeof value === "boolean")
   );
 }
 

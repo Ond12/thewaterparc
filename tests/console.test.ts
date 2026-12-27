@@ -67,3 +67,10 @@ it("montre les visiteurs et change le prix du snack", () => {
   expect(game.run("snack 7")).toContain("snack 7,00");
   expect(game.run("fin")).toMatch(/\d+ visiteurs · note/);
 });
+
+it("coupe et remet une variable des visiteurs", () => {
+  const game = openConsole();
+  expect(game.run("désactiver files d'attente")).toContain("Files d'attente : désactivé");
+  expect(game.run("activer FILES D'ATTENTE")).toContain("Files d'attente : activé");
+  expect(game.run("desactiver gravité")).toContain("Variable inconnue");
+});

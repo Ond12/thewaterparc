@@ -2,7 +2,7 @@ import balance from "../catalog/balance.json" with { type: "json" };
 import { NEEDS, type ModelId, type Need } from "./catalog.ts";
 import { isSeed } from "./lib/random.ts";
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const TICK_MS = 100;
 export const TICKS_PER_DAY = balance.ticksPerDay;
 
@@ -47,6 +47,21 @@ export type Visitor = {
   /** Nombre de tours passés à souffrir de chaque problème. */
   complaints: Record<Complaint, number>;
 };
+
+/** Ce que le panneau admin peut couper chez les visiteurs, pour tester chaque variable séparément. */
+export const VARIABLES = ["satisfaction", ...NEEDS, "queues", "walking", "price"] as const;
+export type Variable = (typeof VARIABLES)[number];
+
+export const allVariablesOn = (): Record<Variable, boolean> => ({
+  satisfaction: true,
+  fun: true,
+  hunger: true,
+  rest: true,
+  hygiene: true,
+  queues: true,
+  walking: true,
+  price: true,
+});
 
 export type DayStats = {
   arrivals: number;
@@ -103,6 +118,7 @@ export type GameState = {
   nextVisitorId: number;
   /** Chiffres du jour, remis à zéro à l'ouverture. */
   today: DayStats;
+  variables: Record<Variable, boolean>;
 };
 
 export type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
@@ -124,5 +140,6 @@ export function createState(seed: number): GameState {
     visitors: [],
     nextVisitorId: 1,
     today: emptyDay(),
+    variables: allVariablesOn(),
   };
 }

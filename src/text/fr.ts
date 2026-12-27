@@ -2,7 +2,7 @@ import type { RefusalReason } from "../core/commands.ts";
 import type { ModelId, Need } from "../core/catalog.ts";
 import type { DayReport, GameEvent } from "../core/events.ts";
 import type { SaveProblem } from "../core/save.ts";
-import { TICK_MS, type Activity, type Complaint, type DeepReadonly, type Phase } from "../core/state.ts";
+import { TICK_MS, type Activity, type Complaint, type DeepReadonly, type Phase, type Variable } from "../core/state.ts";
 
 export const phases: Record<Phase, string> = {
   preparation: "Préparation",
@@ -22,9 +22,15 @@ export const models: Record<ModelId, string> = {
   snackBar: "Snack",
 };
 
+const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+
+export function findVariable(name: string): Variable | null {
+  const entries = Object.entries(variables) as [Variable, { name: string }][];
+  return entries.find(([, label]) => plain(label.name) === plain(name))?.[0] ?? null;
+}
+
 /** Retrouve un modèle par son nom, sans tenir compte des accents ni des majuscules. */
 export function findModel(name: string): ModelId | null {
-  const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
   const entries = Object.entries(models) as [ModelId, string][];
   return entries.find(([, label]) => plain(label) === plain(name))?.[0] ?? null;
 }
@@ -39,6 +45,7 @@ export const refusals: Record<RefusalReason, string> = {
   unknownBuilding: "Cet élément n'est pas dans le parc.",
   maxLevel: "Cet élément est déjà au niveau maximum.",
   notEnoughCash: "Il n'y a pas assez d'argent.",
+  unknownVariable: "Variable inconnue : tapez « variables » pour voir la liste.",
 };
 
 export const saveProblems: Record<SaveProblem, string> = {
@@ -52,6 +59,19 @@ export const needs: Record<Need, string> = {
   hunger: "Faim",
   rest: "Repos",
   hygiene: "Hygiène",
+};
+
+const needOff = "Reste à 0 : plus de plainte, et plus personne ne cherche à le satisfaire.";
+
+export const variables: Record<Variable, { name: string; whenOff: string }> = {
+  satisfaction: { name: "Satisfaction", whenOff: "Ne monte et ne baisse plus." },
+  fun: { name: needs.fun, whenOff: needOff },
+  hunger: { name: needs.hunger, whenOff: needOff },
+  rest: { name: needs.rest, whenOff: needOff },
+  hygiene: { name: needs.hygiene, whenOff: needOff },
+  queues: { name: "Files d'attente", whenOff: "Tout le monde entre aussitôt, même au-delà des places." },
+  walking: { name: "Temps de marche", whenOff: "Les visiteurs vont d'un lieu à l'autre sans délai." },
+  price: { name: "Sensibilité au prix", whenOff: "Les prix de l'entrée et du snack ne font fuir personne." },
 };
 
 /** Ce que fait un visiteur, avec le nom du lieu quand il y en a un. */

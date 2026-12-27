@@ -13,12 +13,13 @@ import type { Result } from "../core/commands.ts";
 import { isSeed } from "../core/lib/random.ts";
 import { SaveError } from "../core/save.ts";
 import { GameSession } from "../core/session.ts";
-import { TICKS_PER_DAY, type Speed } from "../core/state.ts";
+import { TICKS_PER_DAY, VARIABLES, type Speed, type Variable } from "../core/state.ts";
 import { averageRatingOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
 import { expectedVisitors } from "../core/systems/visitors.ts";
 import {
   describeEvent,
   findModel,
+  findVariable,
   formatMoney,
   formatRating,
   formatTicks,
@@ -28,6 +29,7 @@ import {
   phases,
   refusals,
   saveProblems,
+  variables,
 } from "../text/fr.ts";
 
 export type Files = { read(name: string): string; write(name: string, text: string): void };
@@ -45,6 +47,9 @@ const HELP = `Commandes :
   vendre <n°>       vendre un élément
   visiteurs         voir qui est dans le parc
   snack <euros>     changer le prix du snack
+  variables         voir les variables des visiteurs (test)
+  activer <nom>     remettre une variable, par exemple : activer faim
+  desactiver <nom>  couper une variable
   prix <euros>      changer le prix d'entrée
   argent <euros>    fixer la trésorerie (test)
   sauver <nom>      enregistrer la partie dans un fichier
@@ -108,6 +113,15 @@ export class TestConsole {
         return this.#report(
           this.#session.dispatch({ type: "setPrice", item: "snack", cents: parseMoney(arg) ?? NaN }),
         );
+      case "variables":
+        return this.#variables();
+      case "activer":
+      case "desactiver":
+      case "désactiver": {
+        const variable = findVariable(arg) as Variable;
+        const result = this.#session.admin({ type: "setVariable", variable, on: name === "activer" });
+        return result.ok ? this.#variables() : refusals[result.reason];
+      }
       case "prix":
         return this.#report(
           this.#session.dispatch({ type: "setPrice", item: "entry", cents: parseMoney(arg) ?? NaN }),
@@ -160,6 +174,11 @@ export class TestConsole {
         ].join(" · ");
       })
       .join("\n");
+  }
+
+  #variables(): string {
+    const { variables: switches } = this.#session.state;
+    return VARIABLES.map((key) => `${variables[key].name} : ${switches[key] ? "activé" : "désactivé"}`).join("\n");
   }
 
   #visitors(): string {

@@ -13,7 +13,7 @@ import type { Result } from "../core/commands.ts";
 import { isSeed } from "../core/lib/random.ts";
 import { SaveError } from "../core/save.ts";
 import { GameSession } from "../core/session.ts";
-import { COMPLAINTS, TICKS_PER_DAY, type Speed } from "../core/state.ts";
+import { COMPLAINTS, TICKS_PER_DAY, VARIABLES, type Speed } from "../core/state.ts";
 import { averageRatingOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
 import { expectedVisitors } from "../core/systems/visitors.ts";
 import {
@@ -29,6 +29,7 @@ import {
   phases,
   refusals,
   saveProblems,
+  variables,
 } from "../text/fr.ts";
 
 const STORAGE_KEY = "thewaterparc.partie";
@@ -74,6 +75,7 @@ function render(): void {
   renderPark();
   renderOccupancy();
   renderVisitors();
+  renderVariables();
   if (el<HTMLDetailsElement>("raw-details").open) setText("raw", JSON.stringify(session.state, null, 2));
 }
 
@@ -175,6 +177,37 @@ function renderOccupancy(): void {
   }
 }
 
+function prepareVariables(): void {
+  el("variables").append(
+    ...VARIABLES.map((key) => {
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+      const words = document.createElement("div");
+      const name = document.createElement("strong");
+      const effect = document.createElement("span");
+      input.type = "checkbox";
+      input.setAttribute("role", "switch");
+      input.id = `variable-${key}`;
+      name.textContent = variables[key].name;
+      effect.id = `variable-text-${key}`;
+      input.addEventListener("change", () => {
+        const on = input.checked;
+        report(
+          session.admin({ type: "setVariable", variable: key, on }),
+          `${variables[key].name} : ${on ? "activé" : "désactivé"}.`,
+        );
+      });
+      words.append(name, effect);
+      label.append(input, words);
+      return label;
+    }),
+  );
+  el("variables-all").addEventListener("click", () => {
+    for (const variable of VARIABLES) session.admin({ type: "setVariable", variable, on: true });
+    report({ ok: true }, "Toutes les variables sont activées.");
+  });
+}
+
 const SAMPLE_SIZE = 8;
 const DAY_FIGURES = ["Attendus sur la journée", "Arrivés", "Partis", "En marche", "En file", "En activité", "Note du jour", "Recettes du jour"];
 const GAUGES = ["Satisfaction", ...NEEDS.map((need) => needs[need])];
@@ -223,6 +256,15 @@ function prepareVisitors(): void {
       return row;
     }),
   );
+}
+
+function renderVariables(): void {
+  const { variables: switches } = session.state;
+  for (const key of VARIABLES) {
+    el<HTMLInputElement>(`variable-${key}`).checked = switches[key];
+    setText(`variable-text-${key}`, switches[key] ? "Activé" : `Désactivé. ${variables[key].whenOff}`);
+  }
+  el<HTMLButtonElement>("variables-all").disabled = VARIABLES.every((key) => switches[key]);
 }
 
 function renderVisitors(): void {
@@ -398,6 +440,7 @@ document.addEventListener("visibilitychange", () => {
 fillShop("shop-attractions", ATTRACTIONS);
 fillShop("shop-services", SERVICES);
 prepareVisitors();
+prepareVariables();
 use(restore());
 
 let last = performance.now();

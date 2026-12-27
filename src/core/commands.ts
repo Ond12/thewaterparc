@@ -1,9 +1,10 @@
 import { isModelId, MAX_LEVEL, type ModelId } from "./catalog.ts";
 import type { Emit } from "./events.ts";
-import { SPEEDS, type GameState, type Speed } from "./state.ts";
+import { VARIABLES, SPEEDS, type GameState, type Speed, type Variable } from "./state.ts";
 import { build, hasChangingRooms, sell, upgrade } from "./systems/building.ts";
 import { setCash, setEntryPrice, setSnackPrice } from "./systems/finance.ts";
 import { startDay } from "./systems/time.ts";
+import { setVariable } from "./systems/visitors.ts";
 
 /** Ce que le joueur peut faire. */
 export type Command =
@@ -17,7 +18,8 @@ export type Command =
 /** Réservé aux tests : le jeu final n'appelle jamais ces commandes. */
 export type AdminCommand =
   | { type: "setCash"; cents: number }
-  | { type: "finishDay" };
+  | { type: "finishDay" }
+  | { type: "setVariable"; variable: Variable; on: boolean };
 
 export type RefusalReason =
   | "alreadyOpen"
@@ -28,7 +30,8 @@ export type RefusalReason =
   | "unknownModel"
   | "unknownBuilding"
   | "maxLevel"
-  | "notEnoughCash";
+  | "notEnoughCash"
+  | "unknownVariable";
 export type Result = { ok: true } | { ok: false; reason: RefusalReason };
 
 const OK: Result = { ok: true };
@@ -70,6 +73,10 @@ export function applyAdminCommand(state: GameState, command: AdminCommand, tick:
       if (state.clock.phase !== "open") return result(false, "notOpen");
       // On joue les tours restants au lieu de sauter l'horloge : le résultat est celui d'une vraie journée.
       while (state.clock.phase === "open") tick();
+      return OK;
+    case "setVariable":
+      if (!VARIABLES.includes(command.variable)) return result(false, "unknownVariable");
+      setVariable(state, command.variable, command.on);
       return OK;
   }
 }

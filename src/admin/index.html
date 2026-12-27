@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Panneau admin du parc</title>
-<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y achète, améliore et vend des attractions et des services avec des boutons, lance les journées, observe les visiteurs, leurs files et leurs besoins, règle la vitesse, change le prix d'entrée et la trésorerie, sauvegarde et recharge la partie, et lit le journal et les données brutes. Bandeau turquoise avec le jour et l'horloge, puis des formulaires simples.">
+<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y active ou désactive les variables des visiteurs, achète, améliore et vend des attractions et des services avec des boutons, lance les journées, observe les visiteurs, leurs files et leurs besoins, règle la vitesse, change le prix d'entrée et la trésorerie, sauvegarde et recharge la partie, et lit le journal et les données brutes. Bandeau turquoise avec le jour et l'horloge, puis des formulaires simples.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./style.css">
@@ -51,6 +51,10 @@
         <p id="complaints-empty" class="hint">Aucune plainte pour l'instant.</p>
       </div>
     </div>
+    <h3>Activer ou désactiver les variables des visiteurs</h3>
+    <div id="variables" class="switches"></div>
+    <div class="row"><button id="variables-all">Tout activer</button></div>
+    <p class="hint">L'effet est immédiat, même en pleine journée. Une nouvelle partie remet tout en marche.</p>
     <h3>Les 8 plus anciens visiteurs présents</h3>
     <div class="scroll"><table>
       <thead><tr><th>N°</th><th>Activité</th><th>Satisfaction</th><th>Amusement</th><th>Faim</th><th>Repos</th><th>Hygiène</th></tr></thead>

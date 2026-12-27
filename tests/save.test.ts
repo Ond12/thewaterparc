@@ -58,6 +58,7 @@ describe("sauvegarde", () => {
     ["clock", { speed: 3 }],
     ["finance", { cashCents: null }],
     ["finance", { entryPriceCents: -1 }],
+    ["variables", { queues: "oui" }],
   ] as const)("refuse une valeur abîmée : %s %o", (part, change) => {
     const state = midDay().state;
     expect(problemOf(JSON.stringify({ ...state, [part]: { ...state[part], ...change } }))).toBe("invalid");
@@ -67,7 +68,7 @@ describe("sauvegarde", () => {
     const old =
       '{"version":1,"seed":1,"rng":1,"clock":{"day":2,"tick":64,"phase":"open","speed":4},"finance":{"cashCents":-50000,"entryPriceCents":2550}}';
     const { state } = GameSession.load(old);
-    expect(state).toMatchObject({ version: 3, buildings: [], nextBuildingId: 1, visitors: [] });
+    expect(state).toMatchObject({ version: 4, buildings: [], nextBuildingId: 1, visitors: [] });
     expect(state.clock.day).toBe(2);
     expect(state.finance).toEqual({ cashCents: -50_000, entryPriceCents: 2_550, snackPriceCents: 500 });
   });
@@ -79,6 +80,13 @@ describe("sauvegarde", () => {
     expect(session.state.buildings).toHaveLength(2);
     session.advance(60_000);
     expect(session.state.visitors.length).toBeGreaterThan(0);
+  });
+
+  it("reprend une partie de la version 3 avec toutes les variables activées", () => {
+    const { variables, ...old } = midDay().state;
+    const { state } = GameSession.load(JSON.stringify({ ...old, version: 3 }));
+    expect(state.variables).toEqual(variables);
+    expect(state.visitors).toEqual(old.visitors);
   });
 
   it("refuse des visiteurs abîmés", () => {

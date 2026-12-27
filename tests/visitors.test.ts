@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ATTRACTIONS, isAttraction, priceOf, statsOf, visitorsOf, type ModelId } from "../src/core/catalog.ts";
+import { ATTRACTIONS, isAttraction, statsOf, type ModelId } from "../src/core/catalog.ts";
 import type { DayReport } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
 import { TICK_MS, type GameState } from "../src/core/state.ts";
@@ -37,21 +37,11 @@ function edit(session: GameSession, change: (state: GameState) => void): GameSes
 }
 
 describe("arrivées", () => {
-  it("dépendent des attractions, et un double n'attire personne de plus", () => {
+  it("dépendent des attractions, pas des services", () => {
     expect(expectedVisitors(park([]).state)).toBe(0);
     expect(expectedVisitors(park(["toilets"]).state)).toBe(0);
     expect(expectedVisitors(park(["paddlingPool"]).state)).toBe(10);
-    expect(expectedVisitors(park(["paddlingPool", "paddlingPool"]).state)).toBe(10);
-    expect(expectedVisitors(park(["paddlingPool", "wavePool"]).state)).toBe(38);
-  });
-
-  it("partent de 10 à l'achat pour la pataugeoire, avec au moins 2 de plus à chaque attraction", () => {
-    expect(ATTRACTIONS.map((model) => visitorsOf(model, 0))).toEqual([10, 13, 15, 17, 19, 22, 25, 28]);
-  });
-
-  it("sont plus nombreuses pour une attraction plus chère, à niveau égal", () => {
-    const byPrice = [...ATTRACTIONS].sort((a, b) => priceOf(a) - priceOf(b)).map((model) => visitorsOf(model, 1));
-    expect(byPrice).toEqual([...new Set(byPrice)].sort((a, b) => a - b));
+    expect(expectedVisitors(park(["paddlingPool", "wavePool"]).state)).toBe(42);
   });
 
   it("montent avec le niveau des attractions, pas avec celui des services", () => {
@@ -61,8 +51,8 @@ describe("arrivées", () => {
       session.dispatch({ type: "upgrade", building: id });
       return expectedVisitors(session.state);
     };
-    expect(upgrade("toilets")).toBe(38);
-    expect(["paddlingPool", "wavePool", "wavePool", "wavePool"].map((model) => upgrade(model as ModelId))).toEqual([42, 54, 66, 78]);
+    expect(upgrade("toilets")).toBe(42);
+    expect(["paddlingPool", "wavePool", "wavePool", "wavePool"].map((model) => upgrade(model as ModelId))).toEqual([46, 60, 74, 88]);
   });
 
   it("montent toujours à l'achat d'une attraction différente, même à côté d'attractions au maximum", () => {
@@ -76,14 +66,14 @@ describe("arrivées", () => {
       for (let i = 0; i < 3; i++) session.dispatch({ type: "upgrade", building: id });
       before = expectedVisitors(session.state);
     }
-    expect(before).toBe(339);
+    expect(before).toBe(602);
   });
 
   it("restent proches du nombre attendu", () => {
     for (const seed of [1, 2, 3]) {
       const { visitors } = playDay(park(COMFORT, seed));
-      expect(visitors).toBeGreaterThan(18);
-      expect(visitors).toBeLessThan(34);
+      expect(visitors).toBeGreaterThan(25);
+      expect(visitors).toBeLessThan(44);
     }
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ATTRACTIONS, MAX_LEVEL, priceOf, resaleValueOf, SERVICES, statsOf, upgradePriceOf, visitorsOf, type ModelId } from "../src/core/catalog.ts";
+import { ATTRACTIONS, MAX_LEVEL, priceOf, resaleValueOf, SERVICES, statsOf, upgradePriceOf, type ModelId } from "../src/core/catalog.ts";
 import type { GameEvent } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
 import { newBuilding, TICK_MS } from "../src/core/state.ts";
@@ -58,16 +58,13 @@ describe("achat", () => {
     expect(start().build(model as ModelId)).toEqual({ ok: false, reason: "unknownModel" });
   });
 
-  it("propose 8 attractions et 4 services", () => {
-    expect([ATTRACTIONS.length, SERVICES.length]).toEqual([8, 4]);
+  it("propose 13 attractions et 4 services", () => {
+    expect([ATTRACTIONS.length, SERVICES.length]).toEqual([13, 4]);
   });
 
-  it("range les attractions de la moins chère à la plus chère, avec un coût et un attrait qui montent aussi", () => {
-    expect(ATTRACTIONS.slice(0, 5)).toEqual(["paddlingPool", "smallPool", "largePool", "sportsPool", "straightSlide"]);
-    for (const read of [priceOf, (model: ModelId) => statsOf(model, 1).dailyCostCents, (model: ModelId) => visitorsOf(model, 1)]) {
-      const values = ATTRACTIONS.map(read);
-      expect(values).toEqual([...new Set(values)].sort((a, b) => a - b));
-    }
+  it("range les attractions de la moins chère à la plus chère, chacune à un prix différent", () => {
+    const prices = ATTRACTIONS.map(priceOf);
+    expect(prices).toEqual([...new Set(prices)].sort((a, b) => a - b));
   });
 });
 
@@ -92,7 +89,7 @@ describe("amélioration", () => {
     build("toilets");
     for (let i = 0; i < 6; i++) expect(upgrade(1)).toEqual({ ok: true });
     expect([3, 4, 5, 6].map((level) => statsOf("toilets", level).capacity)).toEqual([6, 8, 9, 10]);
-    expect([3, 4, 6].map((level) => statsOf("lazyRiver", level).capacity)).toEqual([26, 26, 26]);
+    expect([3, 4, 6].map((level) => statsOf("lazyRiver", level).capacity)).toEqual([43, 43, 43]);
   });
 
   it("garde des montants exacts jusqu'à la limite technique", () => {
@@ -107,10 +104,10 @@ describe("amélioration", () => {
 
   it("augmente la capacité et le coût par jour", () => {
     expect([0, 1, 2, 3].map((level) => statsOf("lazyRiver", level))).toEqual([
-      { capacity: 11, dailyCostCents: 864 },
-      { capacity: 16, dailyCostCents: 1_080 },
-      { capacity: 21, dailyCostCents: 1_296 },
-      { capacity: 26, dailyCostCents: 1_512 },
+      { capacity: 19, dailyCostCents: 560 },
+      { capacity: 27, dailyCostCents: 700 },
+      { capacity: 35, dailyCostCents: 840 },
+      { capacity: 43, dailyCostCents: 980 },
     ]);
   });
 

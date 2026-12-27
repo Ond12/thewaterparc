@@ -2,82 +2,211 @@
   "paddlingPool": {
     "priceCents": 18000,
     "dailyCostCents": 300,
-    "visitors": 14,
-    "capacity": 7,
+    "force": 7,
+    "points": {
+      "crowd": 2,
+      "seats": 5,
+      "joy": 2
+    },
+    "prestigeShare": 7,
     "useTicks": 80,
-    "relief": {
-      "fun": 40
+    "relief": {},
+    "effect": {
+      "needsLifeguard": false
     }
   },
   "smallPool": {
     "priceCents": 34000,
     "dailyCostCents": 450,
-    "visitors": 19,
-    "capacity": 8,
+    "force": 7,
+    "points": {
+      "crowd": 2,
+      "seats": 4,
+      "joy": 3
+    },
+    "prestigeShare": 9,
     "useTicks": 80,
-    "relief": {
-      "fun": 41
+    "relief": {},
+    "effect": {
+      "wearPercent": 0
     }
+  },
+  "jacuzzi": {
+    "priceCents": 47000,
+    "dailyCostCents": 350,
+    "force": 7,
+    "points": {
+      "crowd": 2,
+      "seats": 2,
+      "joy": 5
+    },
+    "prestigeShare": 9,
+    "useTicks": 120,
+    "relief": {
+      "rest": 70
+    },
+    "effect": {}
   },
   "largePool": {
     "priceCents": 62000,
     "dailyCostCents": 540,
-    "visitors": 21,
-    "capacity": 12,
+    "force": 7.5,
+    "points": {
+      "crowd": 3,
+      "seats": 4,
+      "joy": 2
+    },
+    "prestigeShare": 10,
     "useTicks": 100,
-    "relief": {
-      "fun": 43
+    "relief": {},
+    "effect": {
+      "dirtPercent": 50
+    }
+  },
+  "playStructure": {
+    "priceCents": 75000,
+    "dailyCostCents": 580,
+    "force": 8,
+    "points": {
+      "crowd": 3,
+      "seats": 5,
+      "joy": 1
+    },
+    "prestigeShare": 10,
+    "useTicks": 120,
+    "relief": {},
+    "effect": {
+      "stayPercent": 125
     }
   },
   "sportsPool": {
     "priceCents": 90000,
-    "dailyCostCents": 630,
-    "visitors": 24,
-    "capacity": 10,
+    "dailyCostCents": 500,
+    "force": 8.5,
+    "points": {
+      "crowd": 2,
+      "seats": 3,
+      "joy": 4
+    },
+    "prestigeShare": 11,
     "useTicks": 100,
-    "relief": {
-      "fun": 44
+    "relief": {},
+    "effect": {
+      "hunger": 20
     }
   },
   "straightSlide": {
     "priceCents": 124500,
     "dailyCostCents": 720,
-    "visitors": 27,
-    "capacity": 5,
+    "force": 9,
+    "points": {
+      "crowd": 4,
+      "seats": 2,
+      "joy": 3
+    },
+    "prestigeShare": 13,
     "useTicks": 50,
-    "relief": {
-      "fun": 45
+    "relief": {},
+    "effect": {
+      "dailyCostPercent": 50
+    }
+  },
+  "racingSlide": {
+    "priceCents": 166500,
+    "dailyCostCents": 850,
+    "force": 9.5,
+    "points": {
+      "crowd": 4,
+      "seats": 3,
+      "joy": 2
+    },
+    "prestigeShare": 14,
+    "useTicks": 50,
+    "relief": {},
+    "effect": {
+      "racePercent": 5
     }
   },
   "lazyRiver": {
     "priceCents": 232500,
-    "dailyCostCents": 1080,
-    "visitors": 31,
-    "capacity": 16,
+    "dailyCostCents": 700,
+    "force": 10,
+    "points": {
+      "crowd": 1,
+      "seats": 5,
+      "joy": 3
+    },
+    "prestigeShare": 15,
     "useTicks": 120,
     "relief": {
-      "fun": 45,
       "rest": 40
+    },
+    "effect": {
+      "crowdedChoicePercent": 300
     }
   },
   "tubeSlide": {
     "priceCents": 279000,
     "dailyCostCents": 1440,
-    "visitors": 36,
-    "capacity": 8,
+    "force": 10.5,
+    "points": {
+      "crowd": 3,
+      "seats": 3,
+      "joy": 3
+    },
+    "prestigeShare": 17,
     "useTicks": 80,
-    "relief": {
-      "fun": 75
+    "relief": {},
+    "effect": {
+      "queuePenaltyPercent": 50
+    }
+  },
+  "freeFall": {
+    "priceCents": 333000,
+    "dailyCostCents": 1700,
+    "force": 11,
+    "points": {
+      "crowd": 4,
+      "seats": 1,
+      "joy": 4
+    },
+    "prestigeShare": 18,
+    "useTicks": 60,
+    "relief": {},
+    "effect": {
+      "prestigePercent": 200
     }
   },
   "wavePool": {
     "priceCents": 387000,
     "dailyCostCents": 2160,
-    "visitors": 40,
-    "capacity": 25,
+    "force": 11.5,
+    "points": {
+      "crowd": 4,
+      "seats": 4,
+      "joy": 1
+    },
+    "prestigeShare": 19,
     "useTicks": 120,
-    "relief": {
-      "fun": 85
+    "relief": {},
+    "effect": {
+      "animationPercent": 150
+    }
+  },
+  "waterCoaster": {
+    "priceCents": 583500,
+    "dailyCostCents": 2800,
+    "force": 13,
+    "points": {
+      "crowd": 5,
+      "seats": 1,
+      "joy": 3
+    },
+    "prestigeShare": 22,
+    "useTicks": 70,
+    "relief": {},
+    "effect": {
+      "wearPercent": 200
     }
   }
 }

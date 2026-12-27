@@ -24,7 +24,7 @@ function changed(session: GameSession, id: number, change: Partial<Building>) {
 }
 
 it("signale les attractions sans surveillance, jusqu'à l'embauche d'un maître-nageur", () => {
-  const session = park("paddlingPool", "straightSlide");
+  const session = park("smallPool", "straightSlide");
   expect([...debuffsOf(session.state)]).toEqual([[1, []], [2, [UNGUARDED]], [3, [UNGUARDED]]]);
   session.dispatch({ type: "hire", job: "lifeguard" });
   expect(kindsOf(session)).toEqual([[], ["unguarded"], []]);

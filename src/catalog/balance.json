@@ -39,6 +39,15 @@
       "dailyCostPercent": 140
     }
   ],
+  "points": {
+    "visitorsPerCrowd": 1,
+    "visitsPerHourPerSeats": 0.81,
+    "baseFun": 35,
+    "funPerJoy": 5,
+    "baseSatisfaction": 0.4,
+    "satisfactionPerJoy": 0.2,
+    "averageForce": 10
+  },
   "beyond": {
     "pricePercent": 125,
     "dailyCostPercent": 112,

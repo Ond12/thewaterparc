@@ -1,4 +1,4 @@
-import { animationOf, CHARGE_TICKS, isAnimationReady, type AnimationId } from "../animations.ts";
+import { animationIn, CHARGE_TICKS, isAnimationReady, type AnimationId } from "../animations.ts";
 import type { Emit } from "../events.ts";
 import { TICKS_PER_DAY, type GameState } from "../state.ts";
 import { restoreEverything } from "./maintenance.ts";
@@ -7,7 +7,7 @@ import { changeSatisfaction } from "./visitors.ts";
 /** Lance une animation et vide la jauge. Faux si la jauge n'est pas pleine. */
 export function launchAnimation(state: GameState, kind: AnimationId, emit: Emit): boolean {
   if (!isAnimationReady(state)) return false;
-  const { days, satisfaction, cleans } = animationOf(kind);
+  const { days, satisfaction, cleans } = animationIn(state, kind);
   state.animations = { chargeTicks: 0, running: days > 0 ? { kind, ticksLeft: days * TICKS_PER_DAY } : null };
   emit({ type: "animationStarted", kind });
   for (const visitor of state.visitors) changeSatisfaction(state, visitor, satisfaction);

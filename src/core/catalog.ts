@@ -10,8 +10,6 @@ type Model = {
   priceCents: number;
   dailyCostCents: number;
   capacity: number;
-  /** Visiteurs attirés par jour au niveau de référence. Un service n'attire personne. */
-  visitors?: number;
   /** Durée d'une utilisation, en tours. */
   useTicks: number;
   /** De combien chaque besoin baisse après une utilisation. */
@@ -19,11 +17,86 @@ type Model = {
   /** Multiplie la satisfaction gagnée. 1 par défaut. */
   satisfactionFactor?: number;
 };
+
+/** Affluence, Places et Plaisir : chaque attraction répartit le même total de points, de 1 à 5 chacun. */
+export const TRAITS = ["crowd", "seats", "joy"] as const;
+export type Trait = (typeof TRAITS)[number];
+export const MAX_POINTS = 5;
+
+/** Ce qu'une attraction a d'unique. Les pourcentages valent 100 quand l'effet ne change rien. */
+export type Effects = {
+  needsLifeguard: boolean;
+  dailyCostPercent: number;
+  wearPercent: number;
+  dirtPercent: number;
+  /** Durée de la visite de ceux qui arrivent quand elle est ouverte. */
+  stayPercent: number;
+  /** Faim ajoutée à chaque utilisation. */
+  hunger: number;
+  /** Temps d'utilisation gagné par personne qui attend. */
+  racePercent: number;
+  /** Chances d'être choisie quand on attend devant une autre attraction. */
+  crowdedChoicePercent: number;
+  /** Satisfaction perdue dans sa file. */
+  queuePenaltyPercent: number;
+  /** Son poids dans le prix d'entrée. */
+  prestigePercent: number;
+  /** Force des animations du parc. */
+  animationPercent: number;
+};
+
+export const NO_EFFECT: Effects = {
+  needsLifeguard: true,
+  dailyCostPercent: 100,
+  wearPercent: 100,
+  dirtPercent: 100,
+  stayPercent: 100,
+  hunger: 0,
+  racePercent: 0,
+  crowdedChoicePercent: 100,
+  queuePenaltyPercent: 100,
+  prestigePercent: 100,
+  animationPercent: 100,
+};
+
+type Attraction = {
+  priceCents: number;
+  dailyCostCents: number;
+  /** Ce que vaut un point : une attraction plus chère est plus forte, mais garde ses points faibles. */
+  force: number;
+  points: Record<Trait, number>;
+  /** Part dans le prestige du parc, sur 100. */
+  prestigeShare: number;
+  useTicks: number;
+  /** Besoins soulagés en plus de l'amusement. */
+  relief: Partial<Record<Need, number>>;
+  effect: Partial<Effects>;
+};
 type AttractionId = keyof typeof attractions;
 type ServiceId = keyof typeof services;
 export type ModelId = AttractionId | ServiceId;
 
-const models: Record<ModelId, Model> = { ...attractions, ...services };
+const details: Record<string, Attraction> = attractions;
+const TICKS_PER_HOUR = balance.ticksPerMinute * 60;
+
+/** Traduit les points d'une attraction en chiffres. */
+function modelFrom({ priceCents, dailyCostCents, force, points, useTicks, relief, effect }: Attraction): Model {
+  const { visitsPerHourPerSeats, baseFun, funPerJoy, baseSatisfaction, satisfactionPerJoy, averageForce } = balance.points;
+  const joy = (points.joy * force) / averageForce;
+  return {
+    priceCents,
+    dailyCostCents: percent(dailyCostCents, effect.dailyCostPercent ?? 100),
+    capacity: Math.round((points.seats * force * visitsPerHourPerSeats * useTicks) / TICKS_PER_HOUR),
+    useTicks,
+    relief: { fun: Math.round(baseFun + funPerJoy * joy), ...relief },
+    satisfactionFactor: baseSatisfaction + satisfactionPerJoy * joy,
+  };
+}
+
+const models = {
+  ...Object.fromEntries(Object.entries(details).map(([id, detail]) => [id, modelFrom(detail)])),
+  ...services,
+} as Record<ModelId, Model>;
 
 export const ATTRACTIONS = Object.keys(attractions) as AttractionId[];
 export const SERVICES = Object.keys(services) as ServiceId[];
@@ -39,16 +112,21 @@ export const isAttraction = (model: ModelId): boolean => Object.hasOwn(attractio
 export const isModelId = (value: unknown): value is ModelId =>
   typeof value === "string" && Object.hasOwn(models, value);
 
-const percent = (value: number, rate: number) => Math.round((value * rate) / 100);
+function percent(value: number, rate: number): number {
+  return Math.round((value * rate) / 100);
+}
 
 /** Croissance composée à partir du dernier niveau du tableau, 1 avant. */
 const growth = (percentPerLevel: number, level: number) => (percentPerLevel / 100) ** Math.max(0, level - TOP_LEVEL);
 
-const allVisitors = Object.values(attractions).reduce((sum, { visitors }) => sum + visitors, 0);
-
-/** Prestige apporté au parc par une attraction : 0 jusqu'au dernier niveau du tableau, puis de plus en plus. Plus elle attire de monde, plus elle compte. */
+/** Prestige apporté au parc par une attraction, sans son effet : 0 jusqu'au dernier niveau du tableau, puis de plus en plus. */
 export const prestigeOf = (model: ModelId, level: number): number =>
-  ((models[model].visitors ?? 0) / allVisitors) * (growth(balance.beyond.prestigePercent, level) - 1);
+  ((details[model]?.prestigeShare ?? 0) / 100) * (growth(balance.beyond.prestigePercent, level) - 1);
+
+export const pointsOf = (model: ModelId): Record<Trait, number> | null => details[model]?.points ?? null;
+
+/** Effet unique d'un élément, tel qu'il est dans le catalogue. */
+export const effectOf = (model: ModelId): Partial<Effects> => details[model]?.effect ?? {};
 
 function rates(level: number) {
   const found = balance.levels[Math.min(level, TOP_LEVEL)];
@@ -88,9 +166,13 @@ export function statsOf(model: ModelId, level: number): { capacity: number; dail
   };
 }
 
-/** Visiteurs attirés par jour, arrondis, avant l'effet de la note. */
-export const visitorsOf = (model: ModelId, level: number): number =>
-  percent(models[model].visitors ?? 0, rates(level).visitorsPercent);
+/** Visiteurs attirés par jour, arrondis, avant l'effet de la note. Un service n'attire personne. */
+export function visitorsOf(model: ModelId, level: number): number {
+  const detail = details[model];
+  if (!detail) return 0;
+  const visitors = Math.round(detail.points.crowd * detail.force * balance.points.visitorsPerCrowd);
+  return percent(visitors, rates(level).visitorsPercent);
+}
 
 /** Prix pour passer de ce niveau au suivant, ou null au niveau maximum. */
 export function upgradePriceOf(model: ModelId, level: number): number | null {

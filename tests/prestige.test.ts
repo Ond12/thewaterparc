@@ -19,14 +19,18 @@ function park(levels: Partial<Record<ModelId, number>>) {
 describe("prestige", () => {
   it("ne change rien jusqu'au niveau 3, puis fait monter le prix d'entrée sans attirer plus de monde", () => {
     const prices = [0, 3, 4, 10, 20].map((level) => attendanceOf(park({ wavePool: level }).state).entryPriceCents);
-    expect(prices).toEqual([100, 100, 103, 131, 284]);
+    expect(prices).toEqual([100, 100, 103, 132, 285]);
     expect(visitorsOf("wavePool", 9)).toBe(visitorsOf("wavePool", 3));
     expect(statsOf("wavePool", 9).capacity).toBe(statsOf("wavePool", 3).capacity);
   });
 
-  it("monte de 15 % quand toutes les attractions passent ensemble du niveau 3 au niveau 4", () => {
+  it("additionne la part de chaque attraction, celle de la chute libre comptant double", () => {
     const all = Object.fromEntries(ATTRACTIONS.map((model) => [model, 4]));
-    expect(attendanceOf(park(all).state).entryPriceCents).toBe(115);
+    const session = park(all);
+    // 174 points de prestige, plus 18 pour l'effet de la chute libre, à 15 % : l'entrée passe de 1 € à 1,29 €.
+    expect(attendanceOf(session.state).entryPriceCents).toBe(129);
+    session.admin({ type: "setVariable", variable: "effects", on: false });
+    expect(attendanceOf(session.state).entryPriceCents).toBe(126);
   });
 
   it("n'est jamais réduit par un achat ou une amélioration", () => {

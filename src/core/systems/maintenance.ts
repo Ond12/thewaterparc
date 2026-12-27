@@ -1,10 +1,15 @@
 import settings from "../../catalog/maintenance.json" with { type: "json" };
 import { isAttraction, statsOf } from "../catalog.ts";
+import { effectsOf } from "../effects.ts";
 import type { Emit } from "../events.ts";
 import { nextRandom } from "../lib/random.ts";
 import { closureOf, placeOf } from "../places.ts";
 import type { Building, DeepReadonly, GameState, Visitor } from "../state.ts";
 import { evacuate, suffer } from "./visitors.ts";
+
+/** Un service n'a pas de machine, et certaines attractions sont faites pour durer. */
+export const canBreakDown = (state: DeepReadonly<GameState>, { model }: DeepReadonly<Building>): boolean =>
+  isAttraction(model) && effectsOf(state, model).wearPercent > 0;
 
 /** Un tour d'entretien : pannes, réparations, puis nettoyage. */
 export function updateMaintenance(state: GameState, emit: Emit): void {
@@ -23,7 +28,7 @@ export function updateMaintenance(state: GameState, emit: Emit): void {
 
 function drawBreakdowns(state: GameState, emit: Emit): void {
   for (const building of state.buildings) {
-    if (building.repairTicks !== null || building.wear === 0) continue;
+    if (building.repairTicks !== null || building.wear === 0 || !canBreakDown(state, building)) continue;
     if (nextRandom(state) < breakdownRiskOf(building.wear)) breakDown(state, building, emit);
   }
 }
@@ -94,10 +99,11 @@ export function giveHelp(state: GameState, building: Building, emit: Emit): void
 /** Une utilisation salit et use l'élément. Avec plus de places, chaque visite se voit moins. */
 export function wearOut(state: GameState, building: Building, emit: Emit): void {
   const { capacity } = statsOf(building.model, building.level);
+  const { wearPercent, dirtPercent } = effectsOf(state, building.model);
   if (state.variables.breakdowns && isAttraction(building.model)) {
-    building.wear = Math.min(100, building.wear + settings.wearPerUse / capacity);
+    building.wear = Math.min(100, building.wear + (settings.wearPerUse * wearPercent) / 100 / capacity);
   }
-  if (state.variables.cleanliness) soil(state, building, settings.dirtPerUse / capacity, emit);
+  if (state.variables.cleanliness) soil(state, building, (settings.dirtPerUse * dirtPercent) / 100 / capacity, emit);
 }
 
 export function soil(state: GameState, building: Building, dirt: number, emit: Emit): void {

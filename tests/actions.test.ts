@@ -79,8 +79,8 @@ describe("animations", () => {
   });
 
   it("le spectacle plaît à ceux qui sont là et à ceux qui arrivent", () => {
-    const plain = park("paddlingPool", "wavePool");
-    const animated = park("paddlingPool", "wavePool");
+    const plain = park("paddlingPool", "sportsPool");
+    const animated = park("paddlingPool", "sportsPool");
     for (const session of [plain, animated]) {
       session.dispatch({ type: "startDay" });
       play(session, 300);
@@ -171,7 +171,7 @@ describe("sauvegarde des actions", () => {
   it("donne une jauge pleine à une partie de la version 20", () => {
     const { animations: _, tips: __, help: ___, ...old } = park("paddlingPool").state;
     const session = GameSession.load(JSON.stringify({ ...old, version: 20 }));
-    expect(session.state).toMatchObject({ version: 22, tips: { waitTicks: 0, offered: null }, help: { waitTicks: 0 } });
+    expect(session.state).toMatchObject({ version: 23, tips: { waitTicks: 0, offered: null }, help: { waitTicks: 0 } });
     for (const kind of ANIMATIONS) {
       session.admin({ type: "chargeAnimations" });
       expect(launch(session, kind).ok).toBe(true);

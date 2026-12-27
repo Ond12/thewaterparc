@@ -5,7 +5,8 @@ import maintenance from "../catalog/maintenance.json" with { type: "json" };
 import staffing from "../catalog/staff.json" with { type: "json" };
 import tipSettings from "../catalog/tips.json" with { type: "json" };
 import settings from "../catalog/visitors.json" with { type: "json" };
-import { ATTRACTIONS, MIN_LEVEL, NEEDS, prestigeOf, priceOf, reliefOf, satisfactionFactorOf, SERVICES, statsOf, TOP_LEVEL, useTicksOf, visitorsOf, type ModelId } from "../core/catalog.ts";
+import attractions from "../catalog/attractions.json" with { type: "json" };
+import { ATTRACTIONS, MIN_LEVEL, NEEDS, pointsOf, prestigeOf, TRAITS, priceOf, reliefOf, satisfactionFactorOf, SERVICES, statsOf, TOP_LEVEL, useTicksOf, visitorsOf, type ModelId } from "../core/catalog.ts";
 import { ANIMATIONS, animationOf, runningAnimationOf } from "../core/animations.ts";
 import { forecastOf } from "../core/forecast.ts";
 import { GOALS, goalOf } from "../core/goals.ts";
@@ -17,7 +18,7 @@ import { cappedCostsOf } from "../core/systems/finance.ts";
 import { breakdownRiskOf } from "../core/systems/maintenance.ts";
 import { tipValueOf } from "../core/tips.ts";
 import { attendanceOf, snackPriceOf } from "../core/systems/visitors.ts";
-import { animations, describeGoal, formatClock, formatFactor, formatMoneyShort as formatMoney, formatWait, jobs, models, needs, placeStatuses } from "../text/fr.ts";
+import { animations, describeEffect, describeGoal, formatClock, formatFactor, formatMoneyShort as formatMoney, formatWait, jobs, models, needs, placeStatuses, traits } from "../text/fr.ts";
 
 type Row = [label: string, ...values: string[]];
 
@@ -87,7 +88,7 @@ function catalogTable(): HTMLElement {
     NEEDS.flatMap((need) => {
       const value = reliefOf(model)[need];
       return value === undefined ? [] : [`${needs[need]} −${value}`];
-    }).join(", ") + (satisfactionFactorOf(model) === 1 ? "" : `, satisfaction × ${satisfactionFactorOf(model)}`) || "–";
+    }).join(", ") + (satisfactionFactorOf(model) === 1 ? "" : `, satisfaction × ${number(satisfactionFactorOf(model))}`) || "–";
   const section = table(
     `Attractions et services à l'achat, niveau ${MIN_LEVEL}`,
     ["Élément", "Prix", "Coût par jour", "Places", "Durée", "Effet sur les besoins"],
@@ -104,12 +105,28 @@ function catalogTable(): HTMLElement {
   return section;
 }
 
+function pointsTable(): HTMLElement {
+  const { visitorsPerCrowd, visitsPerHourPerSeats, baseFun, funPerJoy, baseSatisfaction, satisfactionPerJoy, averageForce } = balance.points;
+  const section = table(
+    "Points des attractions",
+    ["Attraction", "Force", ...TRAITS.map((trait) => traits[trait]), "Prestige", "Effet unique"],
+    ATTRACTIONS.map((model) => {
+      const { force, prestigeShare } = attractions[model as keyof typeof attractions];
+      return [models[model], number(force), ...TRAITS.map((trait) => String(pointsOf(model)![trait])), String(prestigeShare), describeEffect(model)];
+    }),
+    `Chaque attraction répartit 9 points. Au niveau 1, un point d'Affluence attire ${number(visitorsPerCrowd)} × la force en visiteurs par jour, et un point de Places laisse passer ${number(visitsPerHourPerSeats)} × la force en visiteurs par heure. Plaisir ajusté = points × force ÷ ${averageForce} : une visite baisse l'amusement de ${baseFun} + ${funPerJoy} × ce plaisir, et la satisfaction gagnée est multipliée par ${number(baseSatisfaction)} + ${number(satisfactionPerJoy)} × ce plaisir. Bassin sportif : +${attractions.sportsPool.effect.hunger} de faim par visite. Toboggan multipiste : ${attractions.racingSlide.effect.racePercent} % de temps en moins par personne en file, 50 % au plus. Rivière lente : ${attractions.lazyRiver.effect.crowdedChoicePercent / 100} fois plus de chances d'être choisie quand une autre attraction a une file.`,
+  );
+  section.className = "double";
+  return section;
+}
+
 /** Tout ce que le moteur utilise pour ses calculs, lu directement dans les fichiers du catalogue. */
 export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[] {
   const { entryPriceCents } = attendanceOf(state);
   return [
     liveCalculation(state),
     catalogTable(),
+    pointsTable(),
     table(
       "Améliorations et vente",
       ["Niveau", "Prix", "Places", "Coût par jour", "Visiteurs"],
@@ -129,10 +146,10 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
         String(level),
         `× ${formatFactor((balance.beyond.pricePercent / 100) ** (level - TOP_LEVEL))}`,
         `× ${formatFactor((balance.beyond.dailyCostPercent / 100) ** (level - TOP_LEVEL))}`,
-        `+${number(prestigeOf("paddlingPool", level))} à +${number(prestigeOf("wavePool", level))}`,
+        `+${number(prestigeOf("paddlingPool", level))} à +${number(prestigeOf("waterCoaster", level))}`,
         `${balance.levels[TOP_LEVEL]!.capacityPercent + balance.beyond.serviceCapacityPoints * (level - TOP_LEVEL)} %`,
       ]),
-      `Prix et coût comparés au niveau ${TOP_LEVEL} : +${balance.beyond.pricePercent - 100} % et +${balance.beyond.dailyCostPercent - 100} % à chaque niveau. Prestige apporté : de la pataugeoire à la piscine à vagues, car une attraction compte plus si elle attire plus de monde. Le prestige du parc vaut 1 plus la somme de ces apports. Il multiplie le prix d'entrée et celui du snack. Une attraction ne gagne plus de places ni de visiteurs ; un service gagne ${balance.beyond.serviceCapacityPoints} points de places par niveau.`,
+      `Prix et coût comparés au niveau ${TOP_LEVEL} : +${balance.beyond.pricePercent - 100} % et +${balance.beyond.dailyCostPercent - 100} % à chaque niveau. Prestige apporté : de la pataugeoire aux montagnes russes aquatiques, selon la colonne Prestige du tableau des points, sans l'effet unique. Le prestige du parc vaut 1 plus la somme de ces apports. Il multiplie le prix d'entrée et celui du snack. Une attraction ne gagne plus de places ni de visiteurs ; un service gagne ${balance.beyond.serviceCapacityPoints} points de places par niveau.`,
     ),
     table(
       "Visiteurs attirés par jour",

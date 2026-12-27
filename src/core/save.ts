@@ -84,6 +84,11 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
   if (current.version === 20) current = { ...current, version: 21, animations: newAnimations(), ...newActions() };
   // Depuis la version 22, chaque élément ne s'achète qu'une fois.
   if (current.version === 21) current = { ...withoutDoubles(current), version: 22 };
+  // La version 23 ajoute cinq attractions et les effets uniques.
+  if (current.version === 22) {
+    const { variables } = current;
+    current = { ...current, version: 23, variables: isRecord(variables) ? { ...variables, effects: true } : variables };
+  }
   return current;
 }
 

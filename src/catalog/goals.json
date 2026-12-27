@@ -1,10 +1,10 @@
 {
   "rooms": { "kind": "own", "model": "changingRooms", "rewardCents": 1500 },
   "firstAttraction": { "kind": "attractions", "count": 1, "rewardCents": 3000 },
-  "lifeguard": { "kind": "hire", "job": "lifeguard", "rewardCents": 1500 },
   "visitors10": { "kind": "visitors", "count": 10, "rewardCents": 3000 },
   "toilets": { "kind": "own", "model": "toilets", "rewardCents": 3000 },
   "attractions2": { "kind": "attractions", "count": 2, "rewardCents": 4500 },
+  "lifeguard": { "kind": "hire", "job": "lifeguard", "rewardCents": 1500 },
   "level1": { "kind": "level", "level": 1, "rewardCents": 4500 },
   "cleaner": { "kind": "hire", "job": "cleaner", "rewardCents": 1500 },
   "visitors100": { "kind": "visitors", "count": 100, "rewardCents": 6000 },

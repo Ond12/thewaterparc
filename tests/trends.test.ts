@@ -26,7 +26,7 @@ it("compare le jour à la veille, et la note moyenne du parc à celle de la veil
   const first = session.state.today;
   session.dispatch({ type: "startDay" });
   expect(session.state.yesterday).toEqual(first);
-  expect(trendsOf(session.state).visitors).toEqual({ today: 22, yesterday: first.arrivals });
+  expect(trendsOf(session.state).visitors).toEqual({ today: 24, yesterday: first.arrivals });
   const before = overallRatingOf(session.state)!;
   expect(trendsOf(session.state).rating).toEqual({ today: before, yesterday: before });
   session.admin({ type: "finishDay" });

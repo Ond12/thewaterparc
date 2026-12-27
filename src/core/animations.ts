@@ -1,4 +1,5 @@
 import settings from "../catalog/animations.json" with { type: "json" };
+import { parkEffectOf } from "./effects.ts";
 import { TICKS_PER_DAY, type DeepReadonly, type GameState } from "./state.ts";
 
 /** Une animation que le joueur lance lui-même, une fois la jauge pleine. */
@@ -26,9 +27,16 @@ type ReadState = DeepReadonly<GameState>;
 
 export const isAnimationReady = ({ animations }: ReadState): boolean => animations.chargeTicks >= CHARGE_TICKS;
 
+/** L'animation avec sa force dans ce parc : certaines attractions la renforcent. */
+export function animationIn(state: ReadState, id: AnimationId): Animation {
+  const animation = animationOf(id);
+  const force = parkEffectOf(state, "animationPercent") / 100;
+  return { ...animation, visitorsPercent: animation.visitorsPercent * force, satisfaction: animation.satisfaction * force };
+}
+
 /** L'animation en cours, ou null. */
-export const runningAnimationOf = ({ animations }: ReadState): Animation | null =>
-  animations.running ? animationOf(animations.running.kind) : null;
+export const runningAnimationOf = (state: ReadState): Animation | null =>
+  state.animations.running ? animationIn(state, state.animations.running.kind) : null;
 
 /** Le même parc sans animation, pour prévoir une journée ordinaire. */
 export const withoutAnimation = (state: ReadState): ReadState => ({ ...state, animations: { ...state.animations, running: null } });

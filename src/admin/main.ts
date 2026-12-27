@@ -11,6 +11,10 @@ import {
   TOP_LEVEL,
   upgradePriceOf,
   visitorsOf,
+  pointsOf,
+  TRAITS,
+  MAX_POINTS,
+  type Trait,
   type ModelId,
 } from "../core/catalog.ts";
 import { dailyCostsOf, wagesOf } from "../core/costs.ts";
@@ -44,6 +48,8 @@ import {
   describeCharge,
   describeCondition,
   describeDebuff,
+  describeEffect,
+  traits,
   describeEvent,
   describeGoal,
   describeGoalProgress,
@@ -356,14 +362,38 @@ const cashLeft = () => `Trésorerie : ${formatMoney(session.state.finance.cashCe
 
 function fillShop(id: string, list: readonly ModelId[]): void {
   el(id).replaceChildren(
-    ...list.map((model) =>
-      itemRow(models[model], describeStats(model, MIN_LEVEL) + (isAttraction(model) ? ` · attire ${Math.round(visitorsOf(model, MIN_LEVEL))}` : ""), [
+    ...list.map((model) => {
+      const row = itemRow(models[model], describeStats(model, MIN_LEVEL) + (isAttraction(model) ? ` · attire ${visitorsOf(model, MIN_LEVEL)}` : ""), [
         button(`build-${model}`, formatMoney(priceOf(model)), `Acheter : ${models[model]}`, () =>
           report(session.dispatch({ type: "build", model }), `${models[model]} : achat fait. ${cashLeft()}`),
         ),
-      ]),
-    ),
+      ]);
+      const points = pointsOf(model);
+      if (points) row.append(profileOf(points, describeEffect(model)));
+      return row;
+    }),
   );
+}
+
+/** Les points d'une attraction, de 1 à 5 pastilles chacun, puis son effet unique. */
+function profileOf(points: Record<Trait, number>, effect: string): HTMLElement {
+  const profile = document.createElement("div");
+  profile.className = "profile";
+  for (const trait of TRAITS) {
+    const item = document.createElement("span");
+    const dots = document.createElement("i");
+    dots.setAttribute("role", "img");
+    dots.setAttribute("aria-label", `${points[trait]} sur ${MAX_POINTS}`);
+    dots.style.setProperty("--points", String(points[trait]));
+    item.append(traits[trait], dots);
+    profile.append(item);
+  }
+  const text = document.createElement("span");
+  text.className = "cut";
+  text.textContent = effect;
+  text.title = effect;
+  profile.append(text);
+  return profile;
 }
 
 /** Dans la boutique, le nom des éléments déjà présents dans le parc change de couleur. */
@@ -431,7 +461,9 @@ function renderPark(): void {
     const debuffs = document.createElement("div");
     debuffs.id = `debuffs-${id}`;
     debuffs.className = "debuffs";
-    row.querySelector("strong")?.after(live, condition);
+    const name = row.querySelector("strong")!;
+    name.title = describeEffect(model);
+    name.after(live, condition);
     const upkeep = document.createElement("div");
     upkeep.className = "upkeep";
     upkeep.append(
@@ -700,6 +732,7 @@ function renderVariables(): void {
     reputation: describeReputation(attendanceOf(state)),
     lifeguards: `${attendanceOf(state).attracted.filter(({ guarded }) => !guarded).length} attractions sans`,
     cleanliness: `${state.buildings.filter(({ tooDirty }) => tooDirty).length} trop sales`,
+    effects: `${state.buildings.filter(({ model }) => describeEffect(model)).length} en action`,
     breakdowns: `${state.buildings.filter(({ repairTicks }) => repairTicks !== null).length} en panne`,
   };
   for (const key of VARIABLES) {

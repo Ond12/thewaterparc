@@ -33,12 +33,12 @@ function openWithCrowd(session: GameSession) {
 
 describe("propreté", () => {
   it("baisse avec les visites, et un agent la remonte", () => {
-    const [alone, helped] = [park(), park(["paddlingPool"], { cleaner: 1 })];
+    const [alone, helped] = [park(["sportsPool"]), park(["sportsPool"], { cleaner: 1 })];
     for (const session of [alone, helped]) {
       session.dispatch({ type: "startDay" });
       session.admin({ type: "finishDay" });
     }
-    expect(item(alone).cleanliness).toBeLessThan(80);
+    expect(item(alone).cleanliness).toBeLessThan(85);
     expect(item(helped).cleanliness).toBeGreaterThan(item(alone).cleanliness);
     expect(alone.state.today.work.cleaner).toBe(0);
     expect(helped.state.today.work.cleaner).toBeGreaterThan(0);
@@ -111,7 +111,7 @@ it("une attraction fermée n'attire plus personne, et le bilan garde le temps de
 });
 
 it("la nuit, tout est réparé et rouvert, même sans personnel", () => {
-  const session = park(["paddlingPool", "smallPool", "toilets"]);
+  const session = park(["paddlingPool", "sportsPool", "toilets"]);
   session.dispatch({ type: "startDay" });
   session.admin({ type: "breakDown", building: 3 });
   session.admin({ type: "soil", building: 4 });

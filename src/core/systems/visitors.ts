@@ -3,6 +3,7 @@ import staffing from "../../catalog/staff.json" with { type: "json" };
 import settings from "../../catalog/visitors.json" with { type: "json" };
 import { runningAnimationOf } from "../animations.ts";
 import { isAttraction, NEEDS, prestigeOf, reliefOf, statsOf, useTicksOf, visitorsOf, type ModelId } from "../catalog.ts";
+import { effectsOf, parkEffectOf } from "../effects.ts";
 import { closureOf, placeOf } from "../places.ts";
 import { nextRandom } from "../lib/random.ts";
 import { reputationFactorOf, reputationOf } from "../reputation.ts";
@@ -35,20 +36,23 @@ export type Attendance = {
 };
 
 /**
- * Les maîtres-nageurs vont d'abord aux attractions les plus attirantes. Sans surveillance, une attraction reçoit moins de monde.
+ * Les maîtres-nageurs vont d'abord aux attractions les plus attirantes. Sans surveillance, une attraction reçoit moins de monde,
+ * sauf si elle peut s'en passer.
  */
 function attractedBy(state: DeepReadonly<GameState>): Attendance["attracted"] {
   const attracted = state.buildings
     .filter(({ model }) => isAttraction(model))
     .map(({ model, level }) => ({ model, level, visitors: visitorsOf(model, level) }));
+  const needsLifeguard = ({ model }: { model: ModelId }) => effectsOf(state, model).needsLifeguard;
   const guarded = new Set(
-    [...attracted]
+    attracted
+      .filter(needsLifeguard)
       .sort((a, b) => b.visitors - a.visitors)
       .slice(0, state.variables.lifeguards ? state.staff.lifeguard : undefined)
       .map(({ model }) => model),
   );
   return attracted.map((item) =>
-    guarded.has(item.model)
+    guarded.has(item.model) || !needsLifeguard(item)
       ? { ...item, guarded: true }
       : { ...item, guarded: false, visitors: Math.round((item.visitors * staffing.unguardedVisitorsPercent) / 100) },
   );
@@ -66,7 +70,7 @@ function openShareOf(state: GameState): number {
 export function attendanceOf(state: DeepReadonly<GameState>): Attendance {
   const attracted = attractedBy(state);
   const base = attracted.reduce((sum, { visitors }) => sum + visitors, 0);
-  const prestige = attracted.reduce((sum, { model, level }) => sum + prestigeOf(model, level), 1);
+  const prestige = attracted.reduce((sum, { model, level }) => sum + (prestigeOf(model, level) * effectsOf(state, model).prestigePercent) / 100, 1);
   const entryPriceCents = Math.round(balance.entryPriceCents * prestige);
   const rating = reputationOf(state.history);
   const reputationFactor = state.variables.reputation ? reputationFactorOf(rating) : 1;
@@ -104,7 +108,7 @@ function welcome(state: GameState): void {
     },
     satisfaction: settings.startSatisfaction,
     activity: { kind: "idle" },
-    leaveAt: state.clock.tick + between(state, settings.stayTicks),
+    leaveAt: state.clock.tick + Math.round((between(state, settings.stayTicks) * parkEffectOf(state, "stayPercent")) / 100),
     lastBuilding: null,
     complaints: noComplaints(),
   };
@@ -204,7 +208,10 @@ function act(state: GameState, visitor: Visitor, occupancy: Map<number, Occupanc
       return;
     case "queueing": {
       const waited = tick - activity.since;
-      if (waited > settings.patienceTicks) suffer(state, visitor, "queue", settings.queuePenaltyPerTick);
+      if (waited > settings.patienceTicks) {
+        const { model } = state.buildings.find(({ id }) => id === activity.building)!;
+        suffer(state, visitor, "queue", (settings.queuePenaltyPerTick * effectsOf(state, model).queuePenaltyPercent) / 100);
+      }
       if (waited >= settings.giveUpTicks) {
         const place = placeOf(state, activity.building);
         place.gaveUp += 1;
@@ -233,11 +240,14 @@ function choose(state: GameState, visitor: Visitor, occupancy: Map<number, Occup
   );
   for (const need of urgentFirst) {
     const useful = state.buildings.filter(({ model }) => reliefOf(model)[need] !== undefined).filter((building) => !closureOf(building));
+    const crowded = useful.filter(({ id }) => (occupancy.get(id)?.queue.length ?? 0) > 0).map(({ id }) => id);
     const target = pick(state, useful, (building) => {
       const relief = Math.min(visitor.needs[need], reliefOf(building.model)[need] ?? 0);
       const wait = waitAt(state, building, occupancy.get(building.id));
       const novelty = building.id === visitor.lastBuilding ? settings.repeatFactor : 1;
-      return (novelty * relief) / (settings.walkTicks[0]! + wait + useTicksOf(building.model));
+      const crowdedElsewhere = crowded.some((id) => id !== building.id);
+      const refuge = crowdedElsewhere ? effectsOf(state, building.model).crowdedChoicePercent / 100 : 1;
+      return (novelty * refuge * relief) / (settings.walkTicks[0]! + wait + useTicksOf(building.model));
     });
     if (target) return target;
   }

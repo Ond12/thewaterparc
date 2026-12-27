@@ -6,7 +6,7 @@ import type { GoalId } from "./goals.ts";
 import { isSeed } from "./lib/random.ts";
 import { noStaff, type Staff } from "./staff.ts";
 
-export const SAVE_VERSION = 22;
+export const SAVE_VERSION = 23;
 /** Durée réelle d'un tour à la vitesse normale : une journée dure 5,6 secondes. */
 export const TICK_MS = 3.125;
 export const TICKS_PER_DAY = balance.ticksPerDay;
@@ -71,7 +71,7 @@ export type Visitor = {
 };
 
 /** Ce que le panneau admin peut couper chez les visiteurs, pour tester chaque variable séparément. */
-export const VARIABLES = ["satisfaction", ...NEEDS, "queues", "walking", "reputation", "lifeguards", "cleanliness", "breakdowns"] as const;
+export const VARIABLES = ["satisfaction", ...NEEDS, "queues", "walking", "reputation", "lifeguards", "cleanliness", "breakdowns", "effects"] as const;
 export type Variable = (typeof VARIABLES)[number];
 
 export const allVariablesOn = (): Record<Variable, boolean> => ({
@@ -86,6 +86,7 @@ export const allVariablesOn = (): Record<Variable, boolean> => ({
   lifeguards: true,
   cleanliness: true,
   breakdowns: true,
+  effects: true,
 });
 
 /** Ce qui s'est passé dans un élément du parc pendant une journée. Les durées sont en tours. */

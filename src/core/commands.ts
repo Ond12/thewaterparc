@@ -8,7 +8,7 @@ import { launchAnimation } from "./systems/animations.ts";
 import { build, hasChangingRooms, sell, upgrade } from "./systems/building.ts";
 import { setCash } from "./systems/finance.ts";
 import { updateGoals } from "./systems/goals.ts";
-import { breakDown, clearMaintenance, giveHelp, helpNeededBy, soil } from "./systems/maintenance.ts";
+import { breakDown, canBreakDown, clearMaintenance, giveHelp, helpNeededBy, soil } from "./systems/maintenance.ts";
 import { fire, hire } from "./systems/staff.ts";
 import { catchTip, offerTip } from "./systems/tips.ts";
 import { startDay } from "./systems/time.ts";
@@ -138,7 +138,7 @@ export function applyAdminCommand(state: GameState, command: AdminCommand, tick:
     case "soil": {
       const building = state.buildings.find(({ id }) => id === command.building);
       if (!building) return result(false, "unknownBuilding");
-      if (command.type === "breakDown" && !isAttraction(building.model)) return result(false, "neverBreaks");
+      if (command.type === "breakDown" && !canBreakDown(state, building)) return result(false, "neverBreaks");
       if (!state.variables[command.type === "soil" ? "cleanliness" : "breakdowns"]) return result(false, "variableOff");
       if (closureOf(building)) return result(false, "alreadyClosed");
       if (command.type === "breakDown") breakDown(state, building, emit);

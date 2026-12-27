@@ -78,32 +78,32 @@ describe("salaires", () => {
 
 describe("maîtres-nageurs", () => {
   it("surveillent d'abord l'attraction qui attire le plus, les autres reçoivent 30 % de monde en moins", () => {
-    const session = park("paddlingPool", "wavePool");
-    expect(expectedVisitors(session.state)).toBe(7 + 20);
+    const session = park("smallPool", "wavePool");
+    expect(expectedVisitors(session.state)).toBe(7 + 22);
     hire(session, "lifeguard");
     expect(attendanceOf(session.state).attracted.map(({ guarded }) => guarded)).toEqual([false, true]);
-    expect(expectedVisitors(session.state)).toBe(7 + 28);
+    expect(expectedVisitors(session.state)).toBe(7 + 32);
     hire(session, "lifeguard");
-    expect(expectedVisitors(session.state)).toBe(38);
+    expect(expectedVisitors(session.state)).toBe(42);
   });
 
   it("ne comptent plus quand la variable est coupée", () => {
-    const session = park("paddlingPool", "wavePool");
+    const session = park("smallPool", "wavePool");
     session.admin({ type: "setVariable", variable: "lifeguards", on: false });
-    expect(expectedVisitors(session.state)).toBe(38);
+    expect(expectedVisitors(session.state)).toBe(42);
   });
 });
 
 describe("conseil sur l'équipe", () => {
   it("signale les attractions sans surveillance, puis les maîtres-nageurs de trop", () => {
-    const session = park("paddlingPool", "smallPool");
+    const session = park("largePool", "smallPool");
     expect(staffAdviceOf(session.state)).toEqual([{ job: "lifeguard", change: 1, reason: "unguarded", count: 2 }]);
     hire(session, "lifeguard", 3);
     expect(staffAdviceOf(session.state)).toEqual([{ job: "lifeguard", change: -1, reason: "spare", count: 1 }]);
   });
 
   it("demande un agent après une fermeture pour saleté, puis attend de voir le suivant à l'œuvre", () => {
-    const session = park("paddlingPool");
+    const session = park("smallPool");
     hire(session, "lifeguard");
     session.dispatch({ type: "startDay" });
     session.admin({ type: "soil", building: 2 });

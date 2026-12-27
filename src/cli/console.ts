@@ -9,6 +9,8 @@ import {
   statsOf,
   upgradePriceOf,
   visitorsOf,
+  pointsOf,
+  TRAITS,
   type ModelId,
 } from "../core/catalog.ts";
 import { wagesOf } from "../core/costs.ts";
@@ -35,6 +37,8 @@ import {
   describeCharge,
   describeCondition,
   describeDebuff,
+  describeEffect,
+  traits,
   describeEvent,
   describeGoal,
   describeGoalProgress,
@@ -140,7 +144,7 @@ export class TestConsole {
         );
       case "catalogue":
         return [...ATTRACTIONS, ...SERVICES]
-          .map((model) => `${models[model]} · ${this.#owns(model) ? "déjà acheté" : formatMoney(priceOf(model))} · ${this.#stats(model, MIN_LEVEL)}`)
+          .map((model) => `${models[model]} · ${this.#owns(model) ? "déjà acheté" : formatMoney(priceOf(model))} · ${this.#stats(model, MIN_LEVEL)}${this.#profile(model)}`)
           .join("\n");
       case "parc":
         return this.#park();
@@ -238,6 +242,11 @@ export class TestConsole {
 
   #owns(model: ModelId): boolean {
     return this.#session.state.buildings.some((building) => building.model === model);
+  }
+
+  #profile(model: ModelId): string {
+    const points = pointsOf(model);
+    return points ? ` · ${TRAITS.map((trait) => `${traits[trait]} ${points[trait]}`).join(", ")} · ${describeEffect(model)}` : "";
   }
 
   #stats(model: ModelId, level: number): string {

@@ -1,7 +1,7 @@
 import balance from "../catalog/balance.json" with { type: "json" };
 import { animationOf, type AnimationId } from "../core/animations.ts";
 import type { RefusalReason } from "../core/commands.ts";
-import type { ModelId, Need } from "../core/catalog.ts";
+import { effectOf, pointsOf, reliefOf, type ModelId, type Need, type Trait } from "../core/catalog.ts";
 import type { Debuff } from "../core/debuffs.ts";
 import type { PeriodUnit } from "../core/history.ts";
 import type { AwayReport, DayReport, GameEvent } from "../core/events.ts";
@@ -22,12 +22,17 @@ export const phases: Record<Phase, string> = {
 export const models: Record<ModelId, string> = {
   paddlingPool: "Pataugeoire",
   smallPool: "Petit bassin",
+  jacuzzi: "Bains à remous",
   largePool: "Grand bassin",
+  playStructure: "Structure de jeux géante",
   sportsPool: "Bassin sportif",
   straightSlide: "Toboggan droit",
+  racingSlide: "Toboggan multipiste",
   lazyRiver: "Rivière lente",
   tubeSlide: "Toboggan à bouées",
+  freeFall: "Chute libre",
   wavePool: "Piscine à vagues",
+  waterCoaster: "Montagnes russes aquatiques",
   deckchairs: "Transats",
   toilets: "Toilettes",
   changingRooms: "Vestiaires",
@@ -39,6 +44,32 @@ export const jobs: Record<Job, { one: string; many: string; role: string }> = {
   cleaner: { one: "Agent d'entretien", many: "Agents d'entretien", role: "chacun nettoie l'endroit le plus sale" },
   technician: { one: "Technicien", many: "Techniciens", role: "chacun répare une panne, sinon entretient l'attraction la plus usée" },
 };
+
+export const traits: Record<Trait, string> = { crowd: "Affluence", seats: "Places", joy: "Plaisir" };
+
+/** Ce qu'une attraction a d'unique, avec ses chiffres. Vide pour un service. */
+export function describeEffect(model: ModelId): string {
+  if (!pointsOf(model)) return "";
+  const effect = effectOf(model);
+  const rest = reliefOf(model).rest;
+  return [
+    effect.needsLifeguard === false && "Pas besoin de maître-nageur",
+    effect.dailyCostPercent !== undefined && `Coût par jour réduit de ${100 - effect.dailyCostPercent} %`,
+    effect.wearPercent === 0 && "Jamais en panne",
+    effect.wearPercent && `S'use ${formatFactor(effect.wearPercent / 100)} fois plus vite`,
+    effect.dirtPercent !== undefined && `Se salit ${formatFactor(100 / effect.dirtPercent)} fois moins vite`,
+    effect.stayPercent !== undefined && `Les visiteurs restent ${effect.stayPercent - 100} % plus longtemps`,
+    effect.hunger && "Donne faim, donc plus de ventes au snack",
+    effect.racePercent && "Plus la file est longue, plus elle va vite",
+    effect.queuePenaltyPercent !== undefined && `L'attente y agace ${formatFactor(100 / effect.queuePenaltyPercent)} fois moins`,
+    effect.prestigePercent !== undefined && `Compte ${formatFactor(effect.prestigePercent / 100)} fois plus dans le prix d'entrée`,
+    effect.animationPercent !== undefined && `Animations ${effect.animationPercent - 100} % plus fortes`,
+    rest && (rest >= 60 ? "Repose beaucoup" : "Repose"),
+    effect.crowdedChoicePercent && "attire ceux qui attendraient ailleurs",
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
 
 /** « en panne » ou « trop sale », après le mot « fermé ». */
 export const closures: Record<Closure, string> = { broken: "en panne", dirty: "trop sale" };
@@ -78,7 +109,7 @@ export const refusals: Record<RefusalReason, string> = {
   staffFull: "Il y a déjà le maximum d'employés pour ce métier.",
   nobodyToFire: "Il n'y a personne à renvoyer pour ce métier.",
   alreadyClosed: "Cet élément est déjà fermé.",
-  neverBreaks: "Un service ne tombe jamais en panne.",
+  neverBreaks: "Cet élément ne tombe jamais en panne.",
   variableOff: "Cette variable est coupée : activez-la d'abord.",
   unknownAnimation: "Cette animation n'existe pas : tapez « animations » pour voir la liste.",
   animationNotReady: "La jauge des animations n'est pas encore pleine.",
@@ -164,6 +195,7 @@ export const variables: Record<Variable, { name: string; whenOff: string }> = {
   lifeguards: { name: "Surveillance", whenOff: "Les attractions attirent autant de monde sans maître-nageur." },
   cleanliness: { name: "Propreté", whenOff: "Tout redevient propre et le reste." },
   breakdowns: { name: "Pannes", whenOff: "Tout est réparé, plus rien ne s'use." },
+  effects: { name: "Effets uniques", whenOff: "Chaque attraction perd son effet unique, sauf le coût par jour réduit." },
 };
 
 /** Ce que fait un visiteur, avec le nom du lieu quand il y en a un. */

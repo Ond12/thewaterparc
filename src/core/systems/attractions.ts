@@ -1,5 +1,6 @@
 import settings from "../../catalog/visitors.json" with { type: "json" };
 import { NEEDS, reliefOf, satisfactionFactorOf, statsOf, useTicksOf } from "../catalog.ts";
+import { effectsOf } from "../effects.ts";
 import type { Emit } from "../events.ts";
 import { closureOf, placeOf } from "../places.ts";
 import type { Building, GameState, Visitor } from "../state.ts";
@@ -34,7 +35,7 @@ export function updateAttractions(state: GameState, emit: Emit): void {
       const visitor = visitors.get(id);
       waiting -= 1;
       if (!visitor) continue;
-      startUse(state, visitor, building);
+      startUse(state, visitor, building, waiting);
       free -= 1;
       using += 1;
     }
@@ -47,7 +48,8 @@ export function updateAttractions(state: GameState, emit: Emit): void {
   }
 }
 
-function startUse(state: GameState, visitor: Visitor, { id, model }: Building): void {
+/** Plus il reste de monde derrière lui, plus son passage peut être court, jusqu'à la moitié du temps. */
+function startUse(state: GameState, visitor: Visitor, { id, model }: Building, waiting: number): void {
   const stats = placeOf(state, id);
   if (visitor.activity.kind === "queueing") {
     // Même sans attendre, un visiteur passe un tour dans la file.
@@ -61,7 +63,8 @@ function startUse(state: GameState, visitor: Visitor, { id, model }: Building): 
     sellSnack(state, priceCents);
     stats.incomeCents += priceCents;
   }
-  visitor.activity = { kind: "using", building: id, ticksLeft: useTicksOf(model) };
+  const savedPercent = Math.min(50, waiting * effectsOf(state, model).racePercent);
+  visitor.activity = { kind: "using", building: id, ticksLeft: Math.round((useTicksOf(model) * (100 - savedPercent)) / 100) };
 }
 
 function finishUse(state: GameState, visitor: Visitor, building: Building, emit: Emit): void {
@@ -74,6 +77,7 @@ function finishUse(state: GameState, visitor: Visitor, building: Building, emit:
     relieved += amount;
   }
   changeSatisfaction(state, visitor, relieved * settings.satisfactionPerRelief * satisfactionFactorOf(model));
+  if (state.variables.hunger) visitor.needs.hunger = Math.min(100, visitor.needs.hunger + effectsOf(state, model).hunger);
   dislikeDirt(state, visitor, building);
   visitor.lastBuilding = id;
   visitor.activity = { kind: "idle" };

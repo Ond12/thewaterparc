@@ -17,12 +17,12 @@ function park(levels: Partial<Record<ModelId, number>>) {
 }
 
 describe("prestige", () => {
-  it("ne change rien jusqu'au niveau 3, puis fait monter le prix d'entrée et attire toujours plus de monde du même pas", () => {
+  it("ne change rien jusqu'au niveau 3, puis fait monter le prix d'entrée et attire toujours plus de monde", () => {
     const prices = [0, 3, 4, 10, 20].map((level) => attendanceOf(park({ wavePool: level }).state).entryPriceCents);
     expect(prices).toEqual([100, 100, 103, 132, 285]);
-    // 70, 100, 130, 160, 190 puis 340 % : le pas de 30 points ne change jamais.
+    // Les visiteurs gagnent 30 points par niveau jusqu'au niveau 3, puis 15. Les places en gagnent toujours 30.
     const base = visitorsOf("wavePool", 1);
-    for (const [level, percent] of [[0, 70], [3, 160], [4, 190], [9, 340]] as const) {
+    for (const [level, percent] of [[0, 70], [3, 160], [4, 175], [9, 250]] as const) {
       expect(visitorsOf("wavePool", level)).toBe(Math.round((base * percent) / 100));
     }
     expect(statsOf("wavePool", 9).capacity / statsOf("wavePool", 1).capacity).toBeCloseTo(3.4, 1);

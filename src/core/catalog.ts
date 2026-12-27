@@ -112,7 +112,7 @@ export const ATTRACTIONS = Object.keys(attractions) as AttractionId[];
 export const SERVICES = Object.keys(services) as ServiceId[];
 /** Niveau à l'achat. */
 export const MIN_LEVEL = 0;
-/** Dernier niveau du tableau. Au-delà, places et visiteurs montent toujours du même pas, et une attraction gagne aussi du prestige. */
+/** Dernier niveau du tableau. Au-delà, chaque niveau ajoute des places, et une attraction gagne aussi des visiteurs et du prestige. */
 export const TOP_LEVEL = balance.levels.length - 1;
 /** La limite est technique : les montants doivent rester des entiers exacts. Aucune partie ne l'atteint. */
 export const MAX_LEVEL = balance.beyond.maxLevel;

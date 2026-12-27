@@ -55,7 +55,7 @@
     "dailyCostPercent": 112,
     "prestigePercent": 115,
     "capacityPoints": 30,
-    "visitorsPoints": 30,
+    "visitorsPoints": 15,
     "maxLevel": 50
   }
 }

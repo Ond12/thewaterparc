@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { withoutUpkeep } from "./helpers.ts";
 import { GameSession } from "../src/core/session.ts";
+import { overallRatingOf } from "../src/core/reputation.ts";
 import { incomeOf } from "../src/core/stats.ts";
 import { entryPriceOf, expectedVisitors } from "../src/core/systems/visitors.ts";
 import { trendsOf } from "../src/core/trends.ts";
@@ -20,18 +21,19 @@ it("ne compare rien le premier jour", () => {
   expect(trendsOf(playedDay().state)).toEqual({ visitors: null, rating: null, income: null });
 });
 
-it("compare le jour à la veille, et la note seulement après un premier départ", () => {
+it("compare le jour à la veille, et la note moyenne du parc à celle de la veille au soir", () => {
   const session = playedDay();
   const first = session.state.today;
   session.dispatch({ type: "startDay" });
   expect(session.state.yesterday).toEqual(first);
   expect(trendsOf(session.state).visitors).toEqual({ today: 22, yesterday: first.arrivals });
-  expect(trendsOf(session.state).rating).toBeNull();
+  const before = overallRatingOf(session.state)!;
+  expect(trendsOf(session.state).rating).toEqual({ today: before, yesterday: before });
   session.admin({ type: "finishDay" });
   const { today } = session.state;
   expect(trendsOf(session.state)).toEqual({
     visitors: { today: today.arrivals, yesterday: first.arrivals },
-    rating: { today: today.ratingSum / today.departures, yesterday: first.ratingSum / first.departures },
+    rating: { today: overallRatingOf(session.state), yesterday: before },
     income: { today: today.entryIncomeCents, yesterday: first.entryIncomeCents },
   });
 });

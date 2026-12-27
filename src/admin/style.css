@@ -74,6 +74,7 @@ section { border-top: 2px solid var(--ink); padding-top: 4px; }
 .wide { grid-column: 1 / -1; }
 
 #day-figures { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 4px 8px; margin: 0 0 6px; }
+#day-figures > div { display: flex; flex-direction: column; justify-content: space-between; }
 #day-figures dt { font-size: 13px; color: var(--soft); }
 #day-figures dd { margin: 0; font-size: 15px; font-weight: 700; }
 #day-figures [role="img"] { font-size: 18px; font-weight: 800; line-height: 1; }

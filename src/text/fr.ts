@@ -187,6 +187,10 @@ export const complaints: Record<Complaint, string> = {
 export const formatRating = (rating: number | null): string =>
   rating === null ? "aucune note" : `${rating.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} sur 5`;
 
+/** Note moyenne du parc. Deux décimales, car elle bouge peu d'un jour à l'autre. */
+export const formatOverallRating = (rating: number | null): string =>
+  rating === null ? "–" : `${rating.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/5`;
+
 /** Effet de la note des derniers jours sur la fréquentation, en pourcentage. */
 export function describeReputation({ rating, reputationFactor }: { rating: number | null; reputationFactor: number }): string {
   if (rating === null) return "pas encore de note";

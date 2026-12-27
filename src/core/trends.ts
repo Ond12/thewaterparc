@@ -1,6 +1,7 @@
 import settings from "../catalog/visitors.json" with { type: "json" };
+import { overallRatingOf, previousOverallRatingOf } from "./reputation.ts";
 import { TICKS_PER_DAY, type DayStats, type DeepReadonly, type GameState } from "./state.ts";
-import { incomeOf, ratingOf } from "./stats.ts";
+import { incomeOf } from "./stats.ts";
 import { entryPriceOf, expectedVisitors } from "./systems/visitors.ts";
 
 export type Trend = { today: number; yesterday: number };
@@ -27,13 +28,13 @@ function forecastIncome(state: DeepReadonly<GameState>, yesterday: DeepReadonly<
 
 /**
  * Fréquentation, note et recettes comparées au jour précédent, ou null tant qu'il manque un des deux chiffres.
- * En pleine journée, fréquentation et recettes sont celles prévues ce soir.
+ * La note est la moyenne depuis l'ouverture du parc. En pleine journée, fréquentation et recettes sont celles prévues ce soir.
  */
 export function trendsOf(state: DeepReadonly<GameState>): Trends {
   const { today, yesterday } = state;
   if (!yesterday) return { visitors: null, rating: null, income: null };
-  const rating = ratingOf(today);
-  const yesterdayRating = ratingOf(yesterday);
+  const rating = overallRatingOf(state);
+  const yesterdayRating = previousOverallRatingOf(state);
   return {
     visitors: { today: Math.round(today.arrivals + arrivalsLeft(state)), yesterday: yesterday.arrivals },
     rating: rating === null || yesterdayRating === null ? null : { today: rating, yesterday: yesterdayRating },

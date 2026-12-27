@@ -24,7 +24,8 @@ import { SaveError } from "../core/save.ts";
 import { GameSession } from "../core/session.ts";
 import balance from "../catalog/balance.json" with { type: "json" };
 import { SPEEDS, TICK_MS, TICKS_PER_DAY, VARIABLES, type Speed, type Variable } from "../core/state.ts";
-import { averageRatingOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
+import { overallRatingOf } from "../core/reputation.ts";
+import { occupancyOf, summarizeVisitors } from "../core/stats.ts";
 import { entryPriceOf, expectedVisitors, snackPriceOf } from "../core/systems/visitors.ts";
 import {
   closures,
@@ -39,7 +40,7 @@ import {
   findModel,
   findVariable,
   formatMoney,
-  formatRating,
+  formatOverallRating,
   formatClock,
   formatSpeed,
   jobs,
@@ -275,7 +276,7 @@ export class TestConsole {
     const { state } = this.#session;
     const summary = summarizeVisitors(state);
     const lines = [
-      `${state.today.arrivals} arrivés sur ${expectedVisitors(state)} attendus · ${state.today.departures} partis · note ${formatRating(averageRatingOf(state))}`,
+      `${state.today.arrivals} arrivés sur ${expectedVisitors(state)} attendus · ${state.today.departures} partis · note moyenne ${formatOverallRating(overallRatingOf(state))}`,
     ];
     if (summary) {
       lines.push(

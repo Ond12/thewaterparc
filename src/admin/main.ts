@@ -26,7 +26,8 @@ import { isSeed } from "../core/lib/random.ts";
 import { SaveError } from "../core/save.ts";
 import { GameSession } from "../core/session.ts";
 import { COMPLAINTS, TICKS_PER_DAY, VARIABLES, type Speed, type Variable } from "../core/state.ts";
-import { averageRatingOf, incomeOf, resultOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
+import { overallRatingOf } from "../core/reputation.ts";
+import { incomeOf, resultOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
 import { MIN_AWAY_MS } from "../core/systems/absence.ts";
 import { trendsOf, type Trend } from "../core/trends.ts";
 import { attendanceOf, entryPriceOf, expectedVisitors } from "../core/systems/visitors.ts";
@@ -46,7 +47,7 @@ import {
   describeWork,
   formatEuros,
   formatMoneyShort as formatMoney,
-  formatRating,
+  formatOverallRating,
   formatClock,
   formatWait,
   jobs,
@@ -463,7 +464,7 @@ function renderOccupancy(): void {
 }
 
 const SAMPLE_SIZE = 8;
-const DAY_FIGURES = ["Attendus", "Arrivés", "Partis", "En activité", "Note", "Recettes", "Gain"];
+const DAY_FIGURES = ["Attendus", "Arrivés", "Partis", "En activité", "Note moyenne", "Recettes", "Gain"];
 const ARRIVALS = 1;
 const RATING = 4;
 const INCOME = 5;
@@ -487,6 +488,7 @@ function prepareVisitors(): void {
         trend.setAttribute("role", "img");
         value.append(" ", trend);
       }
+      if (i === RATING) box.title = "Moyenne de tous les visiteurs depuis l'ouverture du parc. La note de chaque jour est dans l'historique.";
       if (i === RESULT) box.title = `Recettes moins coûts du jour, à la fin de la journée. Jamais négatif : les coûts ne prennent pas plus de ${balance.maxCostPercent} % des recettes. Les achats et les ventes ne comptent pas.`;
       box.append(name, value);
       return box;
@@ -603,7 +605,7 @@ function renderVisitors(): void {
     today.arrivals,
     today.departures,
     summary?.using ?? 0,
-    averageRatingOf(state) === null ? "–" : formatRating(averageRatingOf(state)).replace(" sur ", "/"),
+    formatOverallRating(overallRatingOf(state)),
     formatEuros(incomeOf(today)),
     result === null ? "–" : `${result > 0 ? "+" : ""}${formatEuros(result)}`,
   ];
@@ -611,7 +613,7 @@ function renderVisitors(): void {
   el(`figure-${RESULT}`).className = result === null || result === 0 ? "" : result > 0 ? "up" : "down";
   const trends = trendsOf(state);
   renderTrend(ARRIVALS, trends.visitors, String);
-  renderTrend(RATING, trends.rating, formatRating);
+  renderTrend(RATING, trends.rating, formatOverallRating);
   renderTrend(INCOME, trends.income, formatEuros);
 
   for (const complaint of COMPLAINTS) {

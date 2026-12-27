@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reputationFactorOf, reputationOf } from "../src/core/reputation.ts";
+import { overallRatingOf, reputationFactorOf, reputationOf } from "../src/core/reputation.ts";
 import { GameSession } from "../src/core/session.ts";
 import { TICK_MS, type DayRecord } from "../src/core/state.ts";
 import { attendanceOf } from "../src/core/systems/visitors.ts";
@@ -14,6 +14,28 @@ describe("note récente du parc", () => {
 
   it("moyenne les 3 derniers jours notés selon leurs visiteurs, sans compter les jours vides", () => {
     expect(reputationOf([day(500, 1), day(10, 5), day(30, 3), day(0, null), day(10, 4)])).toBeCloseTo(3.6);
+  });
+});
+
+describe("note moyenne depuis l'ouverture", () => {
+  const withDays = (phase: "open" | "report", departures: number, ratingSum: number) => {
+    const { state } = GameSession.create(3);
+    return {
+      ...state,
+      clock: { ...state.clock, phase },
+      history: [day(30, 2), day(0, null), day(10, 4)],
+      today: { ...state.today, departures, ratingSum },
+    };
+  };
+
+  it("compte tous les jours selon leurs visiteurs, et les départs de la journée en cours", () => {
+    expect(overallRatingOf(GameSession.create(3).state)).toBeNull();
+    expect(overallRatingOf(withDays("open", 0, 0))).toBeCloseTo(2.5);
+    expect(overallRatingOf(withDays("open", 10, 50))).toBeCloseTo(3);
+  });
+
+  it("ne compte pas deux fois une journée finie", () => {
+    expect(overallRatingOf(withDays("report", 10, 40))).toBeCloseTo(2.5);
   });
 });
 

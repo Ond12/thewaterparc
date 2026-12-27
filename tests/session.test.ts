@@ -48,7 +48,7 @@ describe("horloge", () => {
     ]);
   });
 
-  it.each([2, 4, 8, 16] as const)("va %s fois plus vite", (speed) => {
+  it.each([2, 4, 8, 16, 32] as const)("va %s fois plus vite", (speed) => {
     const { session } = openPark();
     session.dispatch({ type: "setSpeed", speed });
     session.advance(1_000);

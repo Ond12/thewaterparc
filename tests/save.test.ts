@@ -77,7 +77,7 @@ describe("sauvegarde", () => {
     const old =
       '{"version":2,"seed":1,"rng":1,"clock":{"day":1,"tick":64,"phase":"open","speed":1},"finance":{"cashCents":100,"entryPriceCents":2000},"buildings":[{"id":1,"model":"changingRooms","level":2},{"id":2,"model":"wavePool","level":1}],"nextBuildingId":3}';
     const session = GameSession.load(old);
-    expect(session.state.buildings).toHaveLength(2);
+    expect(session.state.buildings.map(({ level }) => level)).toEqual([2, 1]);
     session.advance(60_000);
     expect(session.state.visitors.length).toBeGreaterThan(0);
   });
@@ -114,7 +114,7 @@ describe("sauvegarde", () => {
     ["liste absente", undefined, 2],
     ["modèle inconnu", [{ ...slide, model: "toString" }], 2],
     ["niveau trop haut", [{ ...slide, level: 4 }], 2],
-    ["niveau nul", [{ ...slide, level: 0 }], 2],
+    ["niveau négatif", [{ ...slide, level: -1 }], 2],
     ["numéro en double", [slide, slide], 2],
     ["prochain numéro déjà pris", [slide], 1],
   ])("refuse un parc abîmé : %s", (_, buildings, nextBuildingId) => {

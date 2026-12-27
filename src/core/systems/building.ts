@@ -1,4 +1,4 @@
-import { priceOf, resaleValueOf, upgradePriceOf, type ModelId } from "../catalog.ts";
+import { MIN_LEVEL, priceOf, resaleValueOf, upgradePriceOf, type ModelId } from "../catalog.ts";
 import type { Emit } from "../events.ts";
 import type { Building, GameState } from "../state.ts";
 import { earn, spend } from "./finance.ts";
@@ -10,7 +10,7 @@ export function build(state: GameState, model: ModelId, emit: Emit): boolean {
   const costCents = priceOf(model);
   if (!spend(state, costCents)) return false;
   const id = state.nextBuildingId++;
-  state.buildings.push({ id, model, level: 1 });
+  state.buildings.push({ id, model, level: MIN_LEVEL });
   emit({ type: "built", building: id, model, costCents });
   return true;
 }

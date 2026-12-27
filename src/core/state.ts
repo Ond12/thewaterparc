@@ -16,7 +16,7 @@ export type Speed = (typeof SPEEDS)[number];
 export type Building = {
   id: number;
   model: ModelId;
-  /** De 1 à `MAX_LEVEL`. */
+  /** De `MIN_LEVEL` à `MAX_LEVEL`. */
   level: number;
 };
 

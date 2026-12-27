@@ -1,4 +1,4 @@
-import { isModelId, MAX_LEVEL, NEEDS } from "./catalog.ts";
+import { isModelId, MAX_LEVEL, MIN_LEVEL, NEEDS } from "./catalog.ts";
 import { DEFAULT_DIFFICULTY, isDifficulty } from "./difficulty.ts";
 import { isSeed } from "./lib/random.ts";
 import { allVariablesOn, COMPLAINTS, emptyDay, PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type Building, type DayStats, type GameState, type Visitor, VARIABLES } from "./state.ts";
@@ -125,7 +125,7 @@ function areBuildings(list: unknown, nextId: number): list is Building[] {
     if (!isRecord(item) || !isModelId(item.model)) return false;
     const { id, level } = item as { id: number; level: number };
     if (!Number.isSafeInteger(id) || id <= previous) return false;
-    if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL) return false;
+    if (!Number.isInteger(level) || level < MIN_LEVEL || level > MAX_LEVEL) return false;
     previous = id;
   }
   return nextId > previous;

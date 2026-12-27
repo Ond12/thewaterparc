@@ -1,6 +1,7 @@
 import {
   ATTRACTIONS,
   MAX_LEVEL,
+  MIN_LEVEL,
   NEEDS,
   priceOf,
   resaleValueOf,
@@ -122,7 +123,7 @@ const cashLeft = () => `Trésorerie : ${formatMoney(session.state.finance.cashCe
 function fillShop(id: string, list: readonly ModelId[]): void {
   el(id).replaceChildren(
     ...list.map((model) =>
-      itemRow(models[model], describeStats(model, 1), [
+      itemRow(models[model], describeStats(model, MIN_LEVEL), [
         button(`build-${model}`, formatMoney(priceOf(model)), `Acheter : ${models[model]}`, () =>
           report(session.dispatch({ type: "build", model }), `${models[model]} : achat fait. ${cashLeft()}`),
         ),

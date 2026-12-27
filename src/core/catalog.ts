@@ -5,6 +5,7 @@ import services from "../catalog/services.json" with { type: "json" };
 export const NEEDS = ["fun", "hunger", "rest", "hygiene"] as const;
 export type Need = (typeof NEEDS)[number];
 
+/** Prix, coût et capacité sont ceux de référence : `balance.json` en donne une part à chaque niveau. */
 type Model = {
   priceCents: number;
   dailyCostCents: number;
@@ -22,7 +23,9 @@ const models: Record<ModelId, Model> = { ...attractions, ...services };
 
 export const ATTRACTIONS = Object.keys(attractions) as AttractionId[];
 export const SERVICES = Object.keys(services) as ServiceId[];
-export const MAX_LEVEL = balance.levels.length;
+/** Niveau à l'achat. */
+export const MIN_LEVEL = 0;
+export const MAX_LEVEL = balance.levels.length - 1;
 
 export const isAttraction = (model: ModelId): boolean => Object.hasOwn(attractions, model);
 
@@ -32,12 +35,15 @@ export const isModelId = (value: unknown): value is ModelId =>
 const percent = (value: number, rate: number) => Math.round((value * rate) / 100);
 
 function rates(level: number) {
-  const found = balance.levels[level - 1];
+  const found = balance.levels[level];
   if (!found) throw new RangeError(`Niveau inconnu : ${level}`);
   return found;
 }
 
-export const priceOf = (model: ModelId): number => models[model].priceCents;
+const levelPriceOf = (model: ModelId, level: number) => percent(models[model].priceCents, rates(level).pricePercent);
+
+/** Prix d'achat, au premier niveau. */
+export const priceOf = (model: ModelId): number => levelPriceOf(model, MIN_LEVEL);
 
 export const useTicksOf = (model: ModelId): number => models[model].useTicks;
 export const reliefOf = (model: ModelId): Partial<Record<Need, number>> => models[model].relief;
@@ -53,12 +59,12 @@ export function statsOf(model: ModelId, level: number): { capacity: number; dail
 
 /** Prix pour passer de ce niveau au suivant, ou null au niveau maximum. */
 export function upgradePriceOf(model: ModelId, level: number): number | null {
-  return level >= MAX_LEVEL ? null : percent(priceOf(model), rates(level + 1).upgradePercent);
+  return level >= MAX_LEVEL ? null : levelPriceOf(model, level + 1);
 }
 
 /** Une part de tout ce qui a été dépensé pour l'élément : achat et améliorations. */
 export function resaleValueOf(model: ModelId, level: number): number {
-  let spent = priceOf(model);
-  for (let l = 1; l < level; l++) spent += upgradePriceOf(model, l) ?? 0;
+  let spent = 0;
+  for (let l = MIN_LEVEL; l <= level; l++) spent += levelPriceOf(model, l);
   return percent(spent, balance.resalePercent);
 }

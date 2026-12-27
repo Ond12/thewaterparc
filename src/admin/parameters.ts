@@ -1,6 +1,6 @@
 import balance from "../catalog/balance.json" with { type: "json" };
 import settings from "../catalog/visitors.json" with { type: "json" };
-import { ATTRACTIONS, NEEDS, priceOf, reliefOf, SERVICES, statsOf, useTicksOf, type ModelId } from "../core/catalog.ts";
+import { ATTRACTIONS, MIN_LEVEL, NEEDS, priceOf, reliefOf, SERVICES, statsOf, useTicksOf, type ModelId } from "../core/catalog.ts";
 import { dailyCostOf, DIFFICULTIES, factorsOf } from "../core/difficulty.ts";
 import { TICK_MS, type DeepReadonly, type GameState } from "../core/state.ts";
 import { dailyCostsOf } from "../core/systems/finance.ts";
@@ -73,13 +73,13 @@ function catalogTable(state: DeepReadonly<GameState>): HTMLElement {
       return value === undefined ? [] : [`${needs[need]} −${value}`];
     }).join(", ") || "–";
   const section = table(
-    "Attractions et services, niveau 1",
+    `Attractions et services à l'achat, niveau ${MIN_LEVEL}`,
     ["Élément", "Prix", "Coût par jour", "Places", "Durée", "Effet sur les besoins"],
     [...ATTRACTIONS, ...SERVICES].map((model) => [
       models[model],
       formatMoney(priceOf(model)),
-      formatMoney(dailyCostOf(state.difficulty, model, 1)),
-      String(statsOf(model, 1).capacity),
+      formatMoney(dailyCostOf(state.difficulty, model, MIN_LEVEL)),
+      String(statsOf(model, MIN_LEVEL).capacity),
       seconds(useTicksOf(model)),
       describeRelief(model),
     ]),
@@ -105,14 +105,14 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
     ),
     table(
       "Améliorations et vente",
-      ["Niveau", "Prix (part de l'achat)", "Places", "Coût par jour"],
-      balance.levels.map(({ upgradePercent, capacityPercent, dailyCostPercent }, i) => [
-        String(i + 1),
-        i === 0 ? "–" : `${upgradePercent} %`,
+      ["Niveau", "Prix", "Places", "Coût par jour"],
+      balance.levels.map(({ pricePercent, capacityPercent, dailyCostPercent }, i) => [
+        i === MIN_LEVEL ? `${i} (achat)` : String(i),
+        `${pricePercent} %`,
         `${capacityPercent} %`,
         `${dailyCostPercent} %`,
       ]),
-      `La vente rend ${balance.resalePercent} % de tout ce qui a été dépensé pour l'élément.`,
+      `100 % = prix d'une installation de niveau 1, achat et première amélioration compris. La vente rend ${balance.resalePercent} % de tout ce qui a été dépensé pour l'élément.`,
     ),
     table(
       "Visiteurs de base",

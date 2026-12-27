@@ -6,17 +6,22 @@
   "resalePercent": 50,
   "levels": [
     {
-      "upgradePercent": 0,
+      "pricePercent": 60,
+      "capacityPercent": 70,
+      "dailyCostPercent": 80
+    },
+    {
+      "pricePercent": 40,
       "capacityPercent": 100,
       "dailyCostPercent": 100
     },
     {
-      "upgradePercent": 60,
+      "pricePercent": 60,
       "capacityPercent": 130,
       "dailyCostPercent": 120
     },
     {
-      "upgradePercent": 80,
+      "pricePercent": 80,
       "capacityPercent": 160,
       "dailyCostPercent": 140
     }

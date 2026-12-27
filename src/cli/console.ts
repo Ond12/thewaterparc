@@ -1,6 +1,7 @@
 import {
   ATTRACTIONS,
   MAX_LEVEL,
+  MIN_LEVEL,
   NEEDS,
   priceOf,
   resaleValueOf,
@@ -102,7 +103,7 @@ export class TestConsole {
         );
       case "catalogue":
         return [...ATTRACTIONS, ...SERVICES]
-          .map((model) => `${models[model]} · ${formatMoney(priceOf(model))} · ${this.#stats(model, 1)}`)
+          .map((model) => `${models[model]} · ${formatMoney(priceOf(model))} · ${this.#stats(model, MIN_LEVEL)}`)
           .join("\n");
       case "parc":
         return this.#park();

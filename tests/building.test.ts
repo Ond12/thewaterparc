@@ -67,10 +67,10 @@ describe("amélioration", () => {
 
   it("augmente la capacité et le coût par jour", () => {
     expect([0, 1, 2, 3].map((level) => statsOf("lazyRiver", level))).toEqual([
-      { capacity: 32, dailyCostCents: 24_000 },
-      { capacity: 45, dailyCostCents: 30_000 },
-      { capacity: 59, dailyCostCents: 36_000 },
-      { capacity: 72, dailyCostCents: 42_000 },
+      { capacity: 22, dailyCostCents: 24_000 },
+      { capacity: 32, dailyCostCents: 30_000 },
+      { capacity: 42, dailyCostCents: 36_000 },
+      { capacity: 51, dailyCostCents: 42_000 },
     ]);
   });
 

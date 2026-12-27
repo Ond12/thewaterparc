@@ -181,7 +181,7 @@ section { border-top: 2px solid var(--ink); padding-top: 4px; }
 .achievements strong { grid-column: span 2; }
 .achievements .goal { grid-column: 1 / -1; height: 1lh; overflow: hidden; }
 .achievements progress { height: 8px; border: 1px solid var(--soft); }
-.achievements .cut { grid-column: span 2; text-align: right; }
+.achievements .cut { grid-column: span 2; height: 1lh; text-align: right; }
 .achievements strong.cut { text-align: left; }
 .medals i { width: 14px; height: 14px; border: 2px solid var(--line); border-radius: 50%; }
 .medals .won { border-color: var(--medal); background: var(--medal); }

@@ -24,18 +24,18 @@ describe("achat", () => {
     const { session, events, build, cash } = start();
     expect(build("straightSlide")).toEqual({ ok: true });
     expect(session.state.buildings).toEqual([{ id: 1, model: "straightSlide", level: 0 }]);
-    expect(cash()).toBe(START - 24_000);
-    expect(events).toEqual([{ type: "built", building: 1, model: "straightSlide", costCents: 24_000 }]);
+    expect(cash()).toBe(START - 36_000);
+    expect(events).toEqual([{ type: "built", building: 1, model: "straightSlide", costCents: 36_000 }]);
   });
 
   it("est possible avec exactement la somme, refusé avec un centime de moins", () => {
     const { session, events, build, cash } = start();
-    session.admin({ type: "setCash", cents: 23_999 });
+    session.admin({ type: "setCash", cents: 35_999 });
     expect(build("straightSlide")).toEqual({ ok: false, reason: "notEnoughCash" });
-    expect(cash()).toBe(23_999);
+    expect(cash()).toBe(35_999);
     expect(session.state.buildings).toEqual([]);
     expect(events).toEqual([]);
-    session.admin({ type: "setCash", cents: 24_000 });
+    session.admin({ type: "setCash", cents: 36_000 });
     expect(build("straightSlide")).toEqual({ ok: true });
     expect(cash()).toBe(0);
   });
@@ -67,7 +67,7 @@ describe("amélioration", () => {
       upgrade(1);
       return before - session.state.finance.cashCents;
     });
-    expect(costs).toEqual([16_000, 24_000, 32_000, 40_000, 50_000]);
+    expect(costs).toEqual([24_000, 36_000, 48_000, 60_000, 75_000]);
     expect(session.state.buildings[0]?.level).toBe(5);
     expect(GameSession.load(session.save()).state.buildings[0]?.level).toBe(5);
   });
@@ -111,7 +111,7 @@ describe("amélioration", () => {
   it("est refusée sans assez d'argent, ou pour un élément absent", () => {
     const { session, build, upgrade } = start();
     build("straightSlide");
-    session.admin({ type: "setCash", cents: 15_999 });
+    session.admin({ type: "setCash", cents: 23_999 });
     expect(upgrade(1)).toEqual({ ok: false, reason: "notEnoughCash" });
     expect(upgrade(9)).toEqual({ ok: false, reason: "unknownBuilding" });
     expect(session.state.buildings[0]?.level).toBe(0);
@@ -125,7 +125,7 @@ describe("vente", () => {
     upgrade(1);
     const before = cash();
     expect(sell(1)).toEqual({ ok: true });
-    expect(cash() - before).toBe(20_000);
+    expect(cash() - before).toBe(30_000);
     expect(session.state.buildings).toEqual([]);
     expect(sell(1)).toEqual({ ok: false, reason: "unknownBuilding" });
   });

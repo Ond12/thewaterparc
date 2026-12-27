@@ -8,7 +8,7 @@ import { expectedVisitors } from "../src/core/systems/visitors.ts";
 const TOILETS = 6;
 
 function openPark(...off: Variable[]) {
-  const session = GameSession.create(3);
+  const session = GameSession.create(3, "easy");
   session.admin({ type: "setCash", cents: 100_000_000 });
   const models: ModelId[] = ["changingRooms", "straightSlide", "wavePool", "lazyRiver", "tubeSlide", "toilets", "snackBar"];
   for (const model of models) session.dispatch({ type: "build", model });
@@ -116,5 +116,5 @@ it("tout couper laisse la journée se terminer, et le réglage est sauvegardé",
 });
 
 it("une variable inconnue est refusée", () => {
-  expect(set(GameSession.create(1), "toString" as Variable, false)).toEqual({ ok: false, reason: "unknownVariable" });
+  expect(set(GameSession.create(1, "easy"), "toString" as Variable, false)).toEqual({ ok: false, reason: "unknownVariable" });
 });

@@ -1,5 +1,5 @@
-import { statsOf } from "../catalog.ts";
-import type { GameState } from "../state.ts";
+import { dailyCostOf } from "../difficulty.ts";
+import type { DeepReadonly, GameState } from "../state.ts";
 
 const isAmount = (cents: number) => Number.isSafeInteger(cents);
 
@@ -46,9 +46,12 @@ export function earn(state: GameState, cents: number): void {
   state.finance.cashCents += cents;
 }
 
+export const dailyCostsOf = ({ buildings, difficulty }: DeepReadonly<GameState>): number =>
+  buildings.reduce((sum, { model, level }) => sum + dailyCostOf(difficulty, model, level), 0);
+
 /** Dépense obligatoire du soir : la trésorerie peut devenir négative. Renvoie le montant payé. */
 export function payDailyCosts(state: GameState): number {
-  const cents = state.buildings.reduce((sum, { model, level }) => sum + statsOf(model, level).dailyCostCents, 0);
+  const cents = dailyCostsOf(state);
   state.finance.cashCents -= cents;
   return cents;
 }

@@ -1,5 +1,6 @@
 import type { RefusalReason } from "../core/commands.ts";
 import type { ModelId, Need } from "../core/catalog.ts";
+import type { Difficulty } from "../core/difficulty.ts";
 import type { DayReport, GameEvent } from "../core/events.ts";
 import type { SaveProblem } from "../core/save.ts";
 import { TICK_MS, type Activity, type Complaint, type DeepReadonly, type Phase, type Variable } from "../core/state.ts";
@@ -46,6 +47,7 @@ export const refusals: Record<RefusalReason, string> = {
   maxLevel: "Cet élément est déjà au niveau maximum.",
   notEnoughCash: "Il n'y a pas assez d'argent.",
   unknownVariable: "Variable inconnue : tapez « variables » pour voir la liste.",
+  unknownDifficulty: "Difficulté inconnue : facile, normal, difficile ou expert.",
 };
 
 export const saveProblems: Record<SaveProblem, string> = {
@@ -60,6 +62,18 @@ export const needs: Record<Need, string> = {
   rest: "Repos",
   hygiene: "Hygiène",
 };
+
+export const difficulties: Record<Difficulty, string> = {
+  easy: "Facile",
+  normal: "Normal",
+  hard: "Difficile",
+  expert: "Expert",
+};
+
+export function findDifficulty(name: string): Difficulty | null {
+  const entries = Object.entries(difficulties) as [Difficulty, string][];
+  return entries.find(([, label]) => plain(label) === plain(name))?.[0] ?? null;
+}
 
 const needOff = "Reste à 0 : plus de plainte, et plus personne ne cherche à le satisfaire.";
 

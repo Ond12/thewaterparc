@@ -9,6 +9,7 @@ import {
   upgradePriceOf,
   type ModelId,
 } from "../core/catalog.ts";
+import { dailyCostOf, type Difficulty } from "../core/difficulty.ts";
 import type { Result } from "../core/commands.ts";
 import { isSeed } from "../core/lib/random.ts";
 import { SaveError } from "../core/save.ts";
@@ -18,6 +19,8 @@ import { averageRatingOf, occupancyOf, summarizeVisitors } from "../core/stats.t
 import { expectedVisitors } from "../core/systems/visitors.ts";
 import {
   describeEvent,
+  difficulties,
+  findDifficulty,
   findModel,
   findVariable,
   formatMoney,
@@ -50,6 +53,7 @@ const HELP = `Commandes :
   variables         voir les variables des visiteurs (test)
   activer <nom>     remettre une variable, par exemple : activer faim
   desactiver <nom>  couper une variable
+  difficulte <nom>  facile, normal, difficile ou expert (test)
   prix <euros>      changer le prix d'entrée
   argent <euros>    fixer la trésorerie (test)
   sauver <nom>      enregistrer la partie dans un fichier
@@ -97,7 +101,9 @@ export class TestConsole {
           this.#session.dispatch({ type: "setSpeed", speed: (arg === "" ? NaN : Number(arg)) as Speed }),
         );
       case "catalogue":
-        return [...ATTRACTIONS, ...SERVICES].map(describeModel).join("\n");
+        return [...ATTRACTIONS, ...SERVICES]
+          .map((model) => `${models[model]} · ${formatMoney(priceOf(model))} · ${this.#stats(model, 1)}`)
+          .join("\n");
       case "parc":
         return this.#park();
       case "acheter":
@@ -122,6 +128,11 @@ export class TestConsole {
         const result = this.#session.admin({ type: "setVariable", variable, on: name === "activer" });
         return result.ok ? this.#variables() : refusals[result.reason];
       }
+      case "difficulte":
+      case "difficulté":
+        return this.#report(
+          this.#session.admin({ type: "setDifficulty", difficulty: findDifficulty(arg) as Difficulty }),
+        );
       case "prix":
         return this.#report(
           this.#session.dispatch({ type: "setPrice", item: "entry", cents: parseMoney(arg) ?? NaN }),
@@ -152,9 +163,14 @@ export class TestConsole {
     const { clock, finance } = this.#session.state;
     const speed = clock.speed === 0 ? "pause" : `vitesse x${clock.speed}`;
     return [
-      `Jour ${clock.day} · ${phases[clock.phase]} · ${formatTicks(clock.tick)} sur ${formatTicks(TICKS_PER_DAY)} · ${speed}`,
+      `Jour ${clock.day} · ${phases[clock.phase]} · ${formatTicks(clock.tick)} sur ${formatTicks(TICKS_PER_DAY)} · ${speed} · ${difficulties[this.#session.state.difficulty]}`,
       `Trésorerie ${formatMoney(finance.cashCents)} · entrée ${formatMoney(finance.entryPriceCents)} · snack ${formatMoney(finance.snackPriceCents)}`,
     ].join("\n");
+  }
+
+  #stats(model: ModelId, level: number): string {
+    const dailyCost = dailyCostOf(this.#session.state.difficulty, model, level);
+    return `${statsOf(model, level).capacity} places · ${formatMoney(dailyCost)} par jour`;
   }
 
   #park(): string {
@@ -167,7 +183,7 @@ export class TestConsole {
         return [
           `n° ${id} ${models[model]}`,
           `niveau ${level} sur ${MAX_LEVEL}`,
-          describeStats(model, level),
+          this.#stats(model, level),
           `${occupancy.get(id)?.using ?? 0} dedans, ${occupancy.get(id)?.queue.length ?? 0} en file`,
           upgrade === null ? "niveau maximum" : `amélioration ${formatMoney(upgrade)}`,
           `revente ${formatMoney(resaleValueOf(model, level))}`,
@@ -235,17 +251,9 @@ export class TestConsole {
   #restart(arg: string): string {
     const seed = arg === "" ? 1 : Number(arg);
     if (!isSeed(seed)) return "La graine est un nombre entier entre 0 et 4294967295.";
-    this.#session = this.#listen(GameSession.create(seed));
+    this.#session = this.#listen(GameSession.create(seed, this.#session.state.difficulty));
     return this.#status();
   }
 }
 
 const isFileName = (name: string) => /^[\p{L}\p{N}_-]+$/u.test(name);
-
-function describeStats(model: ModelId, level: number): string {
-  const { capacity, dailyCostCents } = statsOf(model, level);
-  return `${capacity} places · ${formatMoney(dailyCostCents)} par jour`;
-}
-
-const describeModel = (model: ModelId) =>
-  `${models[model]} · ${formatMoney(priceOf(model))} · ${describeStats(model, 1)}`;

@@ -1,8 +1,9 @@
 import balance from "../catalog/balance.json" with { type: "json" };
 import { NEEDS, type ModelId, type Need } from "./catalog.ts";
+import { DEFAULT_DIFFICULTY, type Difficulty } from "./difficulty.ts";
 import { isSeed } from "./lib/random.ts";
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 export const TICK_MS = 100;
 export const TICKS_PER_DAY = balance.ticksPerDay;
 
@@ -119,11 +120,12 @@ export type GameState = {
   /** Chiffres du jour, remis à zéro à l'ouverture. */
   today: DayStats;
   variables: Record<Variable, boolean>;
+  difficulty: Difficulty;
 };
 
 export type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
 
-export function createState(seed: number): GameState {
+export function createState(seed: number, difficulty: Difficulty = DEFAULT_DIFFICULTY): GameState {
   if (!isSeed(seed)) throw new RangeError("La graine doit être un entier entre 0 et 4294967295.");
   return {
     version: SAVE_VERSION,
@@ -141,5 +143,6 @@ export function createState(seed: number): GameState {
     nextVisitorId: 1,
     today: emptyDay(),
     variables: allVariablesOn(),
+    difficulty,
   };
 }

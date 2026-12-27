@@ -10,7 +10,7 @@ const RICH = 100_000_000;
 const COMFORT: ModelId[] = ["paddlingPool", "straightSlide", "toilets", "snackBar", "deckchairs"];
 
 function park(models: ModelId[], seed = 3) {
-  const session = GameSession.create(seed);
+  const session = GameSession.create(seed, "easy");
   session.admin({ type: "setCash", cents: RICH });
   for (const model of ["changingRooms", ...models] as ModelId[]) session.dispatch({ type: "build", model });
   return session;

@@ -6,7 +6,7 @@ import { TICKS_PER_DAY, type Speed } from "../src/core/state.ts";
 const DAY_MS = 180_000;
 
 function openPark() {
-  const session = GameSession.create(42);
+  const session = GameSession.create(42, "easy");
   const events: GameEvent[] = [];
   session.dispatch({ type: "build", model: "changingRooms" });
   session.on((event) => events.push(event));
@@ -16,7 +16,7 @@ function openPark() {
 
 describe("nouvelle partie", () => {
   it("commence au jour 1, parc fermé, avec 50 000 € et une entrée à 20 €", () => {
-    const { clock, finance } = GameSession.create(42).state;
+    const { clock, finance } = GameSession.create(42, "easy").state;
     expect(clock).toEqual({ day: 1, tick: 0, phase: "preparation", speed: 1 });
     expect(finance).toEqual({ cashCents: 5_000_000, entryPriceCents: 2_000, snackPriceCents: 500 });
   });
@@ -28,7 +28,7 @@ describe("nouvelle partie", () => {
 
 describe("horloge", () => {
   it("n'avance pas tant que le parc est fermé", () => {
-    const session = GameSession.create(42);
+    const session = GameSession.create(42, "easy");
     session.advance(DAY_MS);
     expect(session.state.clock.tick).toBe(0);
   });
@@ -128,7 +128,7 @@ describe("commandes d'administration", () => {
 
 describe("événements", () => {
   it("arrivent quand l'état est à jour, et l'écoute peut s'arrêter", () => {
-    const session = GameSession.create(42);
+    const session = GameSession.create(42, "easy");
     session.dispatch({ type: "build", model: "changingRooms" });
     const phases: string[] = [];
     const stop = session.on(() => phases.push(session.state.clock.phase));

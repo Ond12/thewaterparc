@@ -6,7 +6,7 @@ import { GameSession } from "../src/core/session.ts";
 const START = 5_000_000;
 
 function start() {
-  const session = GameSession.create(1);
+  const session = GameSession.create(1, "easy");
   const events: GameEvent[] = [];
   session.on((event) => events.push(event));
   return {

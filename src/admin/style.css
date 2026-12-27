@@ -14,7 +14,7 @@
 [hidden] { display: none !important; }
 * { box-sizing: border-box; min-width: 0; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
-header, main, #message { padding-inline: max(16px, calc((100vw - 1360px) / 2)); }
+header, main, nav, #message { padding-inline: max(16px, calc((100vw - 1360px) / 2)); }
 header { background: var(--pool); padding-block: 10px 12px; }
 h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 h2 { display: flex; align-items: center; justify-content: space-between; min-height: 32px; margin: 0 0 4px; font-size: 16px; }
@@ -51,9 +51,13 @@ button.main, button[aria-pressed="true"] { background: var(--action); border-col
 :focus-visible { outline: 3px solid light-dark(#c2185b, #ff9ac1); outline-offset: 1px; }
 
 #message { position: sticky; top: 0; z-index: 1; background: var(--bg); min-height: 30px; padding-block: 5px; border-bottom: 1px solid var(--line); font-weight: 600; }
+nav { display: flex; gap: 20px; padding-top: 6px; }
+nav button { padding-inline: 0; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--soft); }
+nav button[aria-selected="true"] { border-color: var(--ink); color: var(--ink); }
 main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 28px; padding-block: 8px 24px; }
 .col { display: grid; align-content: start; gap: 14px 28px; }
 @media (min-width: 640px) {
+  .double { grid-column: span 2; }
   main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .last { grid-column: 1 / -1; }
 }
@@ -87,7 +91,7 @@ section { border-top: 2px solid var(--ink); padding-top: 4px; }
 #park button { min-height: 27px; padding-block: 1px; }
 
 .line { display: grid; grid-template-columns: 9em minmax(0, 1fr) auto; align-items: center; gap: 6px; margin-bottom: 6px; }
-input, textarea { width: 100%; min-height: 32px; padding: 3px 8px; border: 1px solid var(--soft); border-radius: 5px; background: var(--bg); color: var(--ink); font: inherit; }
+input, textarea, select { width: 100%; min-height: 32px; padding: 3px 8px; border: 1px solid var(--soft); border-radius: 5px; background: var(--bg); color: var(--ink); font: inherit; }
 textarea { font: 13px/1.4 ui-monospace, Consolas, monospace; margin-bottom: 6px; resize: vertical; }
 #log { margin: 0; padding: 0; list-style: none; max-height: 150px; overflow-y: auto; font-size: 13px; }
 #log li { padding-block: 3px; border-bottom: 1px solid var(--line); }
@@ -95,15 +99,21 @@ pre { margin: 0; overflow-x: auto; font: 13px/1.5 ui-monospace, Consolas, monosp
 summary { padding-block: 6px; font-weight: 600; cursor: pointer; }
 .scroll { overflow-x: auto; }
 table { width: 100%; min-width: 600px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+#panel-parameters { align-items: start; }
+#panel-parameters table { min-width: 0; }
+#panel-parameters :is(th, td):nth-child(2) { text-align: right; }
+#panel-parameters :is(th, td):last-child { padding-right: 0; }
+#panel-parameters td:last-child { white-space: nowrap; }
+#difficulty { min-height: 26px; padding-block: 0; }
 th, td { padding: 3px 12px 3px 0; border-bottom: 1px solid var(--line); text-align: right; }
 th { font-size: 13px; color: var(--soft); font-weight: 600; }
 th:nth-child(-n+2), td:nth-child(-n+2) { text-align: left; }
 
 /* Au doigt, les commandes gardent une taille confortable. */
 @media (pointer: coarse) {
-  button, #park button, input, summary { min-height: 44px; }
-  input, textarea { font-size: 16px; }
+  button, #park button, input, select, summary { min-height: 44px; }
+  input, textarea, select { font-size: 16px; }
   .variable { min-height: 44px; }
   .variable input { min-height: 0; }
-  #price-slider { min-height: 44px; }
+  #price-slider, #difficulty { min-height: 44px; }
 }

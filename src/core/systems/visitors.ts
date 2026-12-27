@@ -1,5 +1,6 @@
 import settings from "../../catalog/visitors.json" with { type: "json" };
 import { isAttraction, NEEDS, reliefOf, statsOf, useTicksOf, type Need } from "../catalog.ts";
+import { factorsOf } from "../difficulty.ts";
 import { nextRandom } from "../lib/random.ts";
 import {
   noComplaints,
@@ -16,14 +17,27 @@ import { sellEntry } from "./finance.ts";
 /** À partir de ce prix d'entrée, plus personne ne vient. */
 export const ENTRY_PRICE_LIMIT_CENTS = settings.entryPriceLimitCents;
 
-/** Visiteurs attendus sur une journée entière, selon la variété des attractions et le prix d'entrée. */
-export function expectedVisitors({ buildings, finance, variables }: DeepReadonly<GameState>): number {
-  const variety = new Set(buildings.map(({ model }) => model).filter(isAttraction)).size;
+export type Attendance = {
+  variety: number;
+  byVariety: number;
+  priceFactor: number;
+  difficultyFactor: number;
+  expected: number;
+};
+
+/** Détail du calcul des visiteurs attendus sur une journée entière. */
+export function attendanceOf(state: DeepReadonly<GameState>): Attendance {
+  const variety = new Set(state.buildings.map(({ model }) => model).filter(isAttraction)).size;
   const byVariety = settings.expectedByVariety[variety] ?? 0;
-  if (!variables.price) return byVariety;
-  const priceFactor = settings.freeEntryFactor * (1 - finance.entryPriceCents / ENTRY_PRICE_LIMIT_CENTS);
-  return Math.round(byVariety * Math.max(0, priceFactor));
+  const priceFactor = state.variables.price
+    ? Math.max(0, settings.freeEntryFactor * (1 - state.finance.entryPriceCents / ENTRY_PRICE_LIMIT_CENTS))
+    : 1;
+  const difficultyFactor = factorsOf(state.difficulty).visitors;
+  const expected = Math.round(byVariety * priceFactor * difficultyFactor);
+  return { variety, byVariety, priceFactor, difficultyFactor, expected };
 }
+
+export const expectedVisitors = (state: DeepReadonly<GameState>): number => attendanceOf(state).expected;
 
 export function updateArrivals(state: GameState): void {
   if (state.clock.tick > settings.arrivalsStopAtTick) return;
@@ -90,12 +104,13 @@ export function releaseVisitorsOf(state: GameState, building: number): void {
 }
 
 function feelNeeds(state: GameState, visitor: Visitor): void {
+  const speed = factorsOf(state.difficulty).needs;
   for (const need of NEEDS) {
     if (!state.variables[need]) {
       visitor.needs[need] = 0;
       continue;
     }
-    visitor.needs[need] = Math.min(100, visitor.needs[need] + settings.needPerTick[need]);
+    visitor.needs[need] = Math.min(100, visitor.needs[need] + settings.needPerTick[need] * speed);
     if (visitor.needs[need] >= settings.urgentNeed) {
       suffer(state, visitor, complaintFor(state, visitor, need), settings.urgentPenaltyPerTick);
     }

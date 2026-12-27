@@ -13,7 +13,7 @@ const problemOf = (text: string) => {
 };
 
 function midDay() {
-  const session = GameSession.create(7);
+  const session = GameSession.create(7, "easy");
   session.dispatch({ type: "build", model: "changingRooms" });
   session.dispatch({ type: "build", model: "straightSlide" });
   session.dispatch({ type: "upgrade", building: 2 });
@@ -33,7 +33,7 @@ describe("sauvegarde", () => {
   });
 
   it("accepte chaque phase de la journée", () => {
-    const session = GameSession.create(7);
+    const session = GameSession.create(7, "easy");
     expect(problemOf(session.save())).toBeNull();
     session.dispatch({ type: "build", model: "changingRooms" });
     session.dispatch({ type: "startDay" });
@@ -68,7 +68,7 @@ describe("sauvegarde", () => {
     const old =
       '{"version":1,"seed":1,"rng":1,"clock":{"day":2,"tick":64,"phase":"open","speed":4},"finance":{"cashCents":-50000,"entryPriceCents":2550}}';
     const { state } = GameSession.load(old);
-    expect(state).toMatchObject({ version: 4, buildings: [], nextBuildingId: 1, visitors: [] });
+    expect(state).toMatchObject({ version: 5, difficulty: "normal", buildings: [], nextBuildingId: 1, visitors: [] });
     expect(state.clock.day).toBe(2);
     expect(state.finance).toEqual({ cashCents: -50_000, entryPriceCents: 2_550, snackPriceCents: 500 });
   });
@@ -83,7 +83,7 @@ describe("sauvegarde", () => {
   });
 
   it("reprend une partie de la version 3 avec toutes les variables activées", () => {
-    const { variables, ...old } = midDay().state;
+    const { variables, difficulty: _, ...old } = midDay().state;
     const { state } = GameSession.load(JSON.stringify({ ...old, version: 3 }));
     expect(state.variables).toEqual(variables);
     expect(state.visitors).toEqual(old.visitors);

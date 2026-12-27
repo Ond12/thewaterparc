@@ -9,17 +9,20 @@ import {
   upgradePriceOf,
   type ModelId,
 } from "../core/catalog.ts";
+import { dailyCostOf, DIFFICULTIES, type Difficulty } from "../core/difficulty.ts";
 import type { Result } from "../core/commands.ts";
 import { isSeed } from "../core/lib/random.ts";
 import { SaveError } from "../core/save.ts";
 import { GameSession } from "../core/session.ts";
 import { COMPLAINTS, TICKS_PER_DAY, VARIABLES, type Speed, type Variable } from "../core/state.ts";
 import { averageRatingOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
+import { dailyCostsOf } from "../core/systems/finance.ts";
 import { ENTRY_PRICE_LIMIT_CENTS, expectedVisitors } from "../core/systems/visitors.ts";
 import {
   complaints,
   describeActivity,
   describeEvent,
+  difficulties,
   formatMoneyShort as formatMoney,
   formatRating,
   formatTicks,
@@ -30,6 +33,7 @@ import {
   saveProblems,
   variables,
 } from "../text/fr.ts";
+import { parameterSections } from "./parameters.ts";
 
 const STORAGE_KEY = "thewaterparc.partie";
 const LOG_LENGTH = 100;
@@ -70,18 +74,22 @@ function render(): void {
     button.setAttribute("aria-pressed", String(Number(button.dataset.speed) === clock.speed));
   }
   el<HTMLInputElement>("price-slider").value = String(finance.entryPriceCents / 100);
+  el<HTMLSelectElement>("difficulty").value = session.state.difficulty;
+  setText("daily-cost", formatMoney(dailyCostsOf(session.state)));
   setText("snack-price", formatMoney(finance.snackPriceCents));
   setText("present", String(session.state.visitors.length));
+  renderShop();
   renderPark();
   renderOccupancy();
   renderVisitors();
   renderVariables();
+  renderParameters();
   if (el<HTMLDetailsElement>("raw-details").open) setText("raw", JSON.stringify(session.state, null, 2));
 }
 
 const describeStats = (model: ModelId, level: number) => {
-  const { capacity, dailyCostCents } = statsOf(model, level);
-  return `${capacity} places · ${formatMoney(dailyCostCents)}/j`;
+  const dailyCost = dailyCostOf(session.state.difficulty, model, level);
+  return `${statsOf(model, level).capacity} places · ${formatMoney(dailyCost)}/j`;
 };
 
 function button(key: string, text: string, purpose: string, onClick: () => void): HTMLButtonElement {
@@ -112,7 +120,7 @@ function itemRow(title: string, details: string, buttons: HTMLElement[]): HTMLLI
 const cashLeft = () => `Trésorerie : ${formatMoney(session.state.finance.cashCents)}.`;
 
 function fillShop(id: string, list: readonly ModelId[]): void {
-  el(id).append(
+  el(id).replaceChildren(
     ...list.map((model) =>
       itemRow(models[model], describeStats(model, 1), [
         button(`build-${model}`, formatMoney(priceOf(model)), `Acheter : ${models[model]}`, () =>
@@ -124,18 +132,36 @@ function fillShop(id: string, list: readonly ModelId[]): void {
 }
 
 let shownPark = "";
+let shownShop: Difficulty | null = null;
+let shownParameters = "";
+
+/** Les coûts affichés dans la boutique dépendent de la difficulté. */
+function renderShop(): void {
+  const { difficulty } = session.state;
+  if (difficulty === shownShop) return;
+  shownShop = difficulty;
+  fillShop("shop-attractions", ATTRACTIONS);
+  fillShop("shop-services", SERVICES);
+}
+
+function renderParameters(): void {
+  const { buildings, difficulty, finance, variables: switches } = session.state;
+  const panel = el("panel-parameters");
+  if (panel.hidden) return;
+  const signature = JSON.stringify([buildings, difficulty, finance.entryPriceCents, switches.price]);
+  if (signature === shownParameters) return;
+  shownParameters = signature;
+  panel.replaceChildren(...parameterSections(session.state));
+}
 
 /** Appelé à chaque image : la liste n'est refaite que si le parc a changé. */
 function renderPark(): void {
-  const { buildings } = session.state;
-  const signature = JSON.stringify(buildings);
+  const { buildings, difficulty } = session.state;
+  const signature = JSON.stringify([buildings, difficulty]);
   if (signature === shownPark) return;
   shownPark = signature;
 
-  let dailyCost = 0;
   const rows = buildings.map(({ id, model, level }) => {
-    const stats = statsOf(model, level);
-    dailyCost += stats.dailyCostCents;
     const title = `${models[model]} n° ${id} · niv. ${level}/${MAX_LEVEL}`;
     const price = upgradePriceOf(model, level);
     const buttons = [
@@ -166,15 +192,13 @@ function renderPark(): void {
   el("park").replaceChildren(...rows);
   if (focused) document.querySelector<HTMLElement>(`[data-key="${focused}"]`)?.focus();
   el("park-empty").hidden = buildings.length > 0;
-  setText("daily-cost", formatMoney(dailyCost));
 }
 
 function renderOccupancy(): void {
   const occupancy = occupancyOf(session.state);
   for (const { id, model, level } of session.state.buildings) {
     const { using, queue } = occupancy.get(id) ?? { using: 0, queue: [] };
-    const { capacity, dailyCostCents } = statsOf(model, level);
-    setText(`occupancy-${id}`, `${using}/${capacity} places · ${queue.length} en file · ${formatMoney(dailyCostCents)}/j`);
+    setText(`occupancy-${id}`, `${using}/${describeStats(model, level)} · ${queue.length} en file`);
   }
 }
 
@@ -401,6 +425,32 @@ onAmount("cash-form", "cash-input", (cents) =>
   report(session.admin({ type: "setCash", cents }), "Trésorerie modifiée."),
 );
 
+const difficultyChoice = el<HTMLSelectElement>("difficulty");
+difficultyChoice.addEventListener("change", () => {
+  const difficulty = difficultyChoice.value as Difficulty;
+  report(session.admin({ type: "setDifficulty", difficulty }), `Difficulté : ${difficulties[difficulty]}.`);
+});
+
+const tabs = [...document.querySelectorAll<HTMLButtonElement>("[role=tab]")];
+function openTab(tab: HTMLButtonElement): void {
+  for (const other of tabs) {
+    other.setAttribute("aria-selected", String(other === tab));
+    other.tabIndex = other === tab ? 0 : -1;
+    el(other.getAttribute("aria-controls") ?? "").hidden = other !== tab;
+  }
+  render();
+}
+tabs.forEach((tab, i) => {
+  tab.addEventListener("click", () => openTab(tab));
+  tab.addEventListener("keydown", ({ key }) => {
+    const step = key === "ArrowRight" ? 1 : key === "ArrowLeft" ? -1 : 0;
+    const next = tabs[(i + step + tabs.length) % tabs.length];
+    if (step === 0 || !next) return;
+    openTab(next);
+    next.focus();
+  });
+});
+
 el("new-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const text = el<HTMLInputElement>("seed-input").value.trim();
@@ -408,7 +458,7 @@ el("new-form").addEventListener("submit", (event) => {
   if (!isSeed(seed)) return say("La graine est un nombre entier entre 0 et 4294967295.");
   el("log").replaceChildren();
   el("log-empty").hidden = false;
-  use(GameSession.create(seed));
+  use(GameSession.create(seed, session.state.difficulty));
   store();
   say("Nouvelle partie.");
 });
@@ -444,8 +494,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) store();
 });
 
-fillShop("shop-attractions", ATTRACTIONS);
-fillShop("shop-services", SERVICES);
+el("difficulty").append(...DIFFICULTIES.map((key) => new Option(difficulties[key], key)));
 prepareVisitors();
 prepareVariables();
 use(restore());

@@ -169,6 +169,7 @@ const say = (text: string) => setText("message", text);
 
 function report(result: Result, success: string): void {
   say(result.ok ? success : refusals[result.reason]);
+  if (result.ok) store();
   render();
 }
 

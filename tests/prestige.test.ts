@@ -18,14 +18,14 @@ function park(levels: Partial<Record<ModelId, number>>) {
 describe("prestige", () => {
   it("ne change rien jusqu'au niveau 3, puis fait monter le prix d'entrée sans attirer plus de monde", () => {
     const prices = [0, 3, 4, 10, 20].map((level) => attendanceOf(park({ wavePool: level }).state).entryPriceCents);
-    expect(prices).toEqual([200, 200, 205, 260, 553]);
+    expect(prices).toEqual([100, 100, 103, 130, 277]);
     expect(visitorsOf("wavePool", 9)).toBe(visitorsOf("wavePool", 3));
     expect(statsOf("wavePool", 9).capacity).toBe(statsOf("wavePool", 3).capacity);
   });
 
   it("monte de 15 % quand toutes les attractions passent ensemble du niveau 3 au niveau 4", () => {
     const all = Object.fromEntries(ATTRACTIONS.map((model) => [model, 4]));
-    expect(attendanceOf(park(all).state).entryPriceCents).toBe(230);
+    expect(attendanceOf(park(all).state).entryPriceCents).toBe(115);
   });
 
   it("n'est jamais réduit par un achat ou une amélioration", () => {

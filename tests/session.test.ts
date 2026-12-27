@@ -43,7 +43,7 @@ describe("horloge", () => {
       { type: "dayStarted", day: 1 },
       {
         type: "dayEnded",
-        report: { day: 1, visitors: 0, averageRating: null, mainComplaint: null, incomeCents: 0, dailyCostCents: 0, fullCostCents: 360 },
+        report: { day: 1, visitors: 0, averageRating: null, mainComplaint: null, incomeCents: 0, dailyCostCents: 0, fullCostCents: 180 },
       },
     ]);
   });

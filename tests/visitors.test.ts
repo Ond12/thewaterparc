@@ -93,7 +93,7 @@ describe("arrivées", () => {
     const before = session.state.finance.cashCents;
     const report = playDay(session);
     const { today, finance } = session.state;
-    expect(today.entryIncomeCents).toBe(report.visitors * 200);
+    expect(today.entryIncomeCents).toBe(report.visitors * 100);
     expect(today.snackIncomeCents).toBeGreaterThan(0);
     expect(finance.cashCents - before).toBe(report.incomeCents - report.dailyCostCents);
   });

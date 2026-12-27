@@ -10,7 +10,7 @@
   },
   "toilets": {
     "priceCents": 9000,
-    "dailyCostCents": 270,
+    "dailyCostCents": 135,
     "capacity": 4,
     "useTicks": 40,
     "relief": {
@@ -19,14 +19,14 @@
   },
   "changingRooms": {
     "priceCents": 18000,
-    "dailyCostCents": 450,
+    "dailyCostCents": 225,
     "capacity": 15,
     "useTicks": 40,
     "relief": {}
   },
   "snackBar": {
     "priceCents": 18000,
-    "dailyCostCents": 540,
+    "dailyCostCents": 270,
     "capacity": 5,
     "useTicks": 60,
     "relief": {

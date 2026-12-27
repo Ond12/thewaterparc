@@ -94,10 +94,10 @@ describe("amélioration", () => {
 
   it("augmente la capacité et le coût par jour", () => {
     expect([0, 1, 2, 3].map((level) => statsOf("lazyRiver", level))).toEqual([
-      { capacity: 11, dailyCostCents: 2_160 },
-      { capacity: 16, dailyCostCents: 2_700 },
-      { capacity: 21, dailyCostCents: 3_240 },
-      { capacity: 26, dailyCostCents: 3_780 },
+      { capacity: 11, dailyCostCents: 1_080 },
+      { capacity: 16, dailyCostCents: 1_350 },
+      { capacity: 21, dailyCostCents: 1_620 },
+      { capacity: 26, dailyCostCents: 1_890 },
     ]);
   });
 
@@ -179,7 +179,7 @@ describe("journée", () => {
     expect(cash()).toBe(0);
     session.advance(500_000);
     expect(cash()).toBe(0);
-    expect(events.at(-1)).toMatchObject({ type: "dayEnded", report: { day: 1, dailyCostCents: 0, fullCostCents: 576 } });
+    expect(events.at(-1)).toMatchObject({ type: "dayEnded", report: { day: 1, dailyCostCents: 0, fullCostCents: 288 } });
   });
 
   it("permet d'acheter pendant la pause", () => {

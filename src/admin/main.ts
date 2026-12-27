@@ -156,6 +156,7 @@ function render(): void {
   renderGoals();
   renderStaff();
   renderPark();
+  renderAffordable();
   renderOccupancy();
   renderPlaces();
   renderVisitors();
@@ -243,6 +244,7 @@ function button(key: string, text: string, purpose: string, onClick: () => void)
   node.dataset.key = key;
   node.textContent = text;
   node.title = purpose;
+  node.dataset.purpose = purpose;
   node.setAttribute("aria-label", `${purpose}, ${text}`);
   node.addEventListener("click", onClick);
   return node;
@@ -490,6 +492,23 @@ function renderConditions(): void {
   el("closed-places").classList.toggle("down", closed.length > 0);
   const names = closed.map(({ id, model }) => `${models[model]} n° ${id}`).join(", ");
   setText("closed-places", names ? `Fermé : ${names}` : "Rien de fermé");
+}
+
+/** Un achat ou une amélioration trop cher est grisé. Au survol, le bouton dit ce qui manque. */
+function renderAffordable(): void {
+  const { buildings, finance } = session.state;
+  const prices: [string, number | null][] = [
+    ...[...ATTRACTIONS, ...SERVICES].map((model): [string, number] => [`build-${model}`, priceOf(model)]),
+    ...buildings.map(({ id, model, level }): [string, number | null] => [`upgrade-${id}`, upgradePriceOf(model, level)]),
+  ];
+  for (const [key, price] of prices) {
+    const node = document.querySelector<HTMLButtonElement>(`[data-key="${key}"]`);
+    if (!node || price === null) continue;
+    const missing = price - finance.cashCents;
+    const title = `${node.dataset.purpose}${missing > 0 ? `. Il manque ${formatMoney(missing)}` : ""}`;
+    if (node.disabled !== missing > 0) node.disabled = missing > 0;
+    if (node.title !== title) node.title = title;
+  }
 }
 
 function renderOccupancy(): void {

@@ -15,10 +15,10 @@ function openPark() {
 }
 
 describe("nouvelle partie", () => {
-  it("commence au jour 1, parc fermé, avec 50 000 € et une entrée à 20 €", () => {
+  it("commence au jour 1, parc fermé, avec 20 000 € et une entrée à 20 €", () => {
     const { clock, finance } = GameSession.create(42, "easy").state;
     expect(clock).toEqual({ day: 1, tick: 0, phase: "preparation", speed: 1 });
-    expect(finance).toEqual({ cashCents: 5_000_000, entryPriceCents: 2_000, snackPriceCents: 500 });
+    expect(finance).toEqual({ cashCents: 2_000_000, entryPriceCents: 2_000, snackPriceCents: 500 });
   });
 
   it.each([-1, 1.5, NaN, 2 ** 32])("refuse la graine %s", (seed) => {

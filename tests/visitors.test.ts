@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ATTRACTIONS, statsOf, type ModelId } from "../src/core/catalog.ts";
+import { ATTRACTIONS, priceOf, statsOf, visitorsOf, type ModelId } from "../src/core/catalog.ts";
 import type { DayReport } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
 import type { GameState } from "../src/core/state.ts";
@@ -36,12 +36,17 @@ function edit(session: GameSession, change: (state: GameState) => void): GameSes
 }
 
 describe("arrivées", () => {
-  it("dépendent de la variété des attractions, pas de leur nombre", () => {
+  it("dépendent des attractions, et un double n'attire personne de plus", () => {
     expect(expectedVisitors(park([]).state)).toBe(0);
     expect(expectedVisitors(park(["toilets"]).state)).toBe(0);
-    expect(expectedVisitors(park(["paddlingPool"]).state)).toBe(42);
-    expect(expectedVisitors(park(["paddlingPool", "paddlingPool"]).state)).toBe(42);
-    expect(expectedVisitors(park(["paddlingPool", "wavePool"]).state)).toBe(91);
+    expect(expectedVisitors(park(["paddlingPool"]).state)).toBe(39);
+    expect(expectedVisitors(park(["paddlingPool", "paddlingPool"]).state)).toBe(39);
+    expect(expectedVisitors(park(["paddlingPool", "wavePool"]).state)).toBe(112);
+  });
+
+  it("sont plus nombreuses pour une attraction plus chère, à niveau égal", () => {
+    const byPrice = [...ATTRACTIONS].sort((a, b) => priceOf(a) - priceOf(b)).map((model) => visitorsOf(model, 1));
+    expect(byPrice).toEqual([...new Set(byPrice)].sort((a, b) => a - b));
   });
 
   it("montent avec le niveau des attractions, pas avec celui des services", () => {
@@ -51,14 +56,14 @@ describe("arrivées", () => {
       session.dispatch({ type: "upgrade", building: id });
       return expectedVisitors(session.state);
     };
-    expect(upgrade("toilets")).toBe(91);
-    expect(["paddlingPool", "wavePool", "wavePool", "wavePool"].map((model) => upgrade(model as ModelId))).toEqual([111, 130, 150, 169]);
+    expect(upgrade("toilets")).toBe(112);
+    expect(["paddlingPool", "wavePool", "wavePool", "wavePool"].map((model) => upgrade(model as ModelId))).toEqual([129, 160, 192, 223]);
   });
 
   it("un double compte avec son meilleur niveau", () => {
     const session = park(["paddlingPool", "paddlingPool"]);
     session.dispatch({ type: "upgrade", building: session.state.buildings.at(-1)!.id });
-    expect(expectedVisitors(session.state)).toBe(60);
+    expect(expectedVisitors(session.state)).toBe(55);
   });
 
   it("montent toujours à l'achat d'une attraction différente, même à côté d'attractions au maximum", () => {
@@ -81,14 +86,14 @@ describe("arrivées", () => {
       session.dispatch({ type: "setPrice", item: "entry", cents });
       return expectedVisitors(session.state);
     };
-    expect([0, 2_000, 4_000, 6_000, 9_000].map(at)).toEqual([63, 42, 21, 0, 0]);
+    expect([0, 2_000, 4_000, 6_000, 9_000].map(at)).toEqual([58, 39, 19, 0, 0]);
   });
 
   it("restent proches du nombre attendu", () => {
     for (const seed of [1, 2, 3]) {
       const { visitors } = playDay(park(COMFORT, seed));
-      expect(visitors).toBeGreaterThan(90);
-      expect(visitors).toBeLessThan(170);
+      expect(visitors).toBeGreaterThan(65);
+      expect(visitors).toBeLessThan(105);
     }
   });
 

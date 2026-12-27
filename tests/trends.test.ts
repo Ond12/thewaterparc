@@ -21,7 +21,7 @@ it("compare le jour à la veille, et la note seulement après un premier départ
   const first = session.state.today;
   session.dispatch({ type: "startDay" });
   expect(session.state.yesterday).toEqual(first);
-  expect(trendsOf(session.state).visitors).toEqual({ today: 91, yesterday: first.arrivals });
+  expect(trendsOf(session.state).visitors).toEqual({ today: 75, yesterday: first.arrivals });
   expect(trendsOf(session.state).rating).toBeNull();
   session.admin({ type: "finishDay" });
   const { today } = session.state;

@@ -1,5 +1,6 @@
 import {
   ATTRACTIONS,
+  isAttraction,
   MAX_LEVEL,
   MIN_LEVEL,
   NEEDS,
@@ -8,6 +9,7 @@ import {
   SERVICES,
   statsOf,
   upgradePriceOf,
+  visitorsOf,
   type ModelId,
 } from "../core/catalog.ts";
 import { dailyCostOf, DIFFICULTIES, type Difficulty } from "../core/difficulty.ts";
@@ -20,11 +22,12 @@ import { COMPLAINTS, TICKS_PER_DAY, VARIABLES, type Speed, type Variable } from 
 import { averageRatingOf, incomeOf, resultOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
 import { dailyCostsOf } from "../core/systems/finance.ts";
 import { trendsOf, type Trend } from "../core/trends.ts";
-import { ENTRY_PRICE_LIMIT_CENTS, expectedVisitors } from "../core/systems/visitors.ts";
+import { attendanceOf, ENTRY_PRICE_LIMIT_CENTS, expectedVisitors } from "../core/systems/visitors.ts";
 import {
   complaints,
   describeActivity,
   describeEvent,
+  describeReputation,
   difficulties,
   formatEuros,
   formatMoneyShort as formatMoney,
@@ -166,7 +169,7 @@ const cashLeft = () => `Trésorerie : ${formatMoney(session.state.finance.cashCe
 function fillShop(id: string, list: readonly ModelId[]): void {
   el(id).replaceChildren(
     ...list.map((model) =>
-      itemRow(models[model], describeStats(model, MIN_LEVEL), [
+      itemRow(models[model], describeStats(model, MIN_LEVEL) + (isAttraction(model) ? ` · attire ${Math.round(visitorsOf(model, MIN_LEVEL))}` : ""), [
         button(`build-${model}`, formatMoney(priceOf(model)), `Acheter : ${models[model]}`, () =>
           report(session.dispatch({ type: "build", model }), `${models[model]} : achat fait. ${cashLeft()}`),
         ),
@@ -201,10 +204,10 @@ function renderShop(): void {
 }
 
 function renderParameters(): void {
-  const { buildings, difficulty, finance, variables: switches } = session.state;
+  const { buildings, difficulty, finance, history, variables: switches } = session.state;
   const panel = el("panel-parameters");
   if (panel.hidden) return;
-  const signature = JSON.stringify([buildings, difficulty, finance.entryPriceCents, switches.price]);
+  const signature = JSON.stringify([buildings, difficulty, finance.entryPriceCents, switches.price, switches.reputation, history.length, gameNumber]);
   if (signature === shownParameters) return;
   shownParameters = signature;
   panel.replaceChildren(...parameterSections(session.state));
@@ -422,6 +425,7 @@ function renderVariables(): void {
     queues: `${summary?.queueing ?? 0} en file`,
     walking: `${summary?.walking ?? 0} en marche`,
     price: `${expectedVisitors(state)} attendus`,
+    reputation: describeReputation(attendanceOf(state)),
   };
   for (const key of VARIABLES) {
     const average = averages[key];

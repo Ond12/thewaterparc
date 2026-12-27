@@ -2,6 +2,7 @@
   "paddlingPool": {
     "priceCents": 400000,
     "dailyCostCents": 10000,
+    "visitors": 55,
     "capacity": 13,
     "useTicks": 80,
     "relief": {
@@ -11,6 +12,7 @@
   "straightSlide": {
     "priceCents": 800000,
     "dailyCostCents": 20000,
+    "visitors": 65,
     "capacity": 9,
     "useTicks": 50,
     "relief": {
@@ -20,6 +22,7 @@
   "lazyRiver": {
     "priceCents": 1500000,
     "dailyCostCents": 30000,
+    "visitors": 80,
     "capacity": 32,
     "useTicks": 120,
     "relief": {
@@ -30,6 +33,7 @@
   "tubeSlide": {
     "priceCents": 1800000,
     "dailyCostCents": 40000,
+    "visitors": 95,
     "capacity": 15,
     "useTicks": 80,
     "relief": {
@@ -39,6 +43,7 @@
   "wavePool": {
     "priceCents": 2500000,
     "dailyCostCents": 60000,
+    "visitors": 105,
     "capacity": 50,
     "useTicks": 120,
     "relief": {

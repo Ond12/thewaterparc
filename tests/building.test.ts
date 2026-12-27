@@ -3,7 +3,7 @@ import { ATTRACTIONS, SERVICES, statsOf, type ModelId } from "../src/core/catalo
 import type { GameEvent } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
 
-const START = 5_000_000;
+const START = 2_000_000;
 
 function start() {
   const session = GameSession.create(1, "easy");

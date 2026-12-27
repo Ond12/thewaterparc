@@ -55,6 +55,10 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
     current = { ...current, version: 9, today: withPlaces(current.today), yesterday: withPlaces(current.yesterday) };
   }
   if (current.version === 9) current = { ...current, version: 10, history: recordsBefore(current) };
+  if (current.version === 10) {
+    const { variables } = current;
+    current = { ...current, version: 11, variables: isRecord(variables) ? { ...variables, reputation: true } : variables };
+  }
   return current;
 }
 

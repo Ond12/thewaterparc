@@ -1,5 +1,6 @@
 import {
   ATTRACTIONS,
+  isAttraction,
   MAX_LEVEL,
   MIN_LEVEL,
   NEEDS,
@@ -8,6 +9,7 @@ import {
   SERVICES,
   statsOf,
   upgradePriceOf,
+  visitorsOf,
   type ModelId,
 } from "../core/catalog.ts";
 import { dailyCostOf, type Difficulty } from "../core/difficulty.ts";
@@ -183,7 +185,8 @@ export class TestConsole {
 
   #stats(model: ModelId, level: number): string {
     const dailyCost = dailyCostOf(this.#session.state.difficulty, model, level);
-    return `${statsOf(model, level).capacity} places · ${formatMoney(dailyCost)} par jour`;
+    const attracted = isAttraction(model) ? ` · attire ${Math.round(visitorsOf(model, level))} visiteurs` : "";
+    return `${statsOf(model, level).capacity} places · ${formatMoney(dailyCost)} par jour${attracted}`;
   }
 
   #park(): string {

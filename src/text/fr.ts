@@ -130,6 +130,7 @@ export const variables: Record<Variable, { name: string; whenOff: string }> = {
   queues: { name: "Files d'attente", whenOff: "Tout le monde entre aussitôt, même au-delà des places." },
   walking: { name: "Temps de marche", whenOff: "Les visiteurs vont d'un lieu à l'autre sans délai." },
   price: { name: "Sensibilité au prix", whenOff: "Les prix de l'entrée et du snack ne font fuir personne." },
+  reputation: { name: "Effet de la note", whenOff: "La note du parc ne change plus le nombre de visiteurs." },
 };
 
 /** Ce que fait un visiteur, avec le nom du lieu quand il y en a un. */
@@ -161,6 +162,13 @@ export const complaints: Record<Complaint, string> = {
 
 export const formatRating = (rating: number | null): string =>
   rating === null ? "aucune note" : `${rating.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} sur 5`;
+
+/** Effet de la note des derniers jours sur la fréquentation, en pourcentage. */
+export function describeReputation({ rating, reputationFactor }: { rating: number | null; reputationFactor: number }): string {
+  if (rating === null) return "pas encore de note";
+  const change = Math.round((reputationFactor - 1) * 100);
+  return `${change > 0 ? "+" : change < 0 ? "−" : ""}${Math.abs(change)} % de visiteurs`;
+}
 
 function describeReport(report: DayReport): string {
   const parts = [

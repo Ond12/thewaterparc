@@ -10,6 +10,8 @@ type Model = {
   priceCents: number;
   dailyCostCents: number;
   capacity: number;
+  /** Visiteurs attirés par jour au niveau de référence. Un service n'attire personne. */
+  visitors?: number;
   /** Durée d'une utilisation, en tours. */
   useTicks: number;
   /** De combien chaque besoin baisse après une utilisation. */
@@ -57,8 +59,9 @@ export function statsOf(model: ModelId, level: number): { capacity: number; dail
   };
 }
 
-/** Part des visiteurs qu'une attraction de ce niveau fait venir, 1 au niveau de référence. */
-export const attractivenessOf = (level: number): number => rates(level).visitorsPercent / 100;
+/** Visiteurs attirés par jour, avant les effets du prix, de la note et de la difficulté. */
+export const visitorsOf = (model: ModelId, level: number): number =>
+  ((models[model].visitors ?? 0) * rates(level).visitorsPercent) / 100;
 
 /** Prix pour passer de ce niveau au suivant, ou null au niveau maximum. */
 export function upgradePriceOf(model: ModelId, level: number): number | null {

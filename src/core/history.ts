@@ -38,6 +38,13 @@ export type Period = {
   rating: number | null;
 };
 
+/** Note moyenne : un jour chargé pèse plus qu'un jour calme. Null si personne n'a noté. */
+export function averageOf(days: History): number | null {
+  const rated = days.flatMap(({ rating, visitors: weight }) => (rating === null || !weight ? [] : [{ rating, weight }]));
+  if (rated.length === 0) return null;
+  return sum(rated.map(({ rating, weight }) => rating * weight)) / sum(rated.map(({ weight }) => weight));
+}
+
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 const resultsOf = (days: History) => days.map(({ resultCents }) => resultCents).filter((result) => result !== null);
 
@@ -51,8 +58,6 @@ export function lastPeriods(history: History, unit: PeriodUnit, count: number): 
     const days = history.slice(start, start + size);
     const results = resultsOf(days);
     const visitors = days.map((day) => day.visitors).filter((value) => value !== null);
-    // Un jour chargé pèse plus qu'un jour calme.
-    const rated = days.flatMap(({ rating, visitors: weight }) => (rating === null || !weight ? [] : [{ rating, weight }]));
     return {
       number: first + i + 1,
       firstDay: start + 1,
@@ -60,10 +65,7 @@ export function lastPeriods(history: History, unit: PeriodUnit, count: number): 
       knownDays: results.length,
       resultCents: results.length === 0 ? null : sum(results),
       visitorsPerDay: visitors.length === 0 ? null : sum(visitors) / visitors.length,
-      rating:
-        rated.length === 0
-          ? null
-          : sum(rated.map(({ rating, weight }) => rating * weight)) / sum(rated.map(({ weight }) => weight)),
+      rating: averageOf(days),
     };
   });
 }

@@ -68,7 +68,7 @@ describe("sauvegarde", () => {
     const old =
       '{"version":1,"seed":1,"rng":1,"clock":{"day":2,"tick":64,"phase":"open","speed":4},"finance":{"cashCents":-50000,"entryPriceCents":2550}}';
     const { state } = GameSession.load(old);
-    expect(state).toMatchObject({ version: 10, difficulty: "normal", buildings: [], nextBuildingId: 1, visitors: [] });
+    expect(state).toMatchObject({ version: 11, difficulty: "normal", buildings: [], nextBuildingId: 1, visitors: [] });
     expect(state.clock.day).toBe(2);
     expect(state.finance).toEqual({ cashCents: -50_000, entryPriceCents: 2_550, snackPriceCents: 500 });
   });
@@ -87,6 +87,14 @@ describe("sauvegarde", () => {
     const { state } = GameSession.load(JSON.stringify({ ...old, version: 3 }));
     expect(state.variables).toEqual(variables);
     expect(state.visitors).toEqual(old.visitors);
+  });
+
+  it("reprend une partie de la version 10 avec l'effet de la note activé et les autres réglages gardés", () => {
+    const { state } = midDay();
+    const { reputation: _, ...variables } = { ...state.variables, queues: false };
+    const loaded = GameSession.load(JSON.stringify({ ...state, version: 10, variables }));
+    expect(loaded.state.variables).toEqual({ ...variables, reputation: true });
+    expect(problemOf(JSON.stringify({ ...state, version: 10, variables: null }))).toBe("invalid");
   });
 
   it("refuse des visiteurs abîmés", () => {

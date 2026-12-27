@@ -101,10 +101,21 @@ it("prix coupé : ni l'entrée ni le snack ne font fuir", () => {
   session.dispatch({ type: "setPrice", item: "snack", cents: 100_000 });
   expect(expectedVisitors(session.state)).toBe(0);
   set(session, "price", false);
-  expect(expectedVisitors(session.state)).toBe(210);
+  expect(expectedVisitors(session.state)).toBe(242);
   session.admin({ type: "finishDay" });
   expect(session.state.today.snackIncomeCents).toBeGreaterThan(0);
   expect(session.state.today.complaints.snackPrice).toBe(0);
+});
+
+it("effet de la note coupé : la fréquentation ne suit plus la note", () => {
+  const session = openPark();
+  session.admin({ type: "finishDay" });
+  set(session, "reputation", false);
+  const neutral = expectedVisitors(session.state);
+  set(session, "reputation", true);
+  const { departures, ratingSum } = session.state.today;
+  expect(Math.sign(expectedVisitors(session.state) - neutral)).toBe(Math.sign(ratingSum / departures - 3.5));
+  expect(neutral).toBe(242);
 });
 
 it("tout couper laisse la journée se terminer, et le réglage est sauvegardé", () => {

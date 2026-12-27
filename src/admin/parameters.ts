@@ -1,8 +1,9 @@
 import thresholds from "../catalog/analysis.json" with { type: "json" };
 import balance from "../catalog/balance.json" with { type: "json" };
 import settings from "../catalog/visitors.json" with { type: "json" };
-import { ATTRACTIONS, MIN_LEVEL, NEEDS, priceOf, reliefOf, SERVICES, statsOf, useTicksOf, type ModelId } from "../core/catalog.ts";
+import { ATTRACTIONS, MIN_LEVEL, NEEDS, priceOf, reliefOf, SERVICES, statsOf, useTicksOf, visitorsOf, type ModelId } from "../core/catalog.ts";
 import { dailyCostOf, DIFFICULTIES, factorsOf } from "../core/difficulty.ts";
+import { reputationFactorOf } from "../core/reputation.ts";
 import { TICK_MS, type DeepReadonly, type GameState } from "../core/state.ts";
 import { dailyCostsOf } from "../core/systems/finance.ts";
 import { attendanceOf } from "../core/systems/visitors.ts";
@@ -44,22 +45,28 @@ function table(title: string, head: string[], rows: Row[], note?: string): HTMLE
 }
 
 function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
-  const { variety, byVariety, levelFactor, priceFactor, difficultyFactor, expected } = attendanceOf(state);
+  const { attracted, base, priceFactor, rating, reputationFactor, difficultyFactor, expected } = attendanceOf(state);
   const { entryPriceCents } = state.finance;
   const income = expected * entryPriceCents;
   const costs = dailyCostsOf(state);
   const priceDetail = state.variables.price
     ? `${number(settings.freeEntryFactor)} × (1 − ${formatMoney(entryPriceCents)} ÷ ${formatMoney(settings.entryPriceLimitCents)})`
     : "sensibilité au prix coupée";
+  const { neutralRating, perStar, days } = settings.reputation;
+  const ratingDetail = !state.variables.reputation
+    ? "effet de la note coupé"
+    : rating === null
+      ? "pas encore de note"
+      : `1 + (${number(rating)} − ${number(neutralRating)}) × ${number(perStar)}, note des ${days} derniers jours`;
   return table(
     "Calcul de votre parc",
     ["Étape", "Calcul", "Résultat"],
     [
-      ["Visiteurs de base", `attractions différentes : ${variety}`, number(byVariety)],
-      ["Effet des niveaux", "moyenne de vos attractions", `× ${number(levelFactor)}`],
+      ["Visiteurs attirés", attracted.map(({ model, visitors }) => `${models[model]} ${number(visitors)}`).join(" + ") || "aucune attraction", number(base)],
       ["Effet du prix", priceDetail, `× ${number(priceFactor)}`],
+      ["Effet de la note", ratingDetail, `× ${number(reputationFactor)}`],
       ["Effet de la difficulté", difficulties[state.difficulty], `× ${number(difficultyFactor)}`],
-      ["Visiteurs attendus", `${number(byVariety)} × ${number(levelFactor)} × ${number(priceFactor)} × ${number(difficultyFactor)}`, number(expected)],
+      ["Visiteurs attendus", `${number(base)} × ${number(priceFactor)} × ${number(reputationFactor)} × ${number(difficultyFactor)}`, number(expected)],
       ["Entrées prévues", `${number(expected)} × ${formatMoney(entryPriceCents)}`, formatMoney(income)],
       ["Coûts du jour", `coûts du parc × ${number(factorsOf(state.difficulty).dailyCosts)}`, `− ${formatMoney(costs)}`],
       ["Résultat prévu", "par jour, sans compter le snack", formatMoney(income - costs)],
@@ -118,10 +125,16 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
       `100 % = prix d'une installation de niveau 1, achat et première amélioration compris. La vente rend ${balance.resalePercent} % de tout ce qui a été dépensé pour l'élément.`,
     ),
     table(
-      "Visiteurs de base",
-      ["Attractions différentes", "Visiteurs par jour"],
-      settings.expectedByVariety.map((count, variety) => [String(variety), String(count)]),
+      "Visiteurs attirés par jour",
+      ["Attraction", ...balance.levels.map((_, level) => `Niv. ${level}`)],
+      ATTRACTIONS.map((model) => [models[model], ...balance.levels.map((_, level) => number(visitorsOf(model, level)))]),
       "Deux fois la même attraction ne compte qu'une fois, avec son meilleur niveau. Le niveau des services ne change pas la fréquentation.",
+    ),
+    table(
+      "Effet de la note sur la fréquentation",
+      ["Note sur 5", "Visiteurs"],
+      [1, 2, 3, settings.reputation.neutralRating, 4, 5].map((rating) => [number(rating), `× ${number(reputationFactorOf(rating))}`]),
+      `Moyenne des ${settings.reputation.days} derniers jours avec des visiteurs. Sans note, il n'y a pas d'effet.`,
     ),
     table(
       "Besoins, de 0 à 100",

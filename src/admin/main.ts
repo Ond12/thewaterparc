@@ -13,18 +13,17 @@ import type { Result } from "../core/commands.ts";
 import { isSeed } from "../core/lib/random.ts";
 import { SaveError } from "../core/save.ts";
 import { GameSession } from "../core/session.ts";
-import { COMPLAINTS, TICKS_PER_DAY, VARIABLES, type Speed } from "../core/state.ts";
+import { COMPLAINTS, TICKS_PER_DAY, VARIABLES, type Speed, type Variable } from "../core/state.ts";
 import { averageRatingOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
 import { ENTRY_PRICE_LIMIT_CENTS, expectedVisitors } from "../core/systems/visitors.ts";
 import {
   complaints,
   describeActivity,
   describeEvent,
-  formatMoney,
+  formatMoneyShort as formatMoney,
   formatRating,
   formatTicks,
   models,
-  needs,
   parseMoney,
   phases,
   refusals,
@@ -60,7 +59,7 @@ function render(): void {
   setText("phase", clock.phase === "open" && clock.speed === 0 ? "En pause" : phases[clock.phase]);
   setText("cash", formatMoney(finance.cashCents));
   setText("price", formatMoney(finance.entryPriceCents));
-  setText("clock", `${formatTicks(clock.tick)} sur ${formatTicks(TICKS_PER_DAY)}`);
+  setText("clock", `${formatTicks(clock.tick)} / ${formatTicks(TICKS_PER_DAY)}`);
   el<HTMLProgressElement>("progress").value = clock.tick / TICKS_PER_DAY;
 
   const start = el<HTMLButtonElement>("start");
@@ -82,13 +81,15 @@ function render(): void {
 
 const describeStats = (model: ModelId, level: number) => {
   const { capacity, dailyCostCents } = statsOf(model, level);
-  return `${capacity} places, ${formatMoney(dailyCostCents)} par jour`;
+  return `${capacity} places · ${formatMoney(dailyCostCents)}/j`;
 };
 
-function button(key: string, text: string, onClick: () => void): HTMLButtonElement {
+function button(key: string, text: string, purpose: string, onClick: () => void): HTMLButtonElement {
   const node = document.createElement("button");
   node.dataset.key = key;
   node.textContent = text;
+  node.title = purpose;
+  node.setAttribute("aria-label", `${purpose}, ${text}`);
   node.addEventListener("click", onClick);
   return node;
 }
@@ -114,7 +115,7 @@ function fillShop(id: string, list: readonly ModelId[]): void {
   el(id).append(
     ...list.map((model) =>
       itemRow(models[model], describeStats(model, 1), [
-        button(`build-${model}`, `Acheter ${formatMoney(priceOf(model))}`, () =>
+        button(`build-${model}`, formatMoney(priceOf(model)), `Acheter : ${models[model]}`, () =>
           report(session.dispatch({ type: "build", model }), `${models[model]} : achat fait. ${cashLeft()}`),
         ),
       ]),
@@ -135,20 +136,18 @@ function renderPark(): void {
   const rows = buildings.map(({ id, model, level }) => {
     const stats = statsOf(model, level);
     dailyCost += stats.dailyCostCents;
-    const title = `${models[model]} n° ${id}, niveau ${level} sur ${MAX_LEVEL}`;
+    const title = `${models[model]} n° ${id} · niv. ${level}/${MAX_LEVEL}`;
     const price = upgradePriceOf(model, level);
     const buttons = [
-      button(`sell-${id}`, `Vendre ${formatMoney(resaleValueOf(model, level))}`, () =>
+      button(`sell-${id}`, `Vendre ${formatMoney(resaleValueOf(model, level))}`, `Vendre ${models[model]} n° ${id}`, () =>
         report(session.dispatch({ type: "sell", building: id }), `${models[model]} n° ${id} : vente faite. ${cashLeft()}`),
       ),
     ];
-    let details = describeStats(model, level);
-    if (price === null) {
-      details += ". Niveau maximum.";
-    } else {
-      details += `. Au niveau ${level + 1} : ${describeStats(model, level + 1)}.`;
+    let details = "Niveau maximum";
+    if (price !== null) {
+      details = `Niv. ${level + 1} : ${describeStats(model, level + 1)}`;
       buttons.unshift(
-        button(`upgrade-${id}`, `Améliorer ${formatMoney(price)}`, () =>
+        button(`upgrade-${id}`, `Améliorer ${formatMoney(price)}`, `Améliorer ${models[model]} n° ${id}`, () =>
           report(
             session.dispatch({ type: "upgrade", building: id }),
             `${models[model]} n° ${id} : niveau ${level + 1}. ${cashLeft()}`,
@@ -159,7 +158,7 @@ function renderPark(): void {
     const row = itemRow(title, details, buttons);
     const live = document.createElement("span");
     live.id = `occupancy-${id}`;
-    row.firstElementChild?.append(live);
+    row.querySelector("strong")?.after(live);
     return row;
   });
 
@@ -174,44 +173,13 @@ function renderOccupancy(): void {
   const occupancy = occupancyOf(session.state);
   for (const { id, model, level } of session.state.buildings) {
     const { using, queue } = occupancy.get(id) ?? { using: 0, queue: [] };
-    setText(`occupancy-${id}`, `${using} sur ${statsOf(model, level).capacity} places prises, ${queue.length} en file`);
+    const { capacity, dailyCostCents } = statsOf(model, level);
+    setText(`occupancy-${id}`, `${using}/${capacity} places · ${queue.length} en file · ${formatMoney(dailyCostCents)}/j`);
   }
 }
 
-function prepareVariables(): void {
-  el("variables").append(
-    ...VARIABLES.map((key) => {
-      const label = document.createElement("label");
-      const input = document.createElement("input");
-      const words = document.createElement("div");
-      const name = document.createElement("strong");
-      const effect = document.createElement("span");
-      input.type = "checkbox";
-      input.setAttribute("role", "switch");
-      input.id = `variable-${key}`;
-      name.textContent = variables[key].name;
-      effect.id = `variable-text-${key}`;
-      input.addEventListener("change", () => {
-        const on = input.checked;
-        report(
-          session.admin({ type: "setVariable", variable: key, on }),
-          `${variables[key].name} : ${on ? "activé" : "désactivé"}.`,
-        );
-      });
-      words.append(name, effect);
-      label.append(input, words);
-      return label;
-    }),
-  );
-  el("variables-all").addEventListener("click", () => {
-    for (const variable of VARIABLES) session.admin({ type: "setVariable", variable, on: true });
-    report({ ok: true }, "Toutes les variables sont activées.");
-  });
-}
-
 const SAMPLE_SIZE = 8;
-const DAY_FIGURES = ["Attendus sur la journée", "Arrivés", "Partis", "En marche", "En file", "En activité", "Note du jour", "Recettes du jour"];
-const GAUGES = ["Satisfaction", ...NEEDS.map((need) => needs[need])];
+const DAY_FIGURES = ["Attendus", "Arrivés", "Partis", "En activité", "Note", "Recettes"];
 
 /** Les cases sont créées une fois, puis seul leur texte change. */
 function prepareVisitors(): void {
@@ -224,22 +192,6 @@ function prepareVisitors(): void {
       value.id = `figure-${i}`;
       box.append(name, value);
       return box;
-    }),
-  );
-  el("gauges").append(
-    ...GAUGES.map((label, i) => {
-      const row = document.createElement("div");
-      const name = document.createElement("span");
-      const bar = document.createElement("progress");
-      const value = document.createElement("span");
-      row.className = "gauge";
-      name.textContent = label;
-      bar.id = `gauge-${i}`;
-      bar.max = 100;
-      bar.setAttribute("aria-label", label);
-      value.id = `gauge-text-${i}`;
-      row.append(name, bar, value);
-      return row;
     }),
   );
   el("complaints").append(
@@ -259,11 +211,69 @@ function prepareVisitors(): void {
   );
 }
 
+/** Satisfaction et besoins ont une barre. Les autres variables montrent un chiffre du moment. */
+const hasGauge = (key: Variable) => key === "satisfaction" || (NEEDS as readonly Variable[]).includes(key);
+
+function prepareVariables(): void {
+  el("variables").append(
+    ...VARIABLES.map((key) => {
+      const row = document.createElement("label");
+      const name = document.createElement("span");
+      const input = document.createElement("input");
+      const live = document.createElement("span");
+      row.className = "variable";
+      row.id = `variable-row-${key}`;
+      row.title = `Désactivé : ${variables[key].whenOff}`;
+      name.textContent = variables[key].name;
+      live.id = `variable-live-${key}`;
+      live.className = hasGauge(key) ? "value" : "live";
+      input.type = "checkbox";
+      input.setAttribute("role", "switch");
+      input.setAttribute("aria-label", variables[key].name);
+      input.id = `variable-${key}`;
+      input.addEventListener("change", () => {
+        const on = input.checked;
+        report(
+          session.admin({ type: "setVariable", variable: key, on }),
+          `${variables[key].name} : ${on ? "activé." : `désactivé. ${variables[key].whenOff}`}`,
+        );
+      });
+      row.append(name);
+      if (hasGauge(key)) {
+        const bar = document.createElement("progress");
+        bar.id = `variable-bar-${key}`;
+        bar.max = 100;
+        bar.setAttribute("aria-label", `${variables[key].name}, moyenne sur 100`);
+        row.append(bar);
+      }
+      row.append(live, input);
+      return row;
+    }),
+  );
+  el("variables-all").addEventListener("click", () => {
+    for (const variable of VARIABLES) session.admin({ type: "setVariable", variable, on: true });
+    report({ ok: true }, "Toutes les variables sont activées.");
+  });
+}
+
 function renderVariables(): void {
-  const { variables: switches } = session.state;
+  const { state } = session;
+  const { variables: switches } = state;
+  const summary = summarizeVisitors(state);
+  const averages: Partial<Record<Variable, number>> = summary
+    ? { satisfaction: summary.satisfaction, ...summary.needs }
+    : {};
+  const live: Partial<Record<Variable, string>> = {
+    queues: `${summary?.queueing ?? 0} en file`,
+    walking: `${summary?.walking ?? 0} en marche`,
+    price: `${expectedVisitors(state)} attendus`,
+  };
   for (const key of VARIABLES) {
+    const average = averages[key];
     el<HTMLInputElement>(`variable-${key}`).checked = switches[key];
-    setText(`variable-text-${key}`, switches[key] ? "Activé" : `Désactivé. ${variables[key].whenOff}`);
+    el(`variable-row-${key}`).classList.toggle("off", !switches[key]);
+    if (hasGauge(key)) el<HTMLProgressElement>(`variable-bar-${key}`).value = average ?? 0;
+    setText(`variable-live-${key}`, live[key] ?? (average === undefined ? "–" : String(Math.round(average))));
   }
   el<HTMLButtonElement>("variables-all").disabled = VARIABLES.every((key) => switches[key]);
 }
@@ -276,20 +286,11 @@ function renderVisitors(): void {
     expectedVisitors(state),
     today.arrivals,
     today.departures,
-    summary?.walking ?? 0,
-    summary?.queueing ?? 0,
     summary?.using ?? 0,
-    formatRating(averageRatingOf(state)),
+    averageRatingOf(state) === null ? "–" : formatRating(averageRatingOf(state)),
     formatMoney(today.entryIncomeCents + today.snackIncomeCents),
   ];
   figures.forEach((value, i) => setText(`figure-${i}`, String(value)));
-
-  const levels = summary ? [summary.satisfaction, ...NEEDS.map((need) => summary.needs[need])] : [];
-  GAUGES.forEach((_, i) => {
-    const level = levels[i];
-    el<HTMLProgressElement>(`gauge-${i}`).value = level ?? 0;
-    setText(`gauge-text-${i}`, level === undefined ? "–" : String(Math.round(level)));
-  });
 
   for (const complaint of COMPLAINTS) {
     const count = today.complaints[complaint];

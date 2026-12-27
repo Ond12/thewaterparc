@@ -134,6 +134,14 @@ export function describeEvent(event: GameEvent): string {
 const euros = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
 export const formatMoney = (cents: number): string => euros.format(cents / 100);
 
+const shortEuros = new Intl.NumberFormat("fr-FR", {
+  style: "currency",
+  currency: "EUR",
+  trailingZeroDisplay: "stripIfInteger",
+});
+/** Sans centimes quand le montant est rond : « 4 000 € », mais « 25,50 € ». */
+export const formatMoneyShort = (cents: number): string => shortEuros.format(cents / 100);
+
 /** « 20 », « 20,5 » ou « 1 000.25 » en centimes, ou null si ce n'est pas un montant. */
 export function parseMoney(text: string): number | null {
   const clean = text.replace(/[\s€]/g, "").replace(",", ".");

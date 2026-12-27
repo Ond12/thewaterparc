@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Panneau admin du parc</title>
-<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y active ou désactive les variables des visiteurs, achète, améliore et vend des attractions et des services avec des boutons, lance les journées, observe les visiteurs, leurs files et leurs besoins, règle la vitesse, change le prix d'entrée et la trésorerie, sauvegarde et recharge la partie, et lit le journal et les données brutes. Bandeau turquoise avec le jour et l'horloge, puis des formulaires simples.">
+<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y active ou désactive les variables des visiteurs, achète, améliore et vend des attractions et des services avec des boutons, lance les journées, observe les visiteurs, leurs files et leurs besoins, règle la vitesse, change le prix d'entrée et la trésorerie, sauvegarde et recharge la partie, et lit le journal et les données brutes. Tableau de bord compact : bandeau turquoise avec le jour et l'horloge, puis colonnes serrées.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./style.css">
@@ -15,54 +15,54 @@
     <p class="day">Jour <span id="day"></span></p>
     <p><span class="label">Phase</span><strong id="phase"></strong></p>
     <p><span class="label">Trésorerie</span><strong id="cash"></strong></p>
-    <div class="price"><label class="label" for="price-slider">Prix d'entrée</label><strong id="price"></strong><input id="price-slider" type="range" min="0" step="0.5"></div>
     <p><span class="label">Coûts par jour</span><strong id="daily-cost"></strong></p>
-    <p><span class="label">Visiteurs présents</span><strong id="present"></strong></p>
+    <p><span class="label">Présents</span><strong id="present"></strong></p>
+    <div class="price"><label class="label" for="price-slider">Prix d'entrée</label><div><strong id="price"></strong><input id="price-slider" type="range" min="0" step="0.5"></div></div>
   </div>
-  <progress id="progress" value="0" aria-label="Avancement de la journée"></progress>
-  <p id="clock"></p>
-  <div class="row">
+  <div class="row controls">
     <button id="start" class="main"></button>
-    <button id="finish">Finir la journée d'un coup</button>
     <div class="speeds" role="group" aria-label="Vitesse">
       <button data-speed="0">Pause</button>
       <button data-speed="1">x1</button>
       <button data-speed="2">x2</button>
       <button data-speed="4">x4</button>
     </div>
+    <button id="finish">Finir la journée</button>
+    <div class="time"><progress id="progress" value="0" aria-label="Avancement de la journée"></progress><span id="clock"></span></div>
   </div>
 </header>
 
 <p id="message" role="status"></p>
 
 <main>
-  <section class="wide">
-    <h2>Visiteurs</h2>
-    <dl id="day-figures" class="figures small"></dl>
-    <div class="columns">
-      <div>
-        <h3>Moyennes des visiteurs présents, de 0 à 100</h3>
-        <div id="gauges"></div>
-        <p class="hint">Un besoin à 100 est urgent. La satisfaction, elle, doit rester haute : elle devient la note au départ.</p>
-      </div>
-      <div>
-        <h3>Plaintes des visiteurs partis aujourd'hui</h3>
-        <ul id="complaints" class="items"></ul>
-        <p id="complaints-empty" class="hint">Aucune plainte pour l'instant.</p>
-      </div>
-    </div>
-    <h3>Activer ou désactiver les variables des visiteurs</h3>
-    <div id="variables" class="switches"></div>
-    <div class="row"><button id="variables-all">Tout activer</button></div>
-    <p class="hint">L'effet est immédiat, même en pleine journée. Une nouvelle partie remet tout en marche.</p>
-    <h3>Les 8 plus anciens visiteurs présents</h3>
-    <div class="scroll"><table>
-      <thead><tr><th>N°</th><th>Activité</th><th>Satisfaction</th><th>Amusement</th><th>Faim</th><th>Repos</th><th>Hygiène</th></tr></thead>
-      <tbody id="sample"></tbody>
-    </table></div>
-    <p id="sample-empty" class="hint">Personne dans le parc. Les visiteurs arrivent quand le parc est ouvert et qu'il a au moins une attraction.</p>
+  <div class="col">
+  <section>
+    <h2>Visiteurs <button id="variables-all">Tout activer</button></h2>
+    <dl id="day-figures"></dl>
+    <div id="variables"></div>
+    <h3>Plaintes du jour</h3>
+    <ul id="complaints"></ul>
+    <p id="complaints-empty" class="hint">Aucune plainte pour l'instant.</p>
   </section>
 
+  <section>
+    <h2>Argent</h2>
+    <form id="price-form" class="line">
+      <label for="price-input">Entrée (€)</label>
+      <input id="price-input" inputmode="decimal" autocomplete="off" placeholder="25"><button>Appliquer</button>
+    </form>
+    <form id="snack-form" class="line">
+      <label for="snack-input">Snack (<span id="snack-price"></span>)</label>
+      <input id="snack-input" inputmode="decimal" autocomplete="off" placeholder="5"><button>Appliquer</button>
+    </form>
+    <form id="cash-form" class="line">
+      <label for="cash-input">Trésorerie (€)</label>
+      <input id="cash-input" autocomplete="off" placeholder="-500"><button>Appliquer</button>
+    </form>
+  </section>
+  </div>
+
+  <div class="col">
   <section>
     <h2>Acheter</h2>
     <h3>Attractions</h3>
@@ -72,46 +72,30 @@
   </section>
 
   <section>
+    <h2>Partie</h2>
+    <form id="new-form" class="line">
+      <label for="seed-input">Graine du hasard</label>
+      <input id="seed-input" inputmode="numeric" autocomplete="off" value="1"><button>Recommencer</button>
+    </form>
+    <p class="hint">Même graine et mêmes actions donnent la même partie. Recommencer remplace la partie en cours.</p>
+    <details>
+      <summary>Sauvegarder ou charger</summary>
+      <p class="hint">La partie est gardée automatiquement dans ce navigateur. Pour la conserver ailleurs, copiez le texte.</p>
+      <textarea id="save-text" rows="3" spellcheck="false" aria-label="Texte de la sauvegarde"></textarea>
+      <div class="row">
+        <button id="save">Sauvegarder ici</button>
+        <button id="copy">Copier</button>
+        <button id="load">Charger ce texte</button>
+      </div>
+    </details>
+  </section>
+  </div>
+
+  <div class="col last">
+  <section>
     <h2>Mon parc</h2>
     <ul id="park" class="items"></ul>
     <p id="park-empty" class="hint">Le parc est vide. Achetez d'abord des vestiaires : ils sont obligatoires pour ouvrir.</p>
-  </section>
-
-  <section>
-    <h2>Argent</h2>
-    <form id="price-form">
-      <label for="price-input">Nouveau prix d'entrée (€)</label>
-      <div class="row"><input id="price-input" inputmode="decimal" autocomplete="off" placeholder="25"><button>Appliquer</button></div>
-    </form>
-    <form id="snack-form">
-      <label for="snack-input">Nouveau prix du snack (€), actuellement <span id="snack-price"></span></label>
-      <div class="row"><input id="snack-input" inputmode="decimal" autocomplete="off" placeholder="5"><button>Appliquer</button></div>
-    </form>
-    <form id="cash-form">
-      <label for="cash-input">Fixer la trésorerie (€), pour les tests</label>
-      <div class="row"><input id="cash-input" autocomplete="off" placeholder="-500"><button>Appliquer</button></div>
-    </form>
-  </section>
-
-  <section>
-    <h2>Nouvelle partie</h2>
-    <form id="new-form">
-      <label for="seed-input">Graine du hasard</label>
-      <div class="row"><input id="seed-input" inputmode="numeric" autocomplete="off" value="1"><button>Recommencer</button></div>
-      <p class="hint">La même graine et les mêmes actions donnent toujours la même partie. La partie en cours est remplacée.</p>
-    </form>
-  </section>
-
-  <section>
-    <h2>Sauvegarde</h2>
-    <p class="hint">La partie est gardée automatiquement dans ce navigateur. Pour la conserver ailleurs, copiez le texte.</p>
-    <label for="save-text">Texte de la sauvegarde</label>
-    <textarea id="save-text" rows="5" spellcheck="false"></textarea>
-    <div class="row">
-      <button id="save">Sauvegarder ici</button>
-      <button id="copy">Copier</button>
-      <button id="load">Charger ce texte</button>
-    </div>
   </section>
 
   <section>
@@ -119,10 +103,18 @@
     <ol id="log" reversed></ol>
     <p id="log-empty" class="hint">Lancez une journée : les événements du parc apparaîtront ici.</p>
   </section>
+  </div>
 
   <section class="wide">
-    <h2>Données brutes</h2>
-    <details id="raw-details"><summary>Afficher toutes les données de la partie</summary><pre id="raw" tabindex="0"></pre></details>
+    <details id="sample-details">
+      <summary>Suivre les 8 plus anciens visiteurs présents</summary>
+      <div class="scroll"><table>
+        <thead><tr><th>N°</th><th>Activité</th><th>Satisfaction</th><th>Amusement</th><th>Faim</th><th>Repos</th><th>Hygiène</th></tr></thead>
+        <tbody id="sample"></tbody>
+      </table></div>
+      <p id="sample-empty" class="hint">Personne dans le parc. Les visiteurs arrivent quand le parc est ouvert et qu'il a au moins une attraction.</p>
+    </details>
+    <details id="raw-details"><summary>Données brutes de la partie</summary><pre id="raw" tabindex="0"></pre></details>
   </section>
 </main>
 <script type="module" src="./main.ts"></script>

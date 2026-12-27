@@ -42,7 +42,7 @@ export const refusals: Record<RefusalReason, string> = {
   alreadyOpen: "Le parc est déjà ouvert.",
   noChangingRooms: "Il faut acheter des vestiaires avant d'ouvrir le parc.",
   notOpen: "Le parc n'est pas ouvert.",
-  invalidSpeed: "Vitesse inconnue : choisissez 0, 1, 2, 4, 8, 16 ou 32.",
+  invalidSpeed: "Vitesse inconnue : choisissez 0, 1, 2, 4, 8, 16, 32 ou 64.",
   invalidAmount: "Montant invalide.",
   unknownModel: "Cet élément n'existe pas dans le catalogue.",
   unknownBuilding: "Cet élément n'est pas dans le parc.",

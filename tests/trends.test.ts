@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
 import { GameSession } from "../src/core/session.ts";
+import { incomeOf } from "../src/core/stats.ts";
+import { entryPriceOf, expectedVisitors } from "../src/core/systems/visitors.ts";
 import { trendsOf } from "../src/core/trends.ts";
 
 function playedDay() {
@@ -32,10 +34,10 @@ it("compare le jour à la veille, et la note seulement après un premier départ
   });
 });
 
-it("prévoit tout de suite une baisse quand le prix monte", () => {
+it("prévoit tout de suite une baisse quand une attraction est vendue", () => {
   const session = playedDay();
   session.dispatch({ type: "startDay" });
-  session.dispatch({ type: "setPrice", item: "entry", cents: 5_000 });
+  session.dispatch({ type: "sell", building: 3 });
   const { visitors } = trendsOf(session.state);
   expect(visitors!.today).toBeLessThan(visitors!.yesterday);
 });
@@ -57,10 +59,10 @@ it("prévoit les recettes du soir, entrées et snack compris", () => {
   const { snackIncomeCents } = session.state.today;
   expect(snackIncomeCents).toBeGreaterThan(0);
   session.dispatch({ type: "startDay" });
-  session.dispatch({ type: "setPrice", item: "entry", cents: 0 });
-  const free = trendsOf(session.state).income!;
-  expect(free.today).toBeGreaterThan(snackIncomeCents);
-  expect(free.today).toBeLessThan(free.yesterday);
+  const entries = expectedVisitors(session.state) * entryPriceOf(session.state);
+  const forecast = trendsOf(session.state).income!;
+  expect(forecast.today).toBeGreaterThan(entries);
+  expect(forecast.today).toBeLessThan(entries + 2 * snackIncomeCents);
   session.admin({ type: "finishDay" });
-  expect(trendsOf(session.state).income!.today).toBe(session.state.today.snackIncomeCents);
+  expect(trendsOf(session.state).income!.today).toBe(incomeOf(session.state.today));
 });

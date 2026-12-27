@@ -30,9 +30,9 @@ describe("effet sur la fréquentation", () => {
     session.advance(120_000);
     expect(attendanceOf(session.state).rating).toBeNull();
     session.admin({ type: "finishDay" });
-    const { rating, reputationFactor, expected, base, priceFactor, difficultyFactor } = attendanceOf(session.state);
+    const { rating, reputationFactor, expected, base, difficultyFactor } = attendanceOf(session.state);
     expect(rating).toBeLessThan(3.5);
     expect(reputationFactor).toBeLessThan(1);
-    expect(expected).toBe(Math.round(base * priceFactor * reputationFactor * difficultyFactor));
+    expect(expected).toBe(Math.round(base * reputationFactor * difficultyFactor));
   });
 });

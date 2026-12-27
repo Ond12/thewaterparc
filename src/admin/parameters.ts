@@ -45,13 +45,9 @@ function table(title: string, head: string[], rows: Row[], note?: string): HTMLE
 }
 
 function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
-  const { attracted, base, prestige, entryPriceLimitCents, priceFactor, rating, reputationFactor, difficultyFactor, expected } = attendanceOf(state);
-  const { entryPriceCents } = state.finance;
+  const { attracted, base, prestige, entryPriceCents, rating, reputationFactor, difficultyFactor, expected } = attendanceOf(state);
   const income = expected * entryPriceCents;
   const costs = dailyCostsOf(state);
-  const priceDetail = state.variables.price
-    ? `${number(settings.freeEntryFactor)} × (1 − ${formatMoney(entryPriceCents)} ÷ ${formatMoney(Math.round(entryPriceLimitCents))})`
-    : "sensibilité au prix coupée";
   const { neutralRating, perStar, days } = settings.reputation;
   const ratingDetail = !state.variables.reputation
     ? "effet de la note coupé"
@@ -63,11 +59,10 @@ function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
     ["Étape", "Calcul", "Résultat"],
     [
       ["Visiteurs attirés", attracted.map(({ model, visitors }) => `${models[model]} ${number(visitors)}`).join(" + ") || "aucune attraction", number(base)],
-      ["Prix maximum", `${formatMoney(settings.entryPriceLimitCents)} × prestige ${formatFactor(prestige)}`, formatMoney(Math.round(entryPriceLimitCents))],
-      ["Effet du prix", priceDetail, `× ${number(priceFactor)}`],
       ["Effet de la note", ratingDetail, `× ${number(reputationFactor)}`],
       ["Effet de la difficulté", difficulties[state.difficulty], `× ${number(difficultyFactor)}`],
-      ["Visiteurs attendus", `${number(base)} × ${number(priceFactor)} × ${number(reputationFactor)} × ${number(difficultyFactor)}`, number(expected)],
+      ["Visiteurs attendus", `${number(base)} × ${number(reputationFactor)} × ${number(difficultyFactor)}`, number(expected)],
+      ["Prix d'entrée", `${formatMoney(balance.entryPriceCents)} × prestige ${formatFactor(prestige)}`, formatMoney(entryPriceCents)],
       ["Entrées prévues", `${number(expected)} × ${formatMoney(entryPriceCents)}`, formatMoney(income)],
       ["Coûts du jour", `coûts du parc × ${number(factorsOf(state.difficulty).dailyCosts)}`, `− ${formatMoney(costs)}`],
       ["Résultat prévu", "par jour, sans compter le snack", formatMoney(income - costs)],
@@ -127,14 +122,14 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
     ),
     table(
       `Attractions après le niveau ${TOP_LEVEL}, sans limite`,
-      ["Niveau", "Prix", "Coût par jour", "Prestige"],
+      ["Niveau", "Prix", "Coût par jour", "Prestige apporté"],
       [TOP_LEVEL, TOP_LEVEL + 1, 5, 10, 20, 30].map((level) => [
         String(level),
         `× ${formatFactor((balance.prestige.pricePercent / 100) ** (level - TOP_LEVEL))}`,
         `× ${formatFactor((balance.prestige.dailyCostPercent / 100) ** (level - TOP_LEVEL))}`,
-        `× ${formatFactor(prestigeOf(level))}`,
+        `+${number(prestigeOf("paddlingPool", level))} à +${number(prestigeOf("wavePool", level))}`,
       ]),
-      `Comparé au niveau ${TOP_LEVEL}. À chaque niveau : prix +${balance.prestige.pricePercent - 100} %, coût par jour +${balance.prestige.dailyCostPercent - 100} %, prestige +${balance.prestige.valuePercent - 100} %. Le prestige du parc est la moyenne des attractions, selon les visiteurs que chacune attire. Il multiplie les prix acceptés à l'entrée et au snack. Places et visiteurs attirés n'augmentent plus.`,
+      `Prix et coût comparés au niveau ${TOP_LEVEL} : +${balance.prestige.pricePercent - 100} % et +${balance.prestige.dailyCostPercent - 100} % à chaque niveau. Prestige apporté : de la pataugeoire à la piscine à vagues, car une attraction compte plus si elle attire plus de monde. Le prestige du parc vaut 1 plus la somme de ces apports. Il multiplie le prix d'entrée et les budgets au snack. Places et visiteurs attirés n'augmentent plus.`,
     ),
     table(
       "Visiteurs attirés par jour",
@@ -202,13 +197,12 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
       [],
       [
         ["Trésorerie de départ", formatMoney(balance.startCashCents)],
-        ["Prix d'entrée de départ", formatMoney(balance.startEntryPriceCents)],
+        ["Prix d'entrée de départ", formatMoney(balance.entryPriceCents)],
         ["Prix du snack de départ", formatMoney(balance.startSnackPriceCents)],
         ["Durée d'une journée", seconds(balance.ticksPerDay)],
         ["Durée d'un mois", `${balance.daysPerMonth} jours`],
         ["Durée d'une année", `${balance.monthsPerYear} mois`],
         ["Dernières arrivées à", seconds(settings.arrivalsStopAtTick)],
-        ["Prix d'entrée où plus personne ne vient, sans prestige", formatMoney(settings.entryPriceLimitCents)],
       ],
     ),
   ];

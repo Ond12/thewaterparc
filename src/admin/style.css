@@ -31,9 +31,6 @@ p { margin: 0; }
 .label { display: block; font-size: 13px; color: var(--pool-soft); }
 .day { font-size: 34px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
 .figures, #clock, #raw, #variables, #day-figures, .items { font-variant-numeric: tabular-nums; }
-.price > div { display: flex; align-items: center; gap: 8px; }
-.price strong { width: 4.2em; }
-#price-slider { width: 150px; min-height: 20px; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--action); cursor: pointer; }
 
 progress { display: block; width: 100%; height: 10px; appearance: none; border: 0; background: var(--bg); }
 progress::-webkit-progress-bar { background: var(--bg); }
@@ -156,5 +153,5 @@ th:nth-child(-n+2), td:nth-child(-n+2) { text-align: left; }
   .variable { min-height: 44px; }
   .variable input { min-height: 0; }
   .place summary { display: list-item; padding-block: 11px; }
-  #price-slider, #difficulty { min-height: 44px; }
+  #difficulty { min-height: 44px; }
 }

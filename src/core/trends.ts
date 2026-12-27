@@ -1,7 +1,7 @@
 import settings from "../catalog/visitors.json" with { type: "json" };
 import { TICKS_PER_DAY, type DayStats, type DeepReadonly, type GameState } from "./state.ts";
 import { incomeOf, ratingOf } from "./stats.ts";
-import { expectedVisitors } from "./systems/visitors.ts";
+import { entryPriceOf, expectedVisitors } from "./systems/visitors.ts";
 
 export type Trend = { today: number; yesterday: number };
 
@@ -15,11 +15,11 @@ function arrivalsLeft(state: DeepReadonly<GameState>): number {
 
 /** Recettes prévues ce soir. Pour le snack, on suppose que chacun dépense comme la veille pendant le reste du jour. */
 function forecastIncome(state: DeepReadonly<GameState>, yesterday: DeepReadonly<DayStats>): number {
-  const { clock, finance, today } = state;
+  const { clock, today } = state;
   const hasSnackBar = state.buildings.some(({ model }) => model === "snackBar");
   const snackPerVisitor = hasSnackBar && yesterday.arrivals > 0 ? yesterday.snackIncomeCents / yesterday.arrivals : 0;
   const dayLeft = 1 - clock.tick / TICKS_PER_DAY;
-  const entries = arrivalsLeft(state) * finance.entryPriceCents;
+  const entries = arrivalsLeft(state) * entryPriceOf(state);
   const snacks = dayLeft * (today.arrivals + arrivalsLeft(state)) * snackPerVisitor;
   // Une prévision au centime près serait trompeuse : la part estimée est arrondie à l'euro.
   return incomeOf(today) + Math.round((entries + snacks) / 100) * 100;

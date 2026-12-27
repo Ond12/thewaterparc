@@ -80,15 +80,6 @@ describe("arrivées", () => {
     expect(before).toBe(640);
   });
 
-  it("baissent quand le prix d'entrée monte, jusqu'à zéro", () => {
-    const session = park(["paddlingPool"]);
-    const at = (cents: number) => {
-      session.dispatch({ type: "setPrice", item: "entry", cents });
-      return expectedVisitors(session.state);
-    };
-    expect([0, 2_000, 4_000, 6_000, 9_000].map(at)).toEqual([58, 39, 19, 0, 0]);
-  });
-
   it("restent proches du nombre attendu", () => {
     for (const seed of [1, 2, 3]) {
       const { visitors } = playDay(park(COMFORT, seed));
@@ -202,7 +193,7 @@ describe("besoins", () => {
 
   it("font renoncer au snack quand il est trop cher", () => {
     const session = park(COMFORT);
-    session.dispatch({ type: "setPrice", item: "snack", cents: 5_000 });
+    session.dispatch({ type: "setSnackPrice", cents: 5_000 });
     playDay(session);
     expect(session.state.today.snackIncomeCents).toBe(0);
     expect(session.state.today.complaints.snackPrice).toBeGreaterThan(0);

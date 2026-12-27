@@ -20,10 +20,10 @@ it("n'est connu qu'à la fermeture, et vaut ce que la journée a changé dans la
 
 it("est négatif quand les coûts dépassent les recettes", () => {
   const session = openPark();
-  session.dispatch({ type: "setPrice", item: "entry", cents: 0 });
+  session.dispatch({ type: "sell", building: 2 });
   session.admin({ type: "finishDay" });
   expect(incomeOf(session.state.today)).toBe(0);
-  expect(resultOf(session.state.today)).toBe(-16_200);
+  expect(resultOf(session.state.today)).toBe(-5_400);
 });
 
 it("ne bouge plus le soir, même après un achat ou un changement de difficulté", () => {

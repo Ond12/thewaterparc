@@ -20,7 +20,7 @@ import { SaveError } from "../core/save.ts";
 import { GameSession } from "../core/session.ts";
 import { TICKS_PER_DAY, VARIABLES, type Speed, type Variable } from "../core/state.ts";
 import { averageRatingOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
-import { expectedVisitors } from "../core/systems/visitors.ts";
+import { entryPriceOf, expectedVisitors } from "../core/systems/visitors.ts";
 import {
   describeEvent,
   difficulties,
@@ -61,7 +61,6 @@ const HELP = `Commandes :
   activer <nom>     remettre une variable, par exemple : activer faim
   desactiver <nom>  couper une variable
   difficulte <nom>  facile, normal, difficile, très difficile ou expert (test)
-  prix <euros>      changer le prix d'entrée
   argent <euros>    fixer la trésorerie (test)
   sauver <nom>      enregistrer la partie dans un fichier
   charger <nom>     reprendre une partie
@@ -124,7 +123,7 @@ export class TestConsole {
         return this.#visitors();
       case "snack":
         return this.#report(
-          this.#session.dispatch({ type: "setPrice", item: "snack", cents: parseMoney(arg) ?? NaN }),
+          this.#session.dispatch({ type: "setSnackPrice", cents: parseMoney(arg) ?? NaN }),
         );
       case "variables":
         return this.#variables();
@@ -148,10 +147,6 @@ export class TestConsole {
         if (!report) return "Pas encore de chiffres : lancez une journée.";
         return [summarizePlace(report), ...placeRows.map(({ label, value }) => `${label} : ${value(report)}`)].join("\n");
       }
-      case "prix":
-        return this.#report(
-          this.#session.dispatch({ type: "setPrice", item: "entry", cents: parseMoney(arg) ?? NaN }),
-        );
       case "argent":
         return this.#report(this.#session.admin({ type: "setCash", cents: parseMoney(arg) ?? NaN }));
       case "sauver":
@@ -179,7 +174,7 @@ export class TestConsole {
     const speed = clock.speed === 0 ? "pause" : `vitesse x${clock.speed}`;
     return [
       `Jour ${clock.day} · ${phases[clock.phase]} · ${formatTicks(clock.tick)} sur ${formatTicks(TICKS_PER_DAY)} · ${speed} · ${difficulties[this.#session.state.difficulty]}`,
-      `Trésorerie ${formatMoney(finance.cashCents)} · entrée ${formatMoney(finance.entryPriceCents)} · snack ${formatMoney(finance.snackPriceCents)}`,
+      `Trésorerie ${formatMoney(finance.cashCents)} · entrée ${formatMoney(entryPriceOf(this.#session.state))} · snack ${formatMoney(finance.snackPriceCents)}`,
     ].join("\n");
   }
 

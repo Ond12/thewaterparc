@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { statsOf, visitorsOf, type ModelId } from "../src/core/catalog.ts";
+import { ATTRACTIONS, statsOf, visitorsOf, type ModelId } from "../src/core/catalog.ts";
 import { GameSession } from "../src/core/session.ts";
 import { dailyCostsOf } from "../src/core/systems/finance.ts";
 import { attendanceOf } from "../src/core/systems/visitors.ts";
@@ -16,34 +16,53 @@ function park(levels: Partial<Record<ModelId, number>>) {
 }
 
 describe("prestige", () => {
-  it("vaut 1 jusqu'au niveau 3, puis monte de 15 % par niveau sans attirer plus de monde", () => {
-    const prestige = (level: number) => attendanceOf(park({ paddlingPool: level }).state).prestige;
-    expect([0, 3, 4, 5].map(prestige).map((value) => Number(value.toFixed(4)))).toEqual([1, 1, 1.15, 1.3225]);
-    expect(visitorsOf("paddlingPool", 9)).toBe(visitorsOf("paddlingPool", 3));
-    expect(statsOf("paddlingPool", 9).capacity).toBe(statsOf("paddlingPool", 3).capacity);
+  it("ne change rien jusqu'au niveau 3, puis fait monter le prix d'entrée sans attirer plus de monde", () => {
+    const prices = [0, 3, 4, 10, 20].map((level) => attendanceOf(park({ wavePool: level }).state).entryPriceCents);
+    expect(prices).toEqual([2_000, 2_000, 2_080, 2_870, 7_120]);
+    expect(visitorsOf("wavePool", 9)).toBe(visitorsOf("wavePool", 3));
+    expect(statsOf("wavePool", 9).capacity).toBe(statsOf("wavePool", 3).capacity);
   });
 
-  it("est la moyenne des attractions selon les visiteurs attirés", () => {
-    const { prestige } = attendanceOf(park({ paddlingPool: 4, wavePool: 3 }).state);
-    expect(prestige).toBeCloseTo((55 * 1.15 + 105) / 160);
+  it("monte de 15 % quand les cinq attractions passent ensemble du niveau 3 au niveau 4", () => {
+    const all = Object.fromEntries(ATTRACTIONS.map((model) => [model, 4]));
+    expect(attendanceOf(park(all).state).entryPriceCents).toBe(2_300);
   });
 
-  it("garde le même nombre de visiteurs quand le prix d'entrée suit", () => {
-    const session = park({ wavePool: 13 });
-    const { prestige, expected } = attendanceOf(session.state);
-    session.dispatch({ type: "setPrice", item: "entry", cents: Math.round(2_000 * prestige) });
-    expect(attendanceOf(session.state).expected).toBe(attendanceOf(park({ wavePool: 3 }).state).expected);
-    expect(expected).toBeGreaterThan(attendanceOf(session.state).expected);
+  it("n'est jamais réduit par un achat ou une amélioration", () => {
+    const session = park({ paddlingPool: 12 });
+    let before = attendanceOf(session.state).entryPriceCents;
+    const check = () => {
+      const { entryPriceCents } = attendanceOf(session.state);
+      expect(entryPriceCents).toBeGreaterThanOrEqual(before);
+      before = entryPriceCents;
+    };
+    for (const model of ["wavePool", "paddlingPool", "toilets"] as const) {
+      session.dispatch({ type: "build", model });
+      check();
+      for (let i = 0; i < 3; i++) {
+        session.dispatch({ type: "upgrade", building: session.state.buildings.at(-1)!.id });
+        check();
+      }
+    }
   });
 
-  it("rend le parc toujours plus rentable quand on améliore et qu'on suit le prix", () => {
+  it("fait payer le prix du moment, et une ancienne partie perd le sien", () => {
+    const session = park({ paddlingPool: 12 });
+    const { entryPriceCents } = attendanceOf(session.state);
+    session.dispatch({ type: "startDay" });
+    session.advance(60_000);
+    expect(session.state.today.entryIncomeCents).toBe(session.state.today.arrivals * entryPriceCents);
+    const { state } = session;
+    const old = { ...state, version: 12, finance: { ...state.finance, entryPriceCents: 9_900 } };
+    expect(GameSession.load(JSON.stringify(old)).state).toEqual(state);
+  });
+
+  it("rend toujours plus rentable un parc dont toutes les attractions montent", () => {
     let before = 0;
     for (const level of [3, 10, 20, 40, 80]) {
-      const session = park({ paddlingPool: level, wavePool: level });
-      const { prestige } = attendanceOf(session.state);
-      const price = Math.round(2_700 * prestige);
-      session.dispatch({ type: "setPrice", item: "entry", cents: price });
-      const gain = attendanceOf(session.state).expected * price - dailyCostsOf(session.state);
+      const { state } = park(Object.fromEntries(ATTRACTIONS.map((model) => [model, level])));
+      const { expected, entryPriceCents } = attendanceOf(state);
+      const gain = expected * entryPriceCents - dailyCostsOf(state);
       expect(gain).toBeGreaterThan(before);
       before = gain;
     }
@@ -51,12 +70,12 @@ describe("prestige", () => {
 
   it("augmente le budget au snack", () => {
     const budgets = (level: number) => {
-      const session = park({ paddlingPool: level });
+      const session = park({ wavePool: level });
       session.dispatch({ type: "startDay" });
       session.advance(60_000);
       return session.state.visitors.map(({ snackBudgetCents }) => snackBudgetCents);
     };
     expect(Math.max(...budgets(3))).toBeLessThanOrEqual(1_500);
-    expect(Math.max(...budgets(12))).toBeGreaterThan(3_000);
+    expect(Math.max(...budgets(20))).toBeGreaterThan(3_000);
   });
 });

@@ -129,7 +129,7 @@ export const variables: Record<Variable, { name: string; whenOff: string }> = {
   hygiene: { name: needs.hygiene, whenOff: needOff },
   queues: { name: "Files d'attente", whenOff: "Tout le monde entre aussitôt, même au-delà des places." },
   walking: { name: "Temps de marche", whenOff: "Les visiteurs vont d'un lieu à l'autre sans délai." },
-  price: { name: "Sensibilité au prix", whenOff: "Les prix de l'entrée et du snack ne font fuir personne." },
+  price: { name: "Prix du snack", whenOff: "Le prix du snack ne fait plus renoncer personne." },
   reputation: { name: "Effet de la note", whenOff: "La note du parc ne change plus le nombre de visiteurs." },
 };
 

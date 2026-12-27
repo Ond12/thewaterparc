@@ -1,3 +1,4 @@
+import balance from "../../catalog/balance.json" with { type: "json" };
 import settings from "../../catalog/visitors.json" with { type: "json" };
 import { isAttraction, NEEDS, prestigeOf, reliefOf, statsOf, useTicksOf, visitorsOf, type ModelId, type Need } from "../catalog.ts";
 import { factorsOf } from "../difficulty.ts";
@@ -20,11 +21,10 @@ export type Attendance = {
   /** Le meilleur exemplaire de chaque attraction différente, et les visiteurs qu'il attire. */
   attracted: { model: ModelId; level: number; visitors: number }[];
   base: number;
-  /** Moyenne des attractions, selon les visiteurs que chacune attire. 1 sans attraction. */
+  /** 1 au départ, plus ce qu'apporte chaque attraction au-delà du niveau 3. */
   prestige: number;
-  /** À partir de ce prix d'entrée, plus personne ne vient. */
-  entryPriceLimitCents: number;
-  priceFactor: number;
+  /** Le joueur ne le choisit pas : il suit le prestige du parc. */
+  entryPriceCents: number;
   /** Note moyenne récente, ou null si le parc n'en a pas encore. */
   rating: number | null;
   reputationFactor: number;
@@ -45,21 +45,17 @@ function attractedBy(state: DeepReadonly<GameState>): Attendance["attracted"] {
 export function attendanceOf(state: DeepReadonly<GameState>): Attendance {
   const attracted = attractedBy(state);
   const base = attracted.reduce((sum, { visitors }) => sum + visitors, 0);
-  const prestige =
-    base === 0 ? 1 : attracted.reduce((sum, { level, visitors }) => sum + visitors * prestigeOf(level), 0) / base;
-  const entryPriceLimitCents = settings.entryPriceLimitCents * prestige;
-  const priceFactor = state.variables.price
-    ? Math.max(0, settings.freeEntryFactor * (1 - state.finance.entryPriceCents / entryPriceLimitCents))
-    : 1;
+  const prestige = attracted.reduce((sum, { model, level }) => sum + prestigeOf(model, level), 1);
+  // Arrondi à dix centimes : chaque amélioration se voit.
+  const entryPriceCents = Math.round((balance.entryPriceCents * prestige) / 10) * 10;
   const rating = reputationOf(state.history);
   const reputationFactor = state.variables.reputation ? reputationFactorOf(rating) : 1;
   const difficultyFactor = factorsOf(state.difficulty).visitors;
-  const expected = Math.round(base * priceFactor * reputationFactor * difficultyFactor);
-  return { attracted, base, prestige, entryPriceLimitCents, priceFactor, rating, reputationFactor, difficultyFactor, expected };
+  const expected = Math.round(base * reputationFactor * difficultyFactor);
+  return { attracted, base, prestige, entryPriceCents, rating, reputationFactor, difficultyFactor, expected };
 }
 
-/** Le prix d'entrée où plus personne ne vient, avec le prestige du parc. */
-export const entryPriceLimitOf = (state: DeepReadonly<GameState>): number => attendanceOf(state).entryPriceLimitCents;
+export const entryPriceOf = (state: DeepReadonly<GameState>): number => attendanceOf(state).entryPriceCents;
 
 export const expectedVisitors = (state: DeepReadonly<GameState>): number => attendanceOf(state).expected;
 
@@ -73,7 +69,8 @@ export function updateArrivals(state: GameState): void {
 }
 
 function welcome(state: GameState): void {
-  sellEntry(state);
+  const { entryPriceCents, prestige } = attendanceOf(state);
+  sellEntry(state, entryPriceCents);
   state.today.arrivals += 1;
   const visitor: Visitor = {
     id: state.nextVisitorId++,
@@ -87,7 +84,7 @@ function welcome(state: GameState): void {
     activity: { kind: "idle" },
     leaveAt: state.clock.tick + between(state, settings.stayTicks),
     lastBuilding: null,
-    snackBudgetCents: Math.round(between(state, settings.snackBudgetCents) * attendanceOf(state).prestige),
+    snackBudgetCents: Math.round(between(state, settings.snackBudgetCents) * prestige),
     complaints: noComplaints(),
   };
   // La visite commence toujours par les vestiaires, les moins chargés s'il y en a plusieurs.

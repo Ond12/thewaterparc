@@ -1,6 +1,6 @@
 {
   "startCashCents": 2000000,
-  "startEntryPriceCents": 2000,
+  "entryPriceCents": 2000,
   "startSnackPriceCents": 500,
   "ticksPerDay": 1800,
   "daysPerMonth": 30,
@@ -35,7 +35,7 @@
   "prestige": {
     "pricePercent": 125,
     "valuePercent": 115,
-    "dailyCostPercent": 115,
+    "dailyCostPercent": 112,
     "maxLevel": 90
   }
 }

@@ -43,8 +43,11 @@ const percent = (value: number, rate: number) => Math.round((value * rate) / 100
 /** Croissance composée à partir du dernier niveau du tableau, 1 avant. */
 const growth = (percentPerLevel: number, level: number) => (percentPerLevel / 100) ** Math.max(0, level - TOP_LEVEL);
 
-/** Prestige d'une attraction : de combien il multiplie les prix que les visiteurs acceptent. */
-export const prestigeOf = (level: number): number => growth(balance.prestige.valuePercent, level);
+const allVisitors = Object.values(attractions).reduce((sum, { visitors }) => sum + visitors, 0);
+
+/** Prestige apporté au parc par une attraction : 0 jusqu'au dernier niveau du tableau, puis de plus en plus. Plus elle attire de monde, plus elle compte. */
+export const prestigeOf = (model: ModelId, level: number): number =>
+  ((models[model].visitors ?? 0) / allVisitors) * (growth(balance.prestige.valuePercent, level) - 1);
 
 function rates(level: number) {
   const found = balance.levels[Math.min(level, TOP_LEVEL)];

@@ -15,10 +15,10 @@ function openPark() {
 }
 
 describe("nouvelle partie", () => {
-  it("commence au jour 1, parc fermé, avec 20 000 € et une entrée à 20 €", () => {
+  it("commence au jour 1, parc fermé, avec 20 000 €", () => {
     const { clock, finance } = GameSession.create(42, "easy").state;
     expect(clock).toEqual({ day: 1, tick: 0, phase: "preparation", speed: 1 });
-    expect(finance).toEqual({ cashCents: 2_000_000, entryPriceCents: 2_000, snackPriceCents: 500 });
+    expect(finance).toEqual({ cashCents: 2_000_000, snackPriceCents: 500 });
   });
 
   it.each([-1, 1.5, NaN, 2 ** 32])("refuse la graine %s", (seed) => {
@@ -60,7 +60,7 @@ describe("horloge", () => {
     session.dispatch({ type: "setSpeed", speed: 0 });
     session.advance(10_000);
     expect(session.state.clock.tick).toBe(0);
-    expect(session.dispatch({ type: "setPrice", item: "entry", cents: 2_500 })).toEqual({ ok: true });
+    expect(session.dispatch({ type: "setSnackPrice", cents: 700 })).toEqual({ ok: true });
   });
 
   it("donne le même résultat quel que soit le découpage du temps", () => {
@@ -96,7 +96,7 @@ describe("commandes", () => {
     const before = session.save();
     expect(session.dispatch({ type: "setSpeed", speed: 3 as Speed })).toEqual({ ok: false, reason: "invalidSpeed" });
     for (const cents of [-1, 0.5, NaN]) {
-      expect(session.dispatch({ type: "setPrice", item: "entry", cents })).toEqual({ ok: false, reason: "invalidAmount" });
+      expect(session.dispatch({ type: "setSnackPrice", cents })).toEqual({ ok: false, reason: "invalidAmount" });
     }
     expect(session.save()).toBe(before);
   });

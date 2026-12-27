@@ -4,8 +4,6 @@
     "neutralRating": 3.5,
     "perStar": 0.25
   },
-  "freeEntryFactor": 1.5,
-  "entryPriceLimitCents": 6000,
   "arrivalsStopAtTick": 1260,
   "stayTicks": [
     400,

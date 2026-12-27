@@ -3,7 +3,7 @@ import { isDifficulty, type Difficulty } from "./difficulty.ts";
 import type { Emit } from "./events.ts";
 import { VARIABLES, SPEEDS, type GameState, type Speed, type Variable } from "./state.ts";
 import { build, hasChangingRooms, sell, upgrade } from "./systems/building.ts";
-import { setCash, setEntryPrice, setSnackPrice } from "./systems/finance.ts";
+import { setCash, setSnackPrice } from "./systems/finance.ts";
 import { startDay } from "./systems/time.ts";
 import { setVariable } from "./systems/visitors.ts";
 
@@ -11,7 +11,7 @@ import { setVariable } from "./systems/visitors.ts";
 export type Command =
   | { type: "startDay" }
   | { type: "setSpeed"; speed: Speed }
-  | { type: "setPrice"; item: "entry" | "snack"; cents: number }
+  | { type: "setSnackPrice"; cents: number }
   | { type: "build"; model: ModelId }
   | { type: "upgrade"; building: number }
   | { type: "sell"; building: number };
@@ -49,11 +49,8 @@ export function applyCommand(state: GameState, command: Command, emit: Emit): Re
       if (!SPEEDS.includes(command.speed)) return result(false, "invalidSpeed");
       state.clock.speed = command.speed;
       return OK;
-    case "setPrice":
-      return result(
-        command.item === "entry" ? setEntryPrice(state, command.cents) : setSnackPrice(state, command.cents),
-        "invalidAmount",
-      );
+    case "setSnackPrice":
+      return result(setSnackPrice(state, command.cents), "invalidAmount");
     case "build":
       if (!isModelId(command.model)) return result(false, "unknownModel");
       return result(build(state, command.model, emit), "notEnoughCash");

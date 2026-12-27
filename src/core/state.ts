@@ -3,7 +3,7 @@ import { NEEDS, type ModelId, type Need } from "./catalog.ts";
 import { DEFAULT_DIFFICULTY, type Difficulty } from "./difficulty.ts";
 import { isSeed } from "./lib/random.ts";
 
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 export const TICK_MS = 100;
 export const TICKS_PER_DAY = balance.ticksPerDay;
 
@@ -153,7 +153,6 @@ export type GameState = {
   finance: {
     /** Peut être négatif. */
     cashCents: number;
-    entryPriceCents: number;
     snackPriceCents: number;
   };
   /** Attractions et services achetés, du plus ancien au plus récent. */
@@ -183,7 +182,6 @@ export function createState(seed: number, difficulty: Difficulty = DEFAULT_DIFFI
     clock: { day: 1, tick: 0, phase: "preparation", speed: 1 },
     finance: {
       cashCents: balance.startCashCents,
-      entryPriceCents: balance.startEntryPriceCents,
       snackPriceCents: balance.startSnackPriceCents,
     },
     buildings: [],

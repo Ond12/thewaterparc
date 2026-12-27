@@ -4,7 +4,6 @@ import {
   maxLevelOf,
   MIN_LEVEL,
   NEEDS,
-  prestigeOf,
   priceOf,
   resaleValueOf,
   SERVICES,
@@ -24,7 +23,7 @@ import { COMPLAINTS, TICKS_PER_DAY, VARIABLES, type Speed, type Variable } from 
 import { averageRatingOf, incomeOf, resultOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
 import { dailyCostsOf } from "../core/systems/finance.ts";
 import { trendsOf, type Trend } from "../core/trends.ts";
-import { attendanceOf, entryPriceLimitOf, expectedVisitors } from "../core/systems/visitors.ts";
+import { attendanceOf, entryPriceOf, expectedVisitors } from "../core/systems/visitors.ts";
 import {
   complaints,
   describeActivity,
@@ -32,7 +31,6 @@ import {
   describeReputation,
   difficulties,
   formatEuros,
-  formatFactor,
   formatMoneyShort as formatMoney,
   formatRating,
   formatTicks,
@@ -59,8 +57,6 @@ const setText = (id: string, text: string) => {
   const node = el(id);
   if (node.textContent !== text) node.textContent = text;
 };
-
-const slider = el<HTMLInputElement>("price-slider");
 
 let session: GameSession;
 /** Change à chaque partie commencée ou chargée. */
@@ -112,7 +108,7 @@ function render(): void {
   setText("day", String(clock.day));
   setText("phase", clock.phase === "open" && clock.speed === 0 ? "En pause" : phases[clock.phase]);
   setText("cash", formatMoney(finance.cashCents));
-  setText("price", formatMoney(finance.entryPriceCents));
+  setText("price", formatMoney(entryPriceOf(session.state)));
   setText("clock", `${formatTicks(clock.tick)} / ${formatTicks(TICKS_PER_DAY)}`);
   el<HTMLProgressElement>("progress").value = clock.tick / TICKS_PER_DAY;
 
@@ -123,7 +119,6 @@ function render(): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]")) {
     button.setAttribute("aria-pressed", String(Number(button.dataset.speed) === clock.speed));
   }
-  renderPrice();
   el<HTMLSelectElement>("difficulty").value = session.state.difficulty;
   setText("daily-cost", formatMoney(dailyCostsOf(session.state)));
   setText("snack-price", formatMoney(finance.snackPriceCents));
@@ -139,16 +134,14 @@ function render(): void {
   if (el<HTMLDetailsElement>("raw-details").open) setText("raw", JSON.stringify(session.state, null, 2));
 }
 
-/** Le curseur s'allonge avec le prestige du parc, par pas ronds. */
-function renderPrice(): void {
-  const { entryPriceCents } = session.state.finance;
-  const limit = entryPriceLimitOf(session.state) / 100;
-  const step = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((size) => limit / size <= 150) ?? 1_000;
-  const max = String(Math.ceil(limit / step) * step);
-  if (slider.max !== max) [slider.step, slider.max] = [String(step), max];
-  slider.value = String(entryPriceCents / 100);
-  setText("price-limit", `(max ${formatEuros(limit * 100)})`);
-}
+/** Prix d'entrée du parc une fois cet élément amélioré. */
+const entryPriceAfter = (id: number) =>
+  entryPriceOf({
+    ...session.state,
+    buildings: session.state.buildings.map((building) =>
+      building.id === id ? { ...building, level: building.level + 1 } : building,
+    ),
+  });
 
 /** Les centimes ne comptent plus dès 1 000 €. */
 const formatDaily = (cents: number) => `${cents < 100_000 ? formatMoney(cents) : formatEuros(cents)}/j`;
@@ -223,10 +216,10 @@ function renderShop(): void {
 }
 
 function renderParameters(): void {
-  const { buildings, difficulty, finance, history, variables: switches } = session.state;
+  const { buildings, difficulty, history, variables: switches } = session.state;
   const panel = el("panel-parameters");
   if (panel.hidden) return;
-  const signature = JSON.stringify([buildings, difficulty, finance.entryPriceCents, switches.price, switches.reputation, history.length, gameNumber]);
+  const signature = JSON.stringify([buildings, difficulty, switches.reputation, history.length, gameNumber]);
   if (signature === shownParameters) return;
   shownParameters = signature;
   panel.replaceChildren(...parameterSections(session.state));
@@ -252,7 +245,7 @@ function renderPark(): void {
       details =
         level < TOP_LEVEL
           ? `Niv. ${level + 1} : ${describeStats(model, level + 1)}`
-          : `Niv. ${level + 1} : ${formatDaily(dailyCostOf(difficulty, model, level + 1))} · prestige × ${formatFactor(prestigeOf(level + 1))}`;
+          : `Niv. ${level + 1} : ${formatDaily(dailyCostOf(difficulty, model, level + 1))} · entrée +${formatMoney(entryPriceAfter(id) - entryPriceOf(session.state))}`;
       buttons.unshift(
         button(`upgrade-${id}`, `Améliorer ${formatMoney(price)}`, `Améliorer ${models[model]} n° ${id}`, () =>
           report(
@@ -446,7 +439,7 @@ function renderVariables(): void {
   const live: Partial<Record<Variable, string>> = {
     queues: `${summary?.queueing ?? 0} en file`,
     walking: `${summary?.walking ?? 0} en marche`,
-    price: `${expectedVisitors(state)} attendus`,
+    price: `snack à ${formatMoney(state.finance.snackPriceCents)}`,
     reputation: describeReputation(attendanceOf(state)),
   };
   for (const key of VARIABLES) {
@@ -593,14 +586,8 @@ el("auto").addEventListener("click", () => {
   const paused = session.state.clock.speed === 0 ? " Choisissez une vitesse pour commencer." : "";
   say(auto ? `Mode auto : les jours s'enchaînent.${paused}` : "Mode auto arrêté : le jour en cours se termine normalement.");
 });
-// Le prix suit le curseur en direct ; la partie n'est sauvegardée qu'une fois le curseur lâché.
-slider.addEventListener("input", () => {
-  session.dispatch({ type: "setPrice", item: "entry", cents: Math.round(Number(slider.value) * 100) });
-  render();
-});
-slider.addEventListener("change", () => report({ ok: true }, "Prix d'entrée modifié."));
 onAmount("snack-form", "snack-input", (cents) =>
-  report(session.dispatch({ type: "setPrice", item: "snack", cents }), "Prix du snack modifié."),
+  report(session.dispatch({ type: "setSnackPrice", cents }), "Prix du snack modifié."),
 );
 onAmount("cash-form", "cash-input", (cents) =>
   report(session.admin({ type: "setCash", cents }), "Trésorerie modifiée."),

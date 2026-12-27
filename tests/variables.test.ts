@@ -95,13 +95,10 @@ it("files coupées : personne n'attend, et la capacité s'applique de nouveau un
   expect(using()).toBeLessThanOrEqual(8);
 });
 
-it("prix coupé : ni l'entrée ni le snack ne font fuir", () => {
+it("prix du snack coupé : il ne fait renoncer personne", () => {
   const session = openPark();
-  session.dispatch({ type: "setPrice", item: "entry", cents: 100_000 });
-  session.dispatch({ type: "setPrice", item: "snack", cents: 100_000 });
-  expect(expectedVisitors(session.state)).toBe(0);
+  session.dispatch({ type: "setSnackPrice", cents: 100_000 });
   set(session, "price", false);
-  expect(expectedVisitors(session.state)).toBe(242);
   session.admin({ type: "finishDay" });
   expect(session.state.today.snackIncomeCents).toBeGreaterThan(0);
   expect(session.state.today.complaints.snackPrice).toBe(0);

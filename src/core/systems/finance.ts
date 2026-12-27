@@ -3,21 +3,15 @@ import type { DeepReadonly, GameState } from "../state.ts";
 
 const isAmount = (cents: number) => Number.isSafeInteger(cents);
 
-export function setEntryPrice(state: GameState, cents: number): boolean {
-  if (!isAmount(cents) || cents < 0) return false;
-  state.finance.entryPriceCents = cents;
-  return true;
-}
-
 export function setSnackPrice(state: GameState, cents: number): boolean {
   if (!isAmount(cents) || cents < 0) return false;
   state.finance.snackPriceCents = cents;
   return true;
 }
 
-export function sellEntry(state: GameState): void {
-  earn(state, state.finance.entryPriceCents);
-  state.today.entryIncomeCents += state.finance.entryPriceCents;
+export function sellEntry(state: GameState, priceCents: number): void {
+  earn(state, priceCents);
+  state.today.entryIncomeCents += priceCents;
 }
 
 /** Refuse la vente si le prix dépasse le budget du visiteur. */

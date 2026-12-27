@@ -20,7 +20,7 @@ it("joue une journée, sauvegarde et reprend la partie", () => {
   game.run("acheter vestiaires");
   expect(game.run("jour")).toContain("Jour 1 : le parc ouvre.");
   expect(game.run("avancer 60")).toContain("1 min 00 s");
-  game.run("prix 25,50");
+  game.run("snack 5,50");
   const saved = game.run("etat");
   expect(game.run("sauver essai")).toContain("essai.partie.json");
   expect(game.run("fin")).toContain("Jour 1 : le parc ferme · 0 visiteurs · recettes");
@@ -33,7 +33,8 @@ it("explique les erreurs sans s'arrêter", () => {
   expect(game.run("voler")).toContain("Commande inconnue");
   expect(game.run("fin")).toContain("n'est pas ouvert");
   expect(game.run("vitesse")).toContain("Vitesse inconnue");
-  expect(game.run("prix gratuit")).toContain("Montant invalide");
+  expect(game.run("snack gratuit")).toContain("Montant invalide");
+  expect(game.run("prix 30")).toContain("Commande inconnue");
   expect(game.run("charger absent")).toContain("Impossible de lire");
   expect(game.run("sauver ../ailleurs")).toContain("nom simple");
   expect(game.run("nouveau -1")).toContain("graine");

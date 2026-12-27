@@ -61,7 +61,15 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
   }
   // La version 12 autorise les attractions au-delà du niveau 3 : rien à convertir.
   if (current.version === 11) current = { ...current, version: 12 };
+  // Depuis la version 13, le prix d'entrée suit le prestige du parc : il n'est plus gardé.
+  if (current.version === 12) current = { ...current, version: 13, finance: withoutEntryPrice(current.finance) };
   return current;
+}
+
+function withoutEntryPrice(finance: unknown): unknown {
+  if (!isRecord(finance)) return finance;
+  const { entryPriceCents: _, ...others } = finance;
+  return others;
 }
 
 /** Avant la version 10, l'historique ne gardait que le résultat. Les deux derniers jours se complètent avec leurs chiffres. */
@@ -103,10 +111,9 @@ function isGameState(data: Record<string, unknown>): data is GameState {
   if (!Number.isSafeInteger(day) || (day as number) < 1) return false;
   if (!Number.isSafeInteger(tick) || !isTickOf(phase, tick as number)) return false;
   if (!(SPEEDS as readonly unknown[]).includes(speed)) return false;
-  const { cashCents, entryPriceCents, snackPriceCents } = finance;
+  const { cashCents, snackPriceCents } = finance;
   return (
     Number.isSafeInteger(cashCents) &&
-    isCount(entryPriceCents) &&
     isCount(snackPriceCents) &&
     Number.isSafeInteger(nextBuildingId) &&
     areBuildings(buildings, nextBuildingId as number) &&

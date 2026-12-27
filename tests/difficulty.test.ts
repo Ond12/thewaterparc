@@ -34,14 +34,14 @@ describe("difficulté", () => {
 
   it("change visiteurs attendus et coûts, et fait payer le coût affiché", () => {
     const session = park("easy");
-    expect([expectedVisitors(session.state), dailyCostsOf(session.state)]).toEqual([84, 35_200]);
+    expect([expectedVisitors(session.state), dailyCostsOf(session.state)]).toEqual([84, 31_680]);
     expect(session.admin({ type: "setDifficulty", difficulty: "hard" })).toEqual({ ok: true });
-    expect([expectedVisitors(session.state), dailyCostsOf(session.state)]).toEqual([50, 70_400]);
+    expect([expectedVisitors(session.state), dailyCostsOf(session.state)]).toEqual([50, 63_360]);
     session.dispatch({ type: "setPrice", item: "entry", cents: 100_000 });
     const before = session.state.finance.cashCents;
     session.dispatch({ type: "startDay" });
     session.admin({ type: "finishDay" });
-    expect(before - session.state.finance.cashCents).toBe(70_400);
+    expect(before - session.state.finance.cashCents).toBe(63_360);
   });
 
   it("fait monter les besoins plus vite", () => {

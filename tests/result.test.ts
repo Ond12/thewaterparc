@@ -23,7 +23,7 @@ it("est négatif quand les coûts dépassent les recettes", () => {
   session.dispatch({ type: "setPrice", item: "entry", cents: 0 });
   session.admin({ type: "finishDay" });
   expect(incomeOf(session.state.today)).toBe(0);
-  expect(resultOf(session.state.today)).toBe(-18_000);
+  expect(resultOf(session.state.today)).toBe(-16_200);
 });
 
 it("ne bouge plus le soir, même après un achat ou un changement de difficulté", () => {

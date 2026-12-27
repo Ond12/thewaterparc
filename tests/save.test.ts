@@ -18,7 +18,7 @@ const problemOf = (text: string) => {
 
 function midDay() {
   const session = GameSession.create(7);
-  session.admin({ type: "setCash", cents: 100_000 });
+  session.admin({ type: "setCash", cents: 300_000 });
   session.dispatch({ type: "build", model: "changingRooms" });
   session.dispatch({ type: "build", model: "straightSlide" });
   session.dispatch({ type: "upgrade", building: 2 });

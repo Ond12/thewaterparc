@@ -18,7 +18,7 @@ it("un objectif est payé dès qu'il est rempli, et une seule fois", () => {
   const { session, reached, cash } = start();
   session.dispatch({ type: "build", model: "changingRooms" });
   expect(reached).toEqual(["rooms"]);
-  expect(cash()).toBe(30_000 - 5_400 + goalOf("rooms").rewardCents);
+  expect(cash()).toBe(90_000 - 16_200 + goalOf("rooms").rewardCents);
   session.dispatch({ type: "sell", building: 1 });
   session.dispatch({ type: "build", model: "changingRooms" });
   expect(reached).toEqual(["rooms"]);

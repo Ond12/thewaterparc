@@ -6,7 +6,7 @@ import { trendsOf } from "../src/core/trends.ts";
 
 function playedDay() {
   const session = GameSession.create(3);
-  session.admin({ type: "setCash", cents: 100_000 });
+  session.admin({ type: "setCash", cents: 300_000 });
   for (const model of ["changingRooms", "paddlingPool", "straightSlide"] as const) session.dispatch({ type: "build", model });
   session.dispatch({ type: "startDay" });
   session.admin({ type: "finishDay" });

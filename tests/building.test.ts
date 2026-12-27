@@ -5,7 +5,7 @@ import { GameSession } from "../src/core/session.ts";
 import { TICK_MS } from "../src/core/state.ts";
 import { startWithoutGoals } from "./helpers.ts";
 
-const START = 30_000;
+const START = 90_000;
 
 function start() {
   const session = startWithoutGoals(1);
@@ -26,18 +26,18 @@ describe("achat", () => {
     const { session, events, build, cash } = start();
     expect(build("straightSlide")).toEqual({ ok: true });
     expect(session.state.buildings).toEqual([{ id: 1, model: "straightSlide", level: 0 }]);
-    expect(cash()).toBe(START - 24_900);
-    expect(events).toEqual([{ type: "built", building: 1, model: "straightSlide", costCents: 24_900 }]);
+    expect(cash()).toBe(START - 74_700);
+    expect(events).toEqual([{ type: "built", building: 1, model: "straightSlide", costCents: 74_700 }]);
   });
 
   it("est possible avec exactement la somme, refusé avec un centime de moins", () => {
     const { session, events, build, cash } = start();
-    session.admin({ type: "setCash", cents: 24_899 });
+    session.admin({ type: "setCash", cents: 74_699 });
     expect(build("straightSlide")).toEqual({ ok: false, reason: "notEnoughCash" });
-    expect(cash()).toBe(24_899);
+    expect(cash()).toBe(74_699);
     expect(session.state.buildings).toEqual([]);
     expect(events).toEqual([]);
-    session.admin({ type: "setCash", cents: 24_900 });
+    session.admin({ type: "setCash", cents: 74_700 });
     expect(build("straightSlide")).toEqual({ ok: true });
     expect(cash()).toBe(0);
   });
@@ -69,7 +69,7 @@ describe("amélioration", () => {
       upgrade(1);
       return before - session.state.finance.cashCents;
     });
-    expect(costs).toEqual([16_600, 24_900, 33_200, 41_500, 51_900]);
+    expect(costs).toEqual([49_800, 74_700, 99_600, 124_500, 155_600]);
     expect(session.state.buildings[0]?.level).toBe(5);
     expect(GameSession.load(session.save()).state.buildings[0]?.level).toBe(5);
   });
@@ -123,12 +123,12 @@ describe("amélioration", () => {
 describe("vente", () => {
   it("rend la moitié de l'achat et des améliorations", () => {
     const { session, build, upgrade, sell, cash } = start();
-    session.admin({ type: "setCash", cents: 100_000 });
+    session.admin({ type: "setCash", cents: 300_000 });
     build("straightSlide");
     upgrade(1);
     const before = cash();
     expect(sell(1)).toEqual({ ok: true });
-    expect(cash() - before).toBe(20_750);
+    expect(cash() - before).toBe(62_250);
     expect(session.state.buildings).toEqual([]);
     expect(sell(1)).toEqual({ ok: false, reason: "unknownBuilding" });
   });

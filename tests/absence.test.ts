@@ -26,7 +26,7 @@ it("15 minutes d'absence rapportent le gain d'un jour, sans plafond de durée", 
 
 it("le gain prévu reste proche d'une vraie journée", () => {
   const session = openPark();
-  session.admin({ type: "setCash", cents: 100_000 });
+  session.admin({ type: "setCash", cents: 300_000 });
   for (const model of ["smallPool", "largePool", "toilets", "snackBar"] as const) session.dispatch({ type: "build", model });
   let planned = 0;
   let played = 0;

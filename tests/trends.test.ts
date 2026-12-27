@@ -1,0 +1,49 @@
+import { expect, it } from "vitest";
+import { GameSession } from "../src/core/session.ts";
+import { trendsOf } from "../src/core/trends.ts";
+
+function playedDay() {
+  const session = GameSession.create(3, "easy");
+  for (const model of ["changingRooms", "paddlingPool", "straightSlide"] as const) session.dispatch({ type: "build", model });
+  session.dispatch({ type: "startDay" });
+  session.admin({ type: "finishDay" });
+  return session;
+}
+
+it("ne compare rien le premier jour", () => {
+  const session = GameSession.create(3);
+  expect(trendsOf(session.state)).toEqual({ visitors: null, rating: null });
+  expect(trendsOf(playedDay().state)).toEqual({ visitors: null, rating: null });
+});
+
+it("compare le jour à la veille, et la note seulement après un premier départ", () => {
+  const session = playedDay();
+  const first = session.state.today;
+  session.dispatch({ type: "startDay" });
+  expect(session.state.yesterday).toEqual(first);
+  expect(trendsOf(session.state).visitors).toEqual({ today: 91, yesterday: first.arrivals });
+  expect(trendsOf(session.state).rating).toBeNull();
+  session.admin({ type: "finishDay" });
+  const { today } = session.state;
+  expect(trendsOf(session.state)).toEqual({
+    visitors: { today: today.arrivals, yesterday: first.arrivals },
+    rating: { today: today.ratingSum / today.departures, yesterday: first.ratingSum / first.departures },
+  });
+});
+
+it("prévoit tout de suite une baisse quand le prix monte", () => {
+  const session = playedDay();
+  session.dispatch({ type: "startDay" });
+  session.dispatch({ type: "setPrice", item: "entry", cents: 5_000 });
+  const { visitors } = trendsOf(session.state);
+  expect(visitors!.today).toBeLessThan(visitors!.yesterday);
+});
+
+it("la veille est sauvegardée, vérifiée, et absente d'une partie de la version 5", () => {
+  const session = playedDay();
+  session.dispatch({ type: "startDay" });
+  expect(GameSession.load(session.save()).state.yesterday).toEqual(session.state.yesterday);
+  const { yesterday, ...old } = session.state;
+  expect(GameSession.load(JSON.stringify({ ...old, version: 5 })).state.yesterday).toBeNull();
+  expect(() => GameSession.load(JSON.stringify({ ...old, yesterday: { ...yesterday, arrivals: -1 } }))).toThrow();
+});

@@ -42,6 +42,7 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
   }
   if (current.version === 3) current = { ...current, version: 4, variables: allVariablesOn() };
   if (current.version === 4) current = { ...current, version: 5, difficulty: DEFAULT_DIFFICULTY };
+  if (current.version === 5) current = { ...current, version: 6, yesterday: null };
   return current;
 }
 
@@ -68,6 +69,7 @@ function isGameState(data: Record<string, unknown>): data is GameState {
     areVisitors(visitors, nextVisitorId as number, new Set(buildings.map(({ id }) => id))) &&
     (phase === "open" || visitors.length === 0) &&
     isDayStats(today) &&
+    (data.yesterday === null || isDayStats(data.yesterday)) &&
     hasAll(variables, VARIABLES, (value) => typeof value === "boolean")
   );
 }

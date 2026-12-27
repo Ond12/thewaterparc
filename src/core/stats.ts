@@ -1,6 +1,6 @@
 import { NEEDS, type Need } from "./catalog.ts";
 import type { DayReport } from "./events.ts";
-import { COMPLAINTS, type Complaint, type DeepReadonly, type GameState, type Visitor } from "./state.ts";
+import { COMPLAINTS, type Complaint, type DayStats, type DeepReadonly, type GameState, type Visitor } from "./state.ts";
 
 type ReadState = DeepReadonly<GameState>;
 export type Occupancy = { using: number; queue: number[] };
@@ -52,8 +52,10 @@ export function mainComplaintOf(complaints: Readonly<Record<Complaint, number>>)
   return main;
 }
 
-export const averageRatingOf = ({ today }: ReadState): number | null =>
-  today.departures === 0 ? null : today.ratingSum / today.departures;
+export const ratingOf = ({ departures, ratingSum }: DeepReadonly<DayStats>): number | null =>
+  departures === 0 ? null : ratingSum / departures;
+
+export const averageRatingOf = ({ today }: ReadState): number | null => ratingOf(today);
 
 export function dayReport(state: ReadState, dailyCostCents: number): DayReport {
   const { today } = state;

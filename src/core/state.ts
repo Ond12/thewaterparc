@@ -3,7 +3,7 @@ import { NEEDS, type ModelId, type Need } from "./catalog.ts";
 import { DEFAULT_DIFFICULTY, type Difficulty } from "./difficulty.ts";
 import { isSeed } from "./lib/random.ts";
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 export const TICK_MS = 100;
 export const TICKS_PER_DAY = balance.ticksPerDay;
 
@@ -119,6 +119,8 @@ export type GameState = {
   nextVisitorId: number;
   /** Chiffres du jour, remis à zéro à l'ouverture. */
   today: DayStats;
+  /** Chiffres du jour précédent, ou null s'il n'y en a pas. */
+  yesterday: DayStats | null;
   variables: Record<Variable, boolean>;
   difficulty: Difficulty;
 };
@@ -142,6 +144,7 @@ export function createState(seed: number, difficulty: Difficulty = DEFAULT_DIFFI
     visitors: [],
     nextVisitorId: 1,
     today: emptyDay(),
+    yesterday: null,
     variables: allVariablesOn(),
     difficulty,
   };

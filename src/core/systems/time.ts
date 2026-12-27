@@ -5,7 +5,10 @@ import { emptyDay, TICKS_PER_DAY, type GameState } from "../state.ts";
 export function startDay(state: GameState, emit: Emit): boolean {
   const { clock } = state;
   if (clock.phase === "open") return false;
-  if (clock.phase === "report") clock.day += 1;
+  if (clock.phase === "report") {
+    clock.day += 1;
+    state.yesterday = state.today;
+  }
   clock.tick = 0;
   clock.phase = "open";
   state.today = emptyDay();

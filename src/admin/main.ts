@@ -18,6 +18,7 @@ import { GameSession } from "../core/session.ts";
 import { COMPLAINTS, TICKS_PER_DAY, VARIABLES, type Speed, type Variable } from "../core/state.ts";
 import { averageRatingOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
 import { dailyCostsOf } from "../core/systems/finance.ts";
+import { trendsOf, type Trend } from "../core/trends.ts";
 import { ENTRY_PRICE_LIMIT_CENTS, expectedVisitors } from "../core/systems/visitors.ts";
 import {
   complaints,
@@ -205,6 +206,8 @@ function renderOccupancy(): void {
 
 const SAMPLE_SIZE = 8;
 const DAY_FIGURES = ["Attendus", "Arrivés", "Partis", "En activité", "Note", "Recettes"];
+const ARRIVALS = 1;
+const RATING = 4;
 
 /** Les cases sont créées une fois, puis seul leur texte change. */
 function prepareVisitors(): void {
@@ -213,8 +216,16 @@ function prepareVisitors(): void {
       const box = document.createElement("div");
       const name = document.createElement("dt");
       const value = document.createElement("dd");
+      const text = document.createElement("span");
       name.textContent = label;
-      value.id = `figure-${i}`;
+      text.id = `figure-${i}`;
+      value.append(text);
+      if (i === ARRIVALS || i === RATING) {
+        const trend = document.createElement("span");
+        trend.id = `trend-${i}`;
+        trend.setAttribute("role", "img");
+        value.append(" ", trend);
+      }
       box.append(name, value);
       return box;
     }),
@@ -303,6 +314,20 @@ function renderVariables(): void {
   el<HTMLButtonElement>("variables-all").disabled = VARIABLES.every((key) => switches[key]);
 }
 
+/** Un + vert en hausse, un − rouge en baisse, rien si le chiffre affiché est le même que la veille. */
+function renderTrend(figure: number, trend: Trend | null, format: (value: number) => string): void {
+  const node = el(`trend-${figure}`);
+  const changed = trend !== null && format(trend.today) !== format(trend.yesterday);
+  node.hidden = !changed;
+  if (!changed) return;
+  const up = trend.today > trend.yesterday;
+  setText(node.id, up ? "+" : "−");
+  node.className = up ? "up" : "down";
+  const when = session.state.clock.phase === "open" && figure === ARRIVALS ? "prévus ce soir" : "ce jour";
+  node.title = `En ${up ? "hausse" : "baisse"} : ${format(trend.today)} ${when}, ${format(trend.yesterday)} la veille`;
+  node.setAttribute("aria-label", node.title);
+}
+
 function renderVisitors(): void {
   const { state } = session;
   const { today, visitors, buildings } = state;
@@ -316,6 +341,9 @@ function renderVisitors(): void {
     formatMoney(today.entryIncomeCents + today.snackIncomeCents),
   ];
   figures.forEach((value, i) => setText(`figure-${i}`, String(value)));
+  const trends = trendsOf(state);
+  renderTrend(ARRIVALS, trends.visitors, String);
+  renderTrend(RATING, trends.rating, formatRating);
 
   for (const complaint of COMPLAINTS) {
     const count = today.complaints[complaint];

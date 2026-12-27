@@ -4,6 +4,8 @@
   --ink: light-dark(#06252a, #e4f6f6);
   --soft: light-dark(#4a6468, #9dbcbf);
   --line: light-dark(#b9cfd1, #2c4a4e);
+  --up: light-dark(#0b7a34, #5fe08d);
+  --down: light-dark(#c4161c, #ff8a8a);
   --pool: light-dark(#5fdcd6, #0b4f55);
   --pool-soft: light-dark(#0f4a50, #b9e4e4);
   --action: light-dark(#06252a, #ffe14d);
@@ -71,6 +73,9 @@ section { border-top: 2px solid var(--ink); padding-top: 4px; }
 #day-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 4px 12px; margin: 0 0 6px; }
 #day-figures dt { font-size: 13px; color: var(--soft); }
 #day-figures dd { margin: 0; font-size: 15px; font-weight: 700; }
+#day-figures [role="img"] { font-size: 18px; font-weight: 800; line-height: 1; }
+.up { color: var(--up); }
+.down { color: var(--down); }
 .variable { display: grid; grid-template-columns: 9.5em minmax(0, 1fr) 2.2em 40px; align-items: center; gap: 8px; min-height: 26px; cursor: pointer; }
 .variable progress { border: 1px solid var(--soft); }
 .variable .live { grid-column: 2 / 4; color: var(--soft); }

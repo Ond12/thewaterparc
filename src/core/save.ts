@@ -1,7 +1,7 @@
 import { isModelId, MAX_LEVEL, MIN_LEVEL, NEEDS } from "./catalog.ts";
 import { DEFAULT_DIFFICULTY, isDifficulty } from "./difficulty.ts";
 import { isSeed } from "./lib/random.ts";
-import { allVariablesOn, COMPLAINTS, emptyDay, PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type Building, type DayStats, type GameState, type Visitor, VARIABLES } from "./state.ts";
+import { allVariablesOn, COMPLAINTS, emptyDay, PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type Building, type GameState, type Visitor, VARIABLES } from "./state.ts";
 
 export type SaveProblem = "unreadable" | "newerVersion" | "invalid";
 
@@ -43,6 +43,10 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
   if (current.version === 3) current = { ...current, version: 4, variables: allVariablesOn() };
   if (current.version === 4) current = { ...current, version: 5, difficulty: DEFAULT_DIFFICULTY };
   if (current.version === 5) current = { ...current, version: 6, yesterday: null };
+  if (current.version === 6) {
+    const unknownCost = (day: unknown) => (isRecord(day) ? { ...day, dailyCostCents: null } : day);
+    current = { ...current, version: 7, today: unknownCost(current.today), yesterday: unknownCost(current.yesterday) };
+  }
   return current;
 }
 
@@ -80,9 +84,10 @@ const hasAll = (value: unknown, keys: readonly string[], check: (item: unknown) 
   isRecord(value) && keys.every((key) => check(value[key]));
 
 function isDayStats(value: unknown): boolean {
+  if (!isRecord(value) || (value.dailyCostCents !== null && !isCount(value.dailyCostCents))) return false;
   return (
     hasAll(value, ["arrivals", "departures", "ratingSum", "entryIncomeCents", "snackIncomeCents"], isCount) &&
-    hasAll((value as DayStats).complaints, COMPLAINTS, isCount)
+    hasAll(value.complaints, COMPLAINTS, isCount)
   );
 }
 

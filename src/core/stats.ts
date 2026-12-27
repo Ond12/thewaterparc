@@ -58,6 +58,10 @@ export const ratingOf = ({ departures, ratingSum }: DeepReadonly<DayStats>): num
 export const incomeOf = ({ entryIncomeCents, snackIncomeCents }: DeepReadonly<DayStats>): number =>
   entryIncomeCents + snackIncomeCents;
 
+/** Recettes moins coûts du jour, ou null avant la fermeture. Achats, améliorations et ventes ne comptent pas. */
+export const resultOf = (day: DeepReadonly<DayStats>): number | null =>
+  day.dailyCostCents === null ? null : incomeOf(day) - day.dailyCostCents;
+
 export const averageRatingOf = ({ today }: ReadState): number | null => ratingOf(today);
 
 export function dayReport(state: ReadState, dailyCostCents: number): DayReport {

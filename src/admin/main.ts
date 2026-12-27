@@ -16,7 +16,7 @@ import { isSeed } from "../core/lib/random.ts";
 import { SaveError } from "../core/save.ts";
 import { GameSession } from "../core/session.ts";
 import { COMPLAINTS, TICKS_PER_DAY, VARIABLES, type Speed, type Variable } from "../core/state.ts";
-import { averageRatingOf, incomeOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
+import { averageRatingOf, incomeOf, resultOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
 import { dailyCostsOf } from "../core/systems/finance.ts";
 import { trendsOf, type Trend } from "../core/trends.ts";
 import { ENTRY_PRICE_LIMIT_CENTS, expectedVisitors } from "../core/systems/visitors.ts";
@@ -25,6 +25,7 @@ import {
   describeActivity,
   describeEvent,
   difficulties,
+  formatEuros,
   formatMoneyShort as formatMoney,
   formatRating,
   formatTicks,
@@ -205,10 +206,11 @@ function renderOccupancy(): void {
 }
 
 const SAMPLE_SIZE = 8;
-const DAY_FIGURES = ["Attendus", "Arrivés", "Partis", "En activité", "Note", "Recettes"];
+const DAY_FIGURES = ["Attendus", "Arrivés", "Partis", "En activité", "Note", "Recettes", "Perte/gain"];
 const ARRIVALS = 1;
 const RATING = 4;
 const INCOME = 5;
+const RESULT = 6;
 const COMPARED = [ARRIVALS, RATING, INCOME];
 
 /** Les cases sont créées une fois, puis seul leur texte change. */
@@ -228,6 +230,7 @@ function prepareVisitors(): void {
         trend.setAttribute("role", "img");
         value.append(" ", trend);
       }
+      if (i === RESULT) box.title = "Recettes moins coûts du jour, à la fin de la journée. Les achats et les ventes ne comptent pas.";
       box.append(name, value);
       return box;
     }),
@@ -334,19 +337,22 @@ function renderVisitors(): void {
   const { state } = session;
   const { today, visitors, buildings } = state;
   const summary = summarizeVisitors(state);
+  const result = resultOf(today);
   const figures = [
     expectedVisitors(state),
     today.arrivals,
     today.departures,
     summary?.using ?? 0,
-    averageRatingOf(state) === null ? "–" : formatRating(averageRatingOf(state)),
-    formatMoney(incomeOf(today)),
+    averageRatingOf(state) === null ? "–" : formatRating(averageRatingOf(state)).replace(" sur ", "/"),
+    formatEuros(incomeOf(today)),
+    result === null ? "–" : `${result > 0 ? "+" : ""}${formatEuros(result)}`,
   ];
   figures.forEach((value, i) => setText(`figure-${i}`, String(value)));
+  el(`figure-${RESULT}`).className = result === null || result === 0 ? "" : result > 0 ? "up" : "down";
   const trends = trendsOf(state);
   renderTrend(ARRIVALS, trends.visitors, String);
   renderTrend(RATING, trends.rating, formatRating);
-  renderTrend(INCOME, trends.income, formatMoney);
+  renderTrend(INCOME, trends.income, formatEuros);
 
   for (const complaint of COMPLAINTS) {
     const count = today.complaints[complaint];

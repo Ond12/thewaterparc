@@ -15,5 +15,6 @@ export function runTick(state: GameState, emit: Emit): void {
   if (!isClosingTime(state)) return;
   sendEveryoneHome(state);
   const dailyCostCents = payDailyCosts(state);
+  state.today.dailyCostCents = dailyCostCents;
   closeDay(state, dayReport(state, dailyCostCents), emit);
 }

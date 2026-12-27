@@ -3,7 +3,7 @@ import { NEEDS, type ModelId, type Need } from "./catalog.ts";
 import { DEFAULT_DIFFICULTY, type Difficulty } from "./difficulty.ts";
 import { isSeed } from "./lib/random.ts";
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 export const TICK_MS = 100;
 export const TICKS_PER_DAY = balance.ticksPerDay;
 
@@ -70,6 +70,8 @@ export type DayStats = {
   ratingSum: number;
   entryIncomeCents: number;
   snackIncomeCents: number;
+  /** Coûts payés à la fermeture, ou null tant qu'ils ne le sont pas. */
+  dailyCostCents: number | null;
   /** Plainte principale de chaque visiteur parti mécontent de quelque chose. */
   complaints: Record<Complaint, number>;
 };
@@ -89,6 +91,7 @@ export const emptyDay = (): DayStats => ({
   ratingSum: 0,
   entryIncomeCents: 0,
   snackIncomeCents: 0,
+  dailyCostCents: null,
   complaints: noComplaints(),
 });
 

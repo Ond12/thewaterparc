@@ -56,7 +56,7 @@ describe("paliers", () => {
   it("peuvent tous être atteints, et leurs étapes montent toujours", () => {
     for (const id of ACHIEVEMENTS) {
       const { steps } = achievementOf(id);
-      expect([1, 4], id).toContain(steps.length);
+      expect([1, 6], id).toContain(steps.length);
       expect(steps, id).toEqual([...steps].sort((a, b) => a - b));
       expect(new Set(steps).size, id).toBe(steps.length);
     }
@@ -64,9 +64,9 @@ describe("paliers", () => {
     const { session } = start((state) => {
       Object.assign(state.records, top);
       state.finance.cashCents = 1e12;
-      state.clock.day = 5_000;
+      state.clock.day = 10_000;
       state.visitors = [];
-      state.history = Array.from({ length: 4_999 }, () => ({ resultCents: 0, visitors: 0, rating: null }));
+      state.history = Array.from({ length: 9_999 }, () => ({ resultCents: 0, visitors: 0, rating: null }));
       state.buildings = [...ATTRACTIONS, "snackBar" as const].map((model, i) => ({ id: i + 1, model, level: model === "snackBar" ? MAX_LEVEL : MAX_LEVEL - 10, cleanliness: 100, tooDirty: false, wear: 0, repairTicks: null }));
       state.nextBuildingId = 50;
     });
@@ -190,9 +190,18 @@ describe("sauvegarde", () => {
     expect(loaded.achievements.firstSplash).toBe(1);
   });
 
+  it("rattrape au chargement les paliers ajoutés depuis, sans en retirer", () => {
+    const { session } = start((state) => {
+      state.buildings = ATTRACTIONS.map((model, i) => newBuilding(i + 1, model, 0));
+      state.nextBuildingId = 50;
+      state.achievements = { fullPark: 4, crowd: 4 };
+    });
+    expect(session.state.achievements).toMatchObject({ fullPark: 6, crowd: 4 });
+  });
+
   it("refuse des succès abîmés", () => {
     const { state } = start().session;
-    for (const change of [{ achievements: { crowd: 5 } }, { achievements: { inconnu: 1 } }, { achievements: null }, { records: { ...state.records, tips: -1 } }, { records: {} }]) {
+    for (const change of [{ achievements: { crowd: 7 } }, { achievements: { inconnu: 1 } }, { achievements: null }, { records: { ...state.records, tips: -1 } }, { records: {} }]) {
       expect(() => GameSession.load(JSON.stringify({ ...state, ...change })), JSON.stringify(change)).toThrow();
     }
     expect(isAchievementId("toString")).toBe(false);
@@ -214,7 +223,7 @@ describe("textes", () => {
 
   it("montre l'avancement sans jamais annoncer un palier trop tôt, et cache les secrets", () => {
     const state = withRecords({ dayVisitors: 120, rating: 3.99, earnedCents: 999_999 });
-    expect(viewAchievement(state, "crowd")).toMatchObject({ goal: "250 visiteurs en un jour", progress: "120 sur 250", tier: 1, tiers: 4 });
+    expect(viewAchievement(state, "crowd")).toMatchObject({ goal: "250 visiteurs en un jour", progress: "120 sur 250", tier: 1, tiers: 6 });
     expect(viewAchievement(state, "goodAddress")).toMatchObject({ progress: "3,99 sur 4", tier: 0 });
     expect(plain(viewAchievement(state, "millionaire").progress)).toBe("9 999 € sur 10 000 €");
     expect(viewAchievement(state, "alone")).toMatchObject({ name: "Succès secret", hidden: true });

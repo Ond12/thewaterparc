@@ -181,19 +181,21 @@ section { border-top: 2px solid var(--ink); padding-top: 4px; }
 
 #achievements-summary { font-size: 16px; font-weight: 700; }
 #panel-achievements { align-items: start; }
-.achievements li { display: grid; grid-template-columns: minmax(0, 1fr) 6em 5em; align-content: center; gap: 1px 8px; height: 66px; }
-.achievements .medals { display: flex; justify-content: flex-end; align-items: center; gap: 5px; }
+.achievements li { display: grid; grid-template-columns: minmax(0, 1fr) 4em 7em; align-content: center; gap: 1px 8px; height: 66px; }
+.achievements .medals { display: flex; justify-content: flex-end; align-items: center; gap: 3px; }
 .achievements strong { grid-column: span 2; }
 .achievements .goal { grid-column: 1 / -1; height: 1lh; overflow: hidden; }
 .achievements progress { height: 8px; border: 1px solid var(--soft); }
 .achievements .cut { grid-column: span 2; height: 1lh; text-align: right; }
 .achievements strong.cut { text-align: left; }
-.medals i { width: 14px; height: 14px; border: 2px solid var(--line); border-radius: 50%; }
+.medals i { box-sizing: border-box; width: 12px; height: 12px; border: 2px solid var(--line); border-radius: 50%; }
 .medals .won { border-color: var(--medal); background: var(--medal); }
 .bronze { --medal: #a9652b; }
 .argent { --medal: #8c9aa3; }
 .or { --medal: #d19a00; }
 .diamant { --medal: #2b9fe0; }
+.maître { --medal: #8a4fd0; }
+.légende { --medal: #d8327a; }
 
 @media (max-width: 1300px) {
   .achievements li { height: 82px; }

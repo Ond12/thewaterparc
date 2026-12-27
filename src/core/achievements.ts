@@ -71,7 +71,7 @@ export type Achievement = { group: AchievementGroup; measure: Measure; steps: nu
 
 export const achievementOf = (id: AchievementId): Achievement => (settings.list as Record<AchievementId, Achievement>)[id];
 
-/** Un succès à plusieurs étapes donne un palier à chacune : bronze, argent, or, diamant. */
+/** Un succès à plusieurs étapes donne un palier à chacune : bronze, argent, or, diamant, maître, légende. */
 export const TIER_COUNT = ACHIEVEMENTS.reduce((sum, id) => sum + achievementOf(id).steps.length, 0);
 
 /** Une note moyenne affichée « 4 » compte comme un 4. */

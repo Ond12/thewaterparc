@@ -308,7 +308,7 @@ export const achievementGroups: Record<AchievementGroup, string> = {
   secret: "Secrets",
 };
 
-export const tierNames = ["bronze", "argent", "or", "diamant"] as const;
+export const tierNames = ["bronze", "argent", "or", "diamant", "maître", "légende"] as const;
 
 /** Un nom par succès, ou un par palier quand il change en grandissant. */
 const achievementNames: Record<AchievementId, string | readonly string[]> = {
@@ -318,8 +318,8 @@ const achievementNames: Record<AchievementId, string | readonly string[]> = {
   fullPark: "Parc complet",
   perfectionist: "Perfectionniste",
   allAtTheTop: "Tout au top",
-  crowd: ["Petite foule", "Petite foule", "Marée humaine", "Marée humaine"],
-  fame: ["Bain de foule", "Bain de foule", "Bain de foule", "Phénomène mondial"],
+  crowd: ["Petite foule", "Petite foule", "Marée humaine", "Marée humaine", "Marée humaine", "Marée humaine"],
+  fame: ["Bain de foule", "Bain de foule", "Bain de foule", "Phénomène mondial", "Phénomène mondial", "Phénomène mondial"],
   piggyBank: "Tirelire",
   millionaire: "Millionnaire",
   goldenDay: "Journée en or",

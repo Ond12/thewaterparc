@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Panneau admin du parc</title>
+<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y lance les journées, règle la vitesse, change le prix d'entrée et la trésorerie, sauvegarde et recharge la partie, et lit le journal et les données brutes. Bandeau turquoise avec le jour et l'horloge, puis des formulaires simples.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <h1>Panneau admin du parc</h1>
+  <div class="figures">
+    <p class="day">Jour <span id="day"></span></p>
+    <p><span class="label">Phase</span><strong id="phase"></strong></p>
+    <p><span class="label">Trésorerie</span><strong id="cash"></strong></p>
+    <p><span class="label">Prix d'entrée</span><strong id="price"></strong></p>
+  </div>
+  <progress id="progress" value="0" aria-label="Avancement de la journée"></progress>
+  <p id="clock"></p>
+  <div class="row">
+    <button id="start" class="main"></button>
+    <button id="finish">Finir la journée d'un coup</button>
+    <div class="speeds" role="group" aria-label="Vitesse">
+      <button data-speed="0">Pause</button>
+      <button data-speed="1">x1</button>
+      <button data-speed="2">x2</button>
+      <button data-speed="4">x4</button>
+    </div>
+  </div>
+</header>
+
+<p id="message" role="status"></p>
+
+<main>
+  <section>
+    <h2>Argent</h2>
+    <form id="price-form">
+      <label for="price-input">Nouveau prix d'entrée (€)</label>
+      <div class="row"><input id="price-input" inputmode="decimal" autocomplete="off" placeholder="25"><button>Appliquer</button></div>
+    </form>
+    <form id="cash-form">
+      <label for="cash-input">Fixer la trésorerie (€), pour les tests</label>
+      <div class="row"><input id="cash-input" autocomplete="off" placeholder="-500"><button>Appliquer</button></div>
+    </form>
+  </section>
+
+  <section>
+    <h2>Nouvelle partie</h2>
+    <form id="new-form">
+      <label for="seed-input">Graine du hasard</label>
+      <div class="row"><input id="seed-input" inputmode="numeric" autocomplete="off" value="1"><button>Recommencer</button></div>
+      <p class="hint">La même graine et les mêmes actions donnent toujours la même partie. La partie en cours est remplacée.</p>
+    </form>
+  </section>
+
+  <section>
+    <h2>Sauvegarde</h2>
+    <p class="hint">La partie est gardée automatiquement dans ce navigateur. Pour la conserver ailleurs, copiez le texte.</p>
+    <label for="save-text">Texte de la sauvegarde</label>
+    <textarea id="save-text" rows="5" spellcheck="false"></textarea>
+    <div class="row">
+      <button id="save">Sauvegarder ici</button>
+      <button id="copy">Copier</button>
+      <button id="load">Charger ce texte</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Journal</h2>
+    <ol id="log" reversed></ol>
+    <p id="log-empty" class="hint">Lancez une journée : les événements du parc apparaîtront ici.</p>
+  </section>
+
+  <section class="wide">
+    <h2>Données brutes</h2>
+    <pre id="raw" tabindex="0"></pre>
+  </section>
+</main>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>

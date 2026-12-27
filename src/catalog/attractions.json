@@ -1,6 +1,6 @@
 {
   "paddlingPool": {
-    "priceCents": 54000,
+    "priceCents": 18000,
     "dailyCostCents": 375,
     "visitors": 14,
     "capacity": 7,
@@ -10,7 +10,7 @@
     }
   },
   "smallPool": {
-    "priceCents": 67500,
+    "priceCents": 34000,
     "dailyCostCents": 560,
     "visitors": 19,
     "capacity": 8,
@@ -20,7 +20,7 @@
     }
   },
   "largePool": {
-    "priceCents": 93000,
+    "priceCents": 62000,
     "dailyCostCents": 680,
     "visitors": 21,
     "capacity": 12,
@@ -30,7 +30,7 @@
     }
   },
   "sportsPool": {
-    "priceCents": 108000,
+    "priceCents": 90000,
     "dailyCostCents": 790,
     "visitors": 24,
     "capacity": 10,

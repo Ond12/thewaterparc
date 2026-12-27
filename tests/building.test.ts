@@ -5,7 +5,7 @@ import { GameSession } from "../src/core/session.ts";
 import { TICK_MS } from "../src/core/state.ts";
 import { startWithoutGoals } from "./helpers.ts";
 
-const START = 90_000;
+const START = 30_000;
 
 function start() {
   const session = startWithoutGoals(1);
@@ -24,10 +24,10 @@ function start() {
 describe("achat", () => {
   it("ajoute l'élément au niveau 0 et retire son prix", () => {
     const { session, events, build, cash } = start();
-    expect(build("straightSlide")).toEqual({ ok: true });
-    expect(session.state.buildings).toEqual([{ id: 1, model: "straightSlide", level: 0 }]);
-    expect(cash()).toBe(START - 74_700);
-    expect(events).toEqual([{ type: "built", building: 1, model: "straightSlide", costCents: 74_700 }]);
+    expect(build("paddlingPool")).toEqual({ ok: true });
+    expect(session.state.buildings).toEqual([{ id: 1, model: "paddlingPool", level: 0 }]);
+    expect(cash()).toBe(START - 10_800);
+    expect(events).toEqual([{ type: "built", building: 1, model: "paddlingPool", costCents: 10_800 }]);
   });
 
   it("est possible avec exactement la somme, refusé avec un centime de moins", () => {
@@ -112,8 +112,8 @@ describe("amélioration", () => {
 
   it("est refusée sans assez d'argent, ou pour un élément absent", () => {
     const { session, build, upgrade } = start();
-    build("straightSlide");
-    session.admin({ type: "setCash", cents: 14_399 });
+    build("paddlingPool");
+    session.admin({ type: "setCash", cents: 7_199 });
     expect(upgrade(1)).toEqual({ ok: false, reason: "notEnoughCash" });
     expect(upgrade(9)).toEqual({ ok: false, reason: "unknownBuilding" });
     expect(session.state.buildings[0]?.level).toBe(0);

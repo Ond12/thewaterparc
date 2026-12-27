@@ -181,7 +181,7 @@ export class TestConsole {
     return [
       `Jour ${clock.day} · ${phases[clock.phase]} · ${formatClock(clock.tick)}, fermeture à ${formatClock(TICKS_PER_DAY)} · ${speed}`,
       `Trésorerie ${formatMoney(finance.cashCents)} · entrée ${formatMoney(entryPriceOf(this.#session.state))} · snack ${formatMoney(snackPriceOf(this.#session.state))}`,
-      ...(next ? [`Prochain achat : ${name}, ${delay}`] : []),
+      ...(next ? [`Prochain achat conseillé : ${name}, ${delay}`] : []),
     ].join("\n");
   }
 

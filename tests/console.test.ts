@@ -81,8 +81,8 @@ it("coupe et remet une variable des visiteurs", () => {
 
 it("montre les objectifs, le prochain achat, et simule une absence", () => {
   const game = openConsole();
-  expect(game.run("objectifs")).toContain("Acheter : Vestiaires · +5,00");
-  expect(game.run("etat")).toContain("Prochain achat : Vestiaires");
+  expect(game.run("objectifs")).toContain("Acheter : Vestiaires · +15,00");
+  expect(game.run("etat")).toContain("Prochain achat conseillé : Vestiaires");
   expect(game.run("absence 8")).toContain("rien rapporté");
   expect(game.run("acheter vestiaires")).toContain("Objectif atteint : Acheter : Vestiaires");
   game.run("acheter pataugeoire");

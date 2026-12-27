@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { goalOf, type GoalId } from "../src/core/goals.ts";
 import { SaveError } from "../src/core/save.ts";
 import { GameSession } from "../src/core/session.ts";
+import { TICK_MS } from "../src/core/state.ts";
 
 const rewardsOf = (goals: readonly GoalId[]) => goals.reduce((sum, id) => sum + goalOf(id).rewardCents, 0);
 
@@ -22,8 +23,7 @@ function midDay() {
   session.dispatch({ type: "build", model: "straightSlide" });
   session.dispatch({ type: "upgrade", building: 2 });
   session.dispatch({ type: "startDay" });
-  session.advance(60_000);
-  session.dispatch({ type: "setSnackPrice", cents: 650 });
+  session.advance(600 * TICK_MS);
   return session;
 }
 
@@ -32,7 +32,7 @@ describe("sauvegarde", () => {
     const original = midDay();
     const copy = GameSession.load(original.save());
     expect(copy.state).toEqual(original.state);
-    for (const session of [original, copy]) session.advance(200_000);
+    for (const session of [original, copy]) session.advance(2000 * TICK_MS);
     expect(copy.save()).toBe(original.save());
   });
 
@@ -62,7 +62,6 @@ describe("sauvegarde", () => {
     ["clock", { speed: 3 }],
     ["finance", { cashCents: null }],
     ["finance", { cashCents: -1 }],
-    ["finance", { snackPriceCents: -1 }],
     ["variables", { queues: "oui" }],
   ] as const)("refuse une valeur abîmée : %s %o", (part, change) => {
     const state = midDay().state;
@@ -73,9 +72,9 @@ describe("sauvegarde", () => {
     const old =
       '{"version":1,"seed":1,"rng":1,"clock":{"day":2,"tick":64,"phase":"open","speed":4},"finance":{"cashCents":-50000,"entryPriceCents":2550}}';
     const { state } = GameSession.load(old);
-    expect(state).toMatchObject({ version: 18, goals: [], buildings: [], nextBuildingId: 1, visitors: [] });
+    expect(state).toMatchObject({ version: 19, goals: [], buildings: [], nextBuildingId: 1, visitors: [] });
     expect(state.clock.day).toBe(2);
-    expect(state.finance).toEqual({ cashCents: 0, snackPriceCents: 50 });
+    expect(state.finance).toEqual({ cashCents: 0 });
   });
 
   it("reprend une partie de la version 2, en pleine journée et avec ses achats", () => {
@@ -83,7 +82,7 @@ describe("sauvegarde", () => {
       '{"version":2,"seed":1,"rng":1,"clock":{"day":1,"tick":64,"phase":"open","speed":1},"finance":{"cashCents":100,"entryPriceCents":2000},"buildings":[{"id":1,"model":"changingRooms","level":2},{"id":2,"model":"wavePool","level":1}],"nextBuildingId":3}';
     const session = GameSession.load(old);
     expect(session.state.buildings.map(({ level }) => level)).toEqual([2, 1]);
-    session.advance(60_000);
+    session.advance(600 * TICK_MS);
     expect(session.state.visitors.length).toBeGreaterThan(0);
   });
 
@@ -91,8 +90,7 @@ describe("sauvegarde", () => {
     const { variables, ...old } = midDay().state;
     const { state } = GameSession.load(JSON.stringify({ ...old, version: 3 }));
     expect(state.variables).toEqual(variables);
-    const smaller = old.visitors.map((visitor) => ({ ...visitor, snackBudgetCents: Math.round(visitor.snackBudgetCents / 10) }));
-    expect(state.visitors).toEqual(smaller);
+    expect(state.visitors).toEqual(old.visitors);
   });
 
   it("reprend une partie de la version 10 avec l'effet de la note activé et les autres réglages gardés", () => {
@@ -124,7 +122,7 @@ describe("sauvegarde", () => {
       history: [{ resultCents: -5_000, visitors: 60, rating: 4 }],
     };
     const loaded = GameSession.load(JSON.stringify(old)).state;
-    expect(loaded.finance).toEqual({ cashCents: 61_728 + rewardsOf(loaded.goals), snackPriceCents: 65 });
+    expect(loaded.finance).toEqual({ cashCents: 61_728 + rewardsOf(loaded.goals) });
     expect(loaded.yesterday).toMatchObject({ entryIncomeCents: 2_000, snackIncomeCents: 100, dailyCostCents: 500 });
     expect(loaded.history).toEqual([{ resultCents: -250, visitors: 60, rating: 4 }]);
     expect(loaded.buildings).toEqual(state.buildings);
@@ -139,8 +137,30 @@ describe("sauvegarde", () => {
     });
     expect([...session.state.goals].sort()).toEqual([...goals].sort());
     expect(session.state.finance.cashCents).toBe(old.finance.cashCents + rewardsOf(goals));
-    session.advance(100);
+    session.advance(TICK_MS);
     expect([...announced].sort()).toEqual([...goals].sort());
+  });
+
+  it("retire d'une partie de la version 18 tout ce qui réglait le prix du snack", () => {
+    const { state } = midDay();
+    const withComplaint = <T extends { complaints: object }>(item: T) => ({ ...item, complaints: { ...item.complaints, snackPrice: 3 } });
+    const old = {
+      ...state,
+      version: 18,
+      finance: { ...state.finance, snackPriceCents: 650 },
+      variables: { ...state.variables, price: false },
+      today: withComplaint(state.today),
+      yesterday: withComplaint(state.today),
+      visitors: state.visitors.map((visitor) => ({ ...withComplaint(visitor), snackBudgetCents: 80 })),
+    };
+    expect(GameSession.load(JSON.stringify(old)).state).toEqual({ ...state, yesterday: state.today });
+  });
+
+  it.each([[0, 0], [1, 1], [16, 1], [32, 1], [64, 2]])("convertit l'ancienne vitesse x%s en x%s", (before, after) => {
+    const { state } = midDay();
+    const old = { ...state, version: 18, clock: { ...state.clock, speed: before } };
+    expect(GameSession.load(JSON.stringify(old)).state.clock.speed).toBe(after);
+    expect(problemOf(JSON.stringify({ ...old, clock: { ...old.clock, speed: 3 } }))).toBe("invalid");
   });
 
   it.each([[["inconnu"]], [["rooms", "rooms"]], [null]])("refuse des objectifs abîmés : %o", (goals) => {

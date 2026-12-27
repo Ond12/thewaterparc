@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ATTRACTIONS, isAttraction, priceOf, statsOf, visitorsOf, type ModelId } from "../src/core/catalog.ts";
 import type { DayReport } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
-import type { GameState } from "../src/core/state.ts";
+import { TICK_MS, type GameState } from "../src/core/state.ts";
 import { occupancyOf } from "../src/core/stats.ts";
 import { expectedVisitors } from "../src/core/systems/visitors.ts";
 import { startWithoutGoals } from "./helpers.ts";
@@ -111,7 +111,7 @@ describe("files et places", () => {
     let queued = 0;
     let previous = new Map<number, number[]>();
     while (session.state.clock.phase === "open") {
-      session.advance(100);
+      session.advance(TICK_MS);
       const now = occupancyOf(session.state);
       const using = new Set(session.state.visitors.filter((v) => v.activity.kind === "using").map((v) => v.id));
       for (const { id, model, level } of session.state.buildings) {
@@ -140,8 +140,7 @@ describe("files et places", () => {
         satisfaction: 50,
         leaveAt: 1_700,
         lastBuilding: null,
-          snackBudgetCents: 500,
-        complaints: { fun: 0, hunger: 0, rest: 0, hygiene: 0, queue: 0, snackPrice: 0 },
+        complaints: { fun: 0, hunger: 0, rest: 0, hygiene: 0, queue: 0 },
       });
       state.visitors = Array.from({ length: 9 }, (_, i) => ({
         ...person(i + 1),
@@ -150,12 +149,12 @@ describe("files et places", () => {
       state.nextVisitorId = 10;
     });
     const last = () => blocked.state.visitors.find(({ id }) => id === 9)!;
-    blocked.advance(6_000);
+    blocked.advance(60 * TICK_MS);
     expect(last().complaints.queue).toBe(0);
-    blocked.advance(10_000);
+    blocked.advance(100 * TICK_MS);
     expect(last().complaints.queue).toBe(100);
     expect(last().satisfaction).toBeLessThan(50);
-    blocked.advance(14_000);
+    blocked.advance(140 * TICK_MS);
     expect(last().activity.kind).not.toBe("queueing");
   });
 });
@@ -173,18 +172,17 @@ describe("besoins", () => {
           activity: { kind: "idle" },
           leaveAt: 1_700,
           lastBuilding: null,
-          snackBudgetCents: 500,
-          complaints: { fun: 0, hunger: 0, rest: 0, hygiene: 0, queue: 0, snackPrice: 0 },
+          complaints: { fun: 0, hunger: 0, rest: 0, hygiene: 0, queue: 0 },
         },
       ];
       state.nextVisitorId = 2;
     });
     const visitor = () => tired.state.visitors[0]!;
-    tired.advance(1_000);
+    tired.advance(10 * TICK_MS);
     expect(visitor().needs.hygiene).toBeCloseTo(91.2);
     expect(visitor().activity).toMatchObject({ kind: "walking", building: 2 });
     expect(visitor().complaints.hygiene).toBe(10);
-    tired.advance(13_000);
+    tired.advance(130 * TICK_MS);
     expect(visitor().needs.hygiene).toBeLessThan(15);
     expect(visitor().satisfaction).toBeGreaterThan(50);
   });
@@ -196,13 +194,17 @@ describe("besoins", () => {
     expect(full.averageRating!).toBeGreaterThan(bare.averageRating! + 0.5);
   });
 
-  it("font renoncer au snack quand il est trop cher", () => {
-    const session = park(COMFORT);
-    session.dispatch({ type: "setSnackPrice", cents: 5_000 });
-    playDay(session);
-    expect(session.state.today.snackIncomeCents).toBe(0);
-    expect(session.state.today.complaints.snackPrice).toBeGreaterThan(0);
-    expect(session.state.today.complaints.hunger).toBe(0);
+  it("le snack améliore surtout la note, et pèse peu dans les recettes", () => {
+    let gained = 0;
+    for (const seed of [1, 2, 3]) {
+      const session = park(COMFORT, seed);
+      const without = playDay(park(COMFORT.filter((model) => model !== "snackBar"), seed));
+      gained += (playDay(session).averageRating! - without.averageRating!) / 3;
+      const { entryIncomeCents, snackIncomeCents } = session.state.today;
+      expect(snackIncomeCents).toBeGreaterThan(0);
+      expect(snackIncomeCents).toBeLessThan(0.15 * entryIncomeCents);
+    }
+    expect(gained).toBeGreaterThan(0.5);
   });
 });
 
@@ -229,7 +231,7 @@ it("les visiteurs se répartissent entre toutes les attractions", () => {
   const used = new Set<number>();
   session.dispatch({ type: "startDay" });
   while (session.state.clock.phase === "open") {
-    session.advance(100);
+    session.advance(TICK_MS);
     for (const { activity } of session.state.visitors) if (activity.kind === "using") used.add(activity.building);
   }
   expect([...used].sort()).toEqual([1, 2, 3, 4, 5, 6]);
@@ -238,7 +240,7 @@ it("les visiteurs se répartissent entre toutes les attractions", () => {
 it("vendre un élément occupé libère ses visiteurs sans bloquer la partie", () => {
   const session = park(["wavePool", "toilets"]);
   session.dispatch({ type: "startDay" });
-  session.advance(60_000);
+  session.advance(600 * TICK_MS);
   const inPool = () =>
     session.state.visitors.filter(({ activity }) => "building" in activity && activity.building === 2).length;
   expect(inPool()).toBeGreaterThan(0);
@@ -255,7 +257,7 @@ it("la même graine donne exactement la même journée, même coupée par une sa
   playDay(whole);
   const first = park(COMFORT);
   first.dispatch({ type: "startDay" });
-  first.advance(70_000);
+  first.advance(700 * TICK_MS);
   const second = GameSession.load(first.save());
   second.admin({ type: "finishDay" });
   expect(second.save()).toBe(whole.save());

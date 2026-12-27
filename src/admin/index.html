@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Panneau admin du parc</title>
-<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y active ou désactive les variables des visiteurs, achète, améliore et vend des attractions et des services avec des boutons, lance les journées, observe les visiteurs, leurs files et leurs besoins, règle la vitesse, change le prix du snack et la trésorerie, suit les objectifs payés et la barre vers le prochain achat, simule une absence, consulte dans un onglet tous les paramètres des calculs, sauvegarde et recharge la partie, et lit le journal et les données brutes. Tableau de bord compact : bandeau turquoise avec le jour et l'horloge, puis colonnes serrées.">
+<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y active ou désactive les variables des visiteurs, achète, améliore et vend des attractions et des services avec des boutons, lance les journées, observe les visiteurs, leurs files et leurs besoins, règle la vitesse, change la trésorerie, suit les objectifs payés et la barre vers le prochain achat, simule une absence, consulte dans un onglet tous les paramètres des calculs, sauvegarde et recharge la partie, et lit le journal et les données brutes. Tableau de bord compact : bandeau turquoise avec le jour et l'horloge, puis colonnes serrées.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./style.css">
@@ -25,13 +25,11 @@
     <button id="auto" aria-pressed="false" title="Lance les jours à la suite">Auto</button>
     <div class="speeds" role="group" aria-label="Vitesse">
       <button data-speed="0">Pause</button>
+      <button data-speed="0.125" title="Ralenti, pour suivre les visiteurs">x1/8</button>
       <button data-speed="1">x1</button>
       <button data-speed="2">x2</button>
       <button data-speed="4">x4</button>
       <button data-speed="8">x8</button>
-      <button data-speed="16">x16</button>
-      <button data-speed="32">x32</button>
-      <button data-speed="64">x64</button>
     </div>
     <div class="time"><progress id="progress" value="0" aria-label="Avancement de la journée"></progress><span id="clock"></span></div>
   </div>
@@ -90,10 +88,6 @@
 
   <section>
     <h2>Argent</h2>
-    <form id="snack-form" class="line">
-      <label for="snack-input">Snack (<span id="snack-price"></span>)</label>
-      <input id="snack-input" inputmode="decimal" autocomplete="off" placeholder="0,50"><button>Appliquer</button>
-    </form>
     <form id="cash-form" class="line">
       <label for="cash-input">Trésorerie (€)</label>
       <input id="cash-input" autocomplete="off" placeholder="300"><button>Appliquer</button>

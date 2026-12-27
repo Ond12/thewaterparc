@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { reputationFactorOf, reputationOf } from "../src/core/reputation.ts";
 import { GameSession } from "../src/core/session.ts";
-import type { DayRecord } from "../src/core/state.ts";
+import { TICK_MS, type DayRecord } from "../src/core/state.ts";
 import { attendanceOf } from "../src/core/systems/visitors.ts";
 
 const day = (visitors: number | null, rating: number | null): DayRecord => ({ resultCents: 0, visitors, rating });
@@ -27,7 +27,7 @@ describe("effet sur la fréquentation", () => {
     for (const model of ["changingRooms", "paddlingPool"] as const) session.dispatch({ type: "build", model });
     expect(attendanceOf(session.state)).toMatchObject({ rating: null, reputationFactor: 1 });
     session.dispatch({ type: "startDay" });
-    session.advance(120_000);
+    session.advance(1200 * TICK_MS);
     expect(attendanceOf(session.state).rating).toBeNull();
     session.admin({ type: "finishDay" });
     const { rating, reputationFactor, expected, base } = attendanceOf(session.state);

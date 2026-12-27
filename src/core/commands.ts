@@ -2,7 +2,7 @@ import { isModelId, maxLevelOf, type ModelId } from "./catalog.ts";
 import type { Emit } from "./events.ts";
 import { VARIABLES, SPEEDS, type GameState, type Speed, type Variable } from "./state.ts";
 import { build, hasChangingRooms, sell, upgrade } from "./systems/building.ts";
-import { setCash, setSnackPrice } from "./systems/finance.ts";
+import { setCash } from "./systems/finance.ts";
 import { updateGoals } from "./systems/goals.ts";
 import { startDay } from "./systems/time.ts";
 import { setVariable } from "./systems/visitors.ts";
@@ -11,7 +11,6 @@ import { setVariable } from "./systems/visitors.ts";
 export type Command =
   | { type: "startDay" }
   | { type: "setSpeed"; speed: Speed }
-  | { type: "setSnackPrice"; cents: number }
   | { type: "build"; model: ModelId }
   | { type: "upgrade"; building: number }
   | { type: "sell"; building: number };
@@ -53,8 +52,6 @@ function execute(state: GameState, command: Command, emit: Emit): Result {
       if (!SPEEDS.includes(command.speed)) return result(false, "invalidSpeed");
       state.clock.speed = command.speed;
       return OK;
-    case "setSnackPrice":
-      return result(setSnackPrice(state, command.cents), "invalidAmount");
     case "build":
       if (!isModelId(command.model)) return result(false, "unknownModel");
       return result(build(state, command.model, emit), "notEnoughCash");

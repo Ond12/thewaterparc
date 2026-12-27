@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ATTRACTIONS, statsOf, visitorsOf, type ModelId } from "../src/core/catalog.ts";
 import { GameSession } from "../src/core/session.ts";
+import { TICK_MS } from "../src/core/state.ts";
 import { dailyCostsOf } from "../src/core/systems/finance.ts";
-import { attendanceOf } from "../src/core/systems/visitors.ts";
+import { attendanceOf, entryPriceOf, snackPriceOf } from "../src/core/systems/visitors.ts";
 
 function park(levels: Partial<Record<ModelId, number>>) {
   const session = GameSession.create(3);
@@ -50,7 +51,7 @@ describe("prestige", () => {
     const session = park({ paddlingPool: 12 });
     const { entryPriceCents } = attendanceOf(session.state);
     session.dispatch({ type: "startDay" });
-    session.advance(60_000);
+    session.advance(600 * TICK_MS);
     expect(session.state.today.entryIncomeCents).toBe(session.state.today.arrivals * entryPriceCents);
     const { state } = session;
     const old = { ...state, version: 12, finance: { ...state.finance, entryPriceCents: 9_900 } };
@@ -68,14 +69,10 @@ describe("prestige", () => {
     }
   });
 
-  it("augmente le budget au snack", () => {
-    const budgets = (level: number) => {
-      const session = park({ wavePool: level });
-      session.dispatch({ type: "startDay" });
-      session.advance(60_000);
-      return session.state.visitors.map(({ snackBudgetCents }) => snackBudgetCents);
-    };
-    expect(Math.max(...budgets(3))).toBeLessThanOrEqual(150);
-    expect(Math.max(...budgets(20))).toBeGreaterThan(300);
+  it("augmente le prix du snack dans la même proportion que l'entrée", () => {
+    expect(snackPriceOf(park({ wavePool: 3 }).state)).toBe(10);
+    const { state } = park({ wavePool: 20 });
+    expect(snackPriceOf(state)).toBe(Math.round(entryPriceOf(state) / 10));
+    expect(snackPriceOf(state)).toBeGreaterThan(20);
   });
 });

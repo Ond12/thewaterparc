@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import type { DayReport } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
+import { TICK_MS } from "../src/core/state.ts";
 import { startWithoutGoals } from "./helpers.ts";
 import { incomeOf, resultOf } from "../src/core/stats.ts";
 
@@ -14,7 +15,7 @@ function openPark() {
 it("n'est connu qu'à la fermeture, et vaut ce que la journée a changé dans la caisse", () => {
   const session = openPark();
   const before = session.state.finance.cashCents;
-  session.advance(60_000);
+  session.advance(600 * TICK_MS);
   expect(resultOf(session.state.today)).toBeNull();
   session.admin({ type: "finishDay" });
   expect(resultOf(session.state.today)).toBe(session.state.finance.cashCents - before);
@@ -29,7 +30,7 @@ it("vaut 0 sans aucune recette : les coûts ne sont pas payés", () => {
 });
 
 it("garde au moins 20 % des recettes quand les coûts sont trop élevés", () => {
-  const session = GameSession.create(3);
+  const session = startWithoutGoals(3);
   session.admin({ type: "setCash", cents: 100_000_000 });
   for (const model of ["changingRooms", "paddlingPool"] as const) session.dispatch({ type: "build", model });
   for (let i = 0; i < 30; i++) session.dispatch({ type: "build", model: "toilets" });

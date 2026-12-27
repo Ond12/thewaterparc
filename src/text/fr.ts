@@ -1,3 +1,4 @@
+import balance from "../catalog/balance.json" with { type: "json" };
 import type { RefusalReason } from "../core/commands.ts";
 import type { ModelId, Need } from "../core/catalog.ts";
 import type { PeriodUnit } from "../core/history.ts";
@@ -6,7 +7,7 @@ import { goalOf, goalProgressOf, type GoalId } from "../core/goals.ts";
 import type { NextPurchase } from "../core/next.ts";
 import type { PlaceReport, PlaceStatus } from "../core/places.ts";
 import type { SaveProblem } from "../core/save.ts";
-import { TICK_MS, type Activity, type Complaint, type DeepReadonly, type GameState, type Phase, type Variable } from "../core/state.ts";
+import { type Activity, type Complaint, type DeepReadonly, type GameState, type Phase, type Variable } from "../core/state.ts";
 
 export const phases: Record<Phase, string> = {
   preparation: "Préparation",
@@ -46,7 +47,7 @@ export const refusals: Record<RefusalReason, string> = {
   alreadyOpen: "Le parc est déjà ouvert.",
   noChangingRooms: "Il faut acheter des vestiaires avant d'ouvrir le parc.",
   notOpen: "Le parc n'est pas ouvert.",
-  invalidSpeed: "Vitesse inconnue : choisissez 0, 1, 2, 4, 8, 16, 32 ou 64.",
+  invalidSpeed: "Vitesse inconnue : choisissez 0, 1/8, 1, 2, 4 ou 8.",
   invalidAmount: "Montant invalide.",
   unknownModel: "Cet élément n'existe pas dans le catalogue.",
   unknownBuilding: "Cet élément n'est pas dans le parc.",
@@ -80,7 +81,13 @@ export const placeStatuses: Record<PlaceStatus, string> = {
 const decimal = (value: number, digits = 1) => value.toLocaleString("fr-FR", { maximumFractionDigits: digits });
 const percent = (value: number) => `${decimal(value, 0)} %`;
 const count = (value: number, unit: string) => `${value} ${unit}${value > 1 ? "s" : ""}`;
-export const formatWait = (ticks: number): string => `${decimal((ticks * TICK_MS) / 1000)} s`;
+/** Durée dans le parc, où une journée va de 9 h à 19 h : « 12 min » ou « 2 h 15 min ». */
+export function formatWait(ticks: number): string {
+  const minutes = Math.round(ticks / balance.ticksPerMinute);
+  const hours = Math.floor(minutes / 60);
+  if (hours === 0) return `${minutes} min`;
+  return minutes % 60 === 0 ? `${hours} h` : `${hours} h ${minutes % 60} min`;
+}
 
 /** Résumé d'un élément en une ligne : son état et ce qui l'explique. */
 export function summarizePlace({ status, visits, averageWaitTicks, queuePercent }: DeepReadonly<PlaceReport>): string {
@@ -119,7 +126,6 @@ export const variables: Record<Variable, { name: string; whenOff: string }> = {
   hygiene: { name: needs.hygiene, whenOff: needOff },
   queues: { name: "Files d'attente", whenOff: "Tout le monde entre aussitôt, même au-delà des places." },
   walking: { name: "Temps de marche", whenOff: "Les visiteurs vont d'un lieu à l'autre sans délai." },
-  price: { name: "Prix du snack", whenOff: "Le prix du snack ne fait plus renoncer personne." },
   reputation: { name: "Effet de la note", whenOff: "La note du parc ne change plus le nombre de visiteurs." },
 };
 
@@ -147,7 +153,6 @@ export const complaints: Record<Complaint, string> = {
   rest: "pas d'endroit pour se reposer",
   hygiene: "pas de toilettes disponibles",
   queue: "trop d'attente",
-  snackPrice: "snack trop cher",
 };
 
 export const formatRating = (rating: number | null): string =>
@@ -293,7 +298,10 @@ export function parseMoney(text: string): number | null {
   return Number.isSafeInteger(cents) ? cents : null;
 }
 
-export function formatTicks(ticks: number): string {
-  const seconds = Math.floor((ticks * TICK_MS) / 1000);
-  return `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`;
+/** Heure affichée dans le parc : « 13 h 20 ». */
+export function formatClock(tick: number): string {
+  const minutes = balance.openingHour * 60 + Math.floor(tick / balance.ticksPerMinute);
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
 }
+
+export const formatSpeed = (speed: number): string => (speed === 0 ? "pause" : speed < 1 ? `x1/${1 / speed}` : `x${speed}`);

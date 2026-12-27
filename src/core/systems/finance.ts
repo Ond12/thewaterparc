@@ -5,24 +5,14 @@ import { incomeOf } from "../stats.ts";
 
 const isAmount = (cents: number) => Number.isSafeInteger(cents);
 
-export function setSnackPrice(state: GameState, cents: number): boolean {
-  if (!isAmount(cents) || cents < 0) return false;
-  state.finance.snackPriceCents = cents;
-  return true;
-}
-
 export function sellEntry(state: GameState, priceCents: number): void {
   earn(state, priceCents);
   state.today.entryIncomeCents += priceCents;
 }
 
-/** Refuse la vente si le prix dépasse le budget du visiteur. */
-export function sellSnack(state: GameState, budgetCents: number): boolean {
-  const { snackPriceCents } = state.finance;
-  if (snackPriceCents > budgetCents) return false;
-  earn(state, snackPriceCents);
-  state.today.snackIncomeCents += snackPriceCents;
-  return true;
+export function sellSnack(state: GameState, priceCents: number): void {
+  earn(state, priceCents);
+  state.today.snackIncomeCents += priceCents;
 }
 
 export function setCash(state: GameState, cents: number): boolean {

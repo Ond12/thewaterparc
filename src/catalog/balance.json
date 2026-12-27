@@ -1,8 +1,10 @@
 {
   "startCashCents": 30000,
   "entryPriceCents": 100,
-  "startSnackPriceCents": 50,
+  "snackPricePercent": 10,
   "ticksPerDay": 1800,
+  "ticksPerMinute": 3,
+  "openingHour": 9,
   "daysPerMonth": 30,
   "monthsPerYear": 12,
   "resalePercent": 50,

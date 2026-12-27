@@ -15,10 +15,6 @@
   ],
   "leaveTicks": 30,
   "strollTicks": 50,
-  "snackBudgetCents": [
-    30,
-    150
-  ],
   "startSatisfaction": 55,
   "satisfactionPerRelief": 0.16,
   "startNeeds": {

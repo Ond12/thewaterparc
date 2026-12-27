@@ -3,14 +3,15 @@ import { NEEDS, type ModelId, type Need } from "./catalog.ts";
 import type { GoalId } from "./goals.ts";
 import { isSeed } from "./lib/random.ts";
 
-export const SAVE_VERSION = 18;
-export const TICK_MS = 100;
+export const SAVE_VERSION = 19;
+/** Durée réelle d'un tour à la vitesse normale : une journée dure 5,6 secondes. */
+export const TICK_MS = 3.125;
 export const TICKS_PER_DAY = balance.ticksPerDay;
 
 export const PHASES = ["preparation", "open", "report"] as const;
 export type Phase = (typeof PHASES)[number];
 
-export const SPEEDS = [0, 1, 2, 4, 8, 16, 32, 64] as const;
+export const SPEEDS = [0, 0.125, 1, 2, 4, 8] as const;
 export type Speed = (typeof SPEEDS)[number];
 
 export type Building = {
@@ -29,7 +30,7 @@ export type Activity =
   | { kind: "strolling"; ticksLeft: number }
   | { kind: "leaving"; ticksLeft: number };
 
-export const COMPLAINTS = [...NEEDS, "queue", "snackPrice"] as const;
+export const COMPLAINTS = [...NEEDS, "queue"] as const;
 export type Complaint = (typeof COMPLAINTS)[number];
 
 export type Visitor = {
@@ -43,14 +44,12 @@ export type Visitor = {
   leaveAt: number;
   /** Dernier élément utilisé : il attire moins juste après. */
   lastBuilding: number | null;
-  /** Prix maximum accepté au snack. */
-  snackBudgetCents: number;
   /** Nombre de tours passés à souffrir de chaque problème. */
   complaints: Record<Complaint, number>;
 };
 
 /** Ce que le panneau admin peut couper chez les visiteurs, pour tester chaque variable séparément. */
-export const VARIABLES = ["satisfaction", ...NEEDS, "queues", "walking", "price", "reputation"] as const;
+export const VARIABLES = ["satisfaction", ...NEEDS, "queues", "walking", "reputation"] as const;
 export type Variable = (typeof VARIABLES)[number];
 
 export const allVariablesOn = (): Record<Variable, boolean> => ({
@@ -61,7 +60,6 @@ export const allVariablesOn = (): Record<Variable, boolean> => ({
   hygiene: true,
   queues: true,
   walking: true,
-  price: true,
   reputation: true,
 });
 
@@ -123,7 +121,6 @@ export const noComplaints = (): Record<Complaint, number> => ({
   rest: 0,
   hygiene: 0,
   queue: 0,
-  snackPrice: 0,
 });
 
 export const emptyDay = (): DayStats => ({
@@ -153,7 +150,6 @@ export type GameState = {
   finance: {
     /** Jamais négatif. */
     cashCents: number;
-    snackPriceCents: number;
   };
   /** Attractions et services achetés, du plus ancien au plus récent. */
   buildings: Building[];
@@ -183,7 +179,6 @@ export function createState(seed: number): GameState {
     clock: { day: 1, tick: 0, phase: "preparation", speed: 1 },
     finance: {
       cashCents: balance.startCashCents,
-      snackPriceCents: balance.startSnackPriceCents,
     },
     buildings: [],
     nextBuildingId: 1,

@@ -1,20 +1,19 @@
 import thresholds from "../catalog/analysis.json" with { type: "json" };
 import balance from "../catalog/balance.json" with { type: "json" };
 import settings from "../catalog/visitors.json" with { type: "json" };
-import { ATTRACTIONS, MIN_LEVEL, NEEDS, prestigeOf, priceOf, reliefOf, SERVICES, statsOf, TOP_LEVEL, useTicksOf, visitorsOf, type ModelId } from "../core/catalog.ts";
+import { ATTRACTIONS, MIN_LEVEL, NEEDS, prestigeOf, priceOf, reliefOf, satisfactionFactorOf, SERVICES, statsOf, TOP_LEVEL, useTicksOf, visitorsOf, type ModelId } from "../core/catalog.ts";
 import { forecastOf } from "../core/forecast.ts";
 import { GOALS, goalOf } from "../core/goals.ts";
 import { reputationFactorOf } from "../core/reputation.ts";
 import { TICK_MS, type DeepReadonly, type GameState } from "../core/state.ts";
 import { cappedCostsOf, dailyCostsOf } from "../core/systems/finance.ts";
-import { attendanceOf } from "../core/systems/visitors.ts";
-import { describeGoal, formatFactor, formatMoneyShort as formatMoney, models, needs, placeStatuses } from "../text/fr.ts";
+import { attendanceOf, snackPriceOf } from "../core/systems/visitors.ts";
+import { describeGoal, formatClock, formatFactor, formatMoneyShort as formatMoney, formatWait, models, needs, placeStatuses } from "../text/fr.ts";
 
 type Row = [label: string, ...values: string[]];
 
 const number = (value: number) => value.toLocaleString("fr-FR", { maximumFractionDigits: 3 });
-const seconds = (ticks: number) => `${number((ticks * TICK_MS) / 1000)} s`;
-const perSecond = (perTick: number) => `${number((perTick * 1000) / TICK_MS)} par s`;
+const perMinute = (perTick: number) => `${number(perTick * balance.ticksPerMinute)} par min`;
 const range = ([low = 0, high = 0]: number[], format: (value: number) => string) => `${format(low)} à ${format(high)}`;
 
 function table(title: string, head: string[], rows: Row[], note?: string): HTMLElement {
@@ -78,7 +77,7 @@ function catalogTable(): HTMLElement {
     NEEDS.flatMap((need) => {
       const value = reliefOf(model)[need];
       return value === undefined ? [] : [`${needs[need]} −${value}`];
-    }).join(", ") || "–";
+    }).join(", ") + (satisfactionFactorOf(model) === 1 ? "" : `, satisfaction × ${satisfactionFactorOf(model)}`) || "–";
   const section = table(
     `Attractions et services à l'achat, niveau ${MIN_LEVEL}`,
     ["Élément", "Prix", "Coût par jour", "Places", "Durée", "Effet sur les besoins"],
@@ -87,7 +86,7 @@ function catalogTable(): HTMLElement {
       formatMoney(priceOf(model)),
       formatMoney(statsOf(model, MIN_LEVEL).dailyCostCents),
       String(statsOf(model, MIN_LEVEL).capacity),
-      seconds(useTicksOf(model)),
+      formatWait(useTicksOf(model)),
       describeRelief(model),
     ]),
   );
@@ -121,7 +120,7 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
         `× ${formatFactor((balance.prestige.dailyCostPercent / 100) ** (level - TOP_LEVEL))}`,
         `+${number(prestigeOf("paddlingPool", level))} à +${number(prestigeOf("wavePool", level))}`,
       ]),
-      `Prix et coût comparés au niveau ${TOP_LEVEL} : +${balance.prestige.pricePercent - 100} % et +${balance.prestige.dailyCostPercent - 100} % à chaque niveau. Prestige apporté : de la pataugeoire à la piscine à vagues, car une attraction compte plus si elle attire plus de monde. Le prestige du parc vaut 1 plus la somme de ces apports. Il multiplie le prix d'entrée et les budgets au snack. Places et visiteurs attirés n'augmentent plus.`,
+      `Prix et coût comparés au niveau ${TOP_LEVEL} : +${balance.prestige.pricePercent - 100} % et +${balance.prestige.dailyCostPercent - 100} % à chaque niveau. Prestige apporté : de la pataugeoire à la piscine à vagues, car une attraction compte plus si elle attire plus de monde. Le prestige du parc vaut 1 plus la somme de ces apports. Il multiplie le prix d'entrée et celui du snack. Places et visiteurs attirés n'augmentent plus.`,
     ),
     table(
       "Visiteurs attirés par jour",
@@ -141,7 +140,7 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
       NEEDS.map((need) => [
         needs[need],
         range(settings.startNeeds[need], number),
-        perSecond(settings.needPerTick[need]),
+        perMinute(settings.needPerTick[need]),
       ]),
     ),
     table(
@@ -151,11 +150,11 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
         ["À l'arrivée", number(settings.startSatisfaction)],
         ["Gain par point de besoin satisfait", `+${number(settings.satisfactionPerRelief)}`],
         ["Un besoin gêne à partir de", number(settings.urgentNeed)],
-        ["Perte par besoin qui gêne", `−${perSecond(settings.urgentPenaltyPerTick)}`],
-        ["Attente acceptée dans une file", seconds(settings.patienceTicks)],
-        ["Perte ensuite", `−${perSecond(settings.queuePenaltyPerTick)}`],
-        ["Abandon de la file après", seconds(settings.giveUpTicks)],
-        ["Plainte comptée après une gêne de", seconds(settings.minComplaintTicks)],
+        ["Perte par besoin qui gêne", `−${perMinute(settings.urgentPenaltyPerTick)}`],
+        ["Attente acceptée dans une file", formatWait(settings.patienceTicks)],
+        ["Perte ensuite", `−${perMinute(settings.queuePenaltyPerTick)}`],
+        ["Abandon de la file après", formatWait(settings.giveUpTicks)],
+        ["Plainte comptée après une gêne de", formatWait(settings.minComplaintTicks)],
       ],
       "Note du visiteur, sur 5 : 1 + satisfaction ÷ 25, arrondi.",
     ),
@@ -163,25 +162,24 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
       "Comportement des visiteurs",
       [],
       [
-        ["Durée de la visite", range(settings.stayTicks, seconds)],
-        ["Marche entre deux lieux", range(settings.walkTicks, seconds)],
-        ["Promenade quand rien ne tente", seconds(settings.strollTicks)],
-        ["Marche vers la sortie", seconds(settings.leaveTicks)],
+        ["Durée de la visite", range(settings.stayTicks, formatWait)],
+        ["Marche entre deux lieux", range(settings.walkTicks, formatWait)],
+        ["Promenade quand rien ne tente", formatWait(settings.strollTicks)],
+        ["Marche vers la sortie", formatWait(settings.leaveTicks)],
         ["Un besoin est ignoré sous", number(settings.calmNeed)],
         ["Envie de refaire le même lieu", `× ${number(settings.repeatFactor)}`],
-        ["Prix maximum accepté au snack, sans prestige", range(settings.snackBudgetCents, formatMoney)],
       ],
     ),
     table(
       "État des installations",
       [],
       [
-        [placeStatuses.blocked, `attente moyenne d'au moins ${seconds(thresholds.blockedWaitTicks)}, ou un abandon`],
+        [placeStatuses.blocked, `attente moyenne d'au moins ${formatWait(thresholds.blockedWaitTicks)}, ou un abandon`],
         [placeStatuses.busy, `une file au moins ${thresholds.busyQueuePercent} % du temps`],
         [placeStatuses.quiet, `moins de ${thresholds.quietFillPercent} % des places occupées`],
         [placeStatuses.smooth, "dans les autres cas"],
       ],
-      `Calculé sur la veille pendant les ${seconds(thresholds.minTicks)} qui suivent l'ouverture.`,
+      `Calculé sur la veille pendant les ${formatWait(thresholds.minTicks)} qui suivent l'ouverture.`,
     ),
     table(
       "Objectifs",
@@ -207,11 +205,12 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
         ["Trésorerie de départ", formatMoney(balance.startCashCents)],
         ["Coûts payés au maximum", `${balance.maxCostPercent} % des recettes du jour`],
         ["Prix d'entrée de départ", formatMoney(balance.entryPriceCents)],
-        ["Prix du snack de départ", formatMoney(balance.startSnackPriceCents)],
-        ["Durée d'une journée", seconds(balance.ticksPerDay)],
+        ["Prix du snack", `${balance.snackPricePercent} % de l'entrée, soit ${formatMoney(snackPriceOf(state))}`],
+        ["Horaires du parc", `${formatClock(0)} à ${formatClock(balance.ticksPerDay)}`],
+        ["Durée réelle d'une journée à x1", `${number((balance.ticksPerDay * TICK_MS) / 1000)} s`],
         ["Durée d'un mois", `${balance.daysPerMonth} jours`],
         ["Durée d'une année", `${balance.monthsPerYear} mois`],
-        ["Dernières arrivées à", seconds(settings.arrivalsStopAtTick)],
+        ["Dernières arrivées à", formatClock(settings.arrivalsStopAtTick)],
       ],
     ),
   ];

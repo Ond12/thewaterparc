@@ -19,9 +19,10 @@ import type { Result } from "../core/commands.ts";
 import { isSeed } from "../core/lib/random.ts";
 import { SaveError } from "../core/save.ts";
 import { GameSession } from "../core/session.ts";
-import { TICKS_PER_DAY, VARIABLES, type Speed, type Variable } from "../core/state.ts";
+import balance from "../catalog/balance.json" with { type: "json" };
+import { SPEEDS, TICK_MS, TICKS_PER_DAY, VARIABLES, type Speed, type Variable } from "../core/state.ts";
 import { averageRatingOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
-import { entryPriceOf, expectedVisitors } from "../core/systems/visitors.ts";
+import { entryPriceOf, expectedVisitors, snackPriceOf } from "../core/systems/visitors.ts";
 import {
   describeEvent,
   describeGoal,
@@ -31,7 +32,8 @@ import {
   findVariable,
   formatMoney,
   formatRating,
-  formatTicks,
+  formatClock,
+  formatSpeed,
   models,
   needs,
   parseMoney,
@@ -48,9 +50,9 @@ export type Files = { read(name: string): string; write(name: string, text: stri
 const HELP = `Commandes :
   etat              afficher le parc
   jour              ouvrir le parc (ou passer au jour suivant)
-  avancer <s>       laisser passer un nombre de secondes
+  avancer <min>     laisser passer des minutes dans le parc
   fin               jouer le reste de la journée
-  vitesse <0|1|2|4|8|16|32|64> changer la vitesse (0 = pause)
+  vitesse <0|1/8|1|2|4|8> changer la vitesse (0 = pause)
   catalogue         voir ce qui s'achète
   parc              voir ce que vous possédez
   acheter <nom>     acheter un élément, par exemple : acheter toboggan droit
@@ -60,7 +62,6 @@ const HELP = `Commandes :
   objectifs         voir les objectifs à atteindre et leur récompense
   absence <heures>  simuler une absence, jeu fermé (test)
   visiteurs         voir qui est dans le parc
-  snack <euros>     changer le prix du snack
   variables         voir les variables des visiteurs (test)
   activer <nom>     remettre une variable, par exemple : activer faim
   desactiver <nom>  couper une variable
@@ -109,7 +110,7 @@ export class TestConsole {
         return this.#report(this.#session.admin({ type: "finishDay" }));
       case "vitesse":
         return this.#report(
-          this.#session.dispatch({ type: "setSpeed", speed: (arg === "" ? NaN : Number(arg)) as Speed }),
+          this.#session.dispatch({ type: "setSpeed", speed: (SPEEDS.find((speed) => String(speed) === arg || formatSpeed(speed) === `x${arg}`) ?? NaN) as Speed }),
         );
       case "catalogue":
         return [...ATTRACTIONS, ...SERVICES]
@@ -133,10 +134,6 @@ export class TestConsole {
       }
       case "visiteurs":
         return this.#visitors();
-      case "snack":
-        return this.#report(
-          this.#session.dispatch({ type: "setSnackPrice", cents: parseMoney(arg) ?? NaN }),
-        );
       case "variables":
         return this.#variables();
       case "activer":
@@ -180,10 +177,10 @@ export class TestConsole {
     const { clock, finance } = this.#session.state;
     const next = nextPurchaseOf(this.#session.state);
     const { name, delay } = next ? describeNextPurchase(next) : { name: "", delay: "" };
-    const speed = clock.speed === 0 ? "pause" : `vitesse x${clock.speed}`;
+    const speed = clock.speed === 0 ? "pause" : `vitesse ${formatSpeed(clock.speed)}`;
     return [
-      `Jour ${clock.day} · ${phases[clock.phase]} · ${formatTicks(clock.tick)} sur ${formatTicks(TICKS_PER_DAY)} · ${speed}`,
-      `Trésorerie ${formatMoney(finance.cashCents)} · entrée ${formatMoney(entryPriceOf(this.#session.state))} · snack ${formatMoney(finance.snackPriceCents)}`,
+      `Jour ${clock.day} · ${phases[clock.phase]} · ${formatClock(clock.tick)}, fermeture à ${formatClock(TICKS_PER_DAY)} · ${speed}`,
+      `Trésorerie ${formatMoney(finance.cashCents)} · entrée ${formatMoney(entryPriceOf(this.#session.state))} · snack ${formatMoney(snackPriceOf(this.#session.state))}`,
       ...(next ? [`Prochain achat : ${name}, ${delay}`] : []),
     ].join("\n");
   }
@@ -243,11 +240,11 @@ export class TestConsole {
   }
 
   #advance(arg: string): string {
-    const seconds = Number(arg.replace(",", "."));
-    // Une journée dure 3 minutes : au-delà d'une heure, c'est une faute de frappe.
-    if (arg === "" || !(seconds >= 0 && seconds <= 3600)) return "Indiquez une durée de 0 à 3600 secondes.";
+    const minutes = Number(arg.replace(",", "."));
+    const day = TICKS_PER_DAY / balance.ticksPerMinute;
+    if (arg === "" || !(minutes >= 0 && minutes <= day)) return `Indiquez une durée de 0 à ${day} minutes.`;
     if (this.#session.state.clock.phase !== "open") return refusals.notOpen;
-    this.#session.advance(seconds * 1000);
+    this.#session.advance(minutes * balance.ticksPerMinute * TICK_MS);
     return this.#status();
   }
 

@@ -16,6 +16,8 @@ type Model = {
   useTicks: number;
   /** De combien chaque besoin baisse après une utilisation. */
   relief: Partial<Record<Need, number>>;
+  /** Multiplie la satisfaction gagnée. 1 par défaut. */
+  satisfactionFactor?: number;
 };
 type AttractionId = keyof typeof attractions;
 type ServiceId = keyof typeof services;
@@ -74,6 +76,7 @@ const levelPriceOf = (model: ModelId, level: number) => amount(models[model].pri
 export const priceOf = (model: ModelId): number => levelPriceOf(model, MIN_LEVEL);
 
 export const useTicksOf = (model: ModelId): number => models[model].useTicks;
+export const satisfactionFactorOf = (model: ModelId): number => models[model].satisfactionFactor ?? 1;
 export const reliefOf = (model: ModelId): Partial<Record<Need, number>> => models[model].relief;
 
 /** Capacité et coût par jour d'un élément à un niveau donné. */

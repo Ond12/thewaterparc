@@ -29,6 +29,7 @@
     "dailyCostCents": 270,
     "capacity": 5,
     "useTicks": 60,
+    "satisfactionFactor": 2,
     "relief": {
       "hunger": 80
     }

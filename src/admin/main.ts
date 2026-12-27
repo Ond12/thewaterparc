@@ -41,7 +41,7 @@ import {
   formatEuros,
   formatMoneyShort as formatMoney,
   formatRating,
-  formatTicks,
+  formatClock,
   formatWait,
   models,
   parseMoney,
@@ -113,7 +113,7 @@ function runAuto(elapsedMs: number): void {
     return;
   }
   autoWaitMs += elapsedMs;
-  if (autoWaitMs < AUTO_DELAY_MS) return;
+  if (autoWaitMs < AUTO_DELAY_MS / Math.max(1, speed)) return;
   const result = session.dispatch({ type: "startDay" });
   if (result.ok) return;
   setAuto(false);
@@ -126,7 +126,7 @@ function render(): void {
   setText("phase", clock.phase === "open" && clock.speed === 0 ? "En pause" : phases[clock.phase]);
   setText("cash", formatMoney(finance.cashCents));
   setText("price", formatMoney(entryPriceOf(session.state)));
-  setText("clock", `${formatTicks(clock.tick)} / ${formatTicks(TICKS_PER_DAY)}`);
+  setText("clock", `${formatClock(clock.tick)} / ${formatClock(TICKS_PER_DAY)}`);
   el<HTMLProgressElement>("progress").value = clock.tick / TICKS_PER_DAY;
 
   const start = el<HTMLButtonElement>("start");
@@ -137,7 +137,6 @@ function render(): void {
     button.setAttribute("aria-pressed", String(Number(button.dataset.speed) === clock.speed));
   }
   setText("daily-cost", formatMoney(dailyCostsOf(session.state)));
-  setText("snack-price", formatMoney(finance.snackPriceCents));
   setText("present", String(session.state.visitors.length));
   renderNext();
   renderGoals();
@@ -494,7 +493,6 @@ function renderVariables(): void {
   const live: Partial<Record<Variable, string>> = {
     queues: `${summary?.queueing ?? 0} en file`,
     walking: `${summary?.walking ?? 0} en marche`,
-    price: `snack à ${formatMoney(state.finance.snackPriceCents)}`,
     reputation: describeReputation(attendanceOf(state)),
   };
   for (const key of VARIABLES) {
@@ -645,9 +643,6 @@ el("auto").addEventListener("click", () => {
   const paused = session.state.clock.speed === 0 ? " Choisissez une vitesse pour commencer." : "";
   say(auto ? `Mode auto : les jours s'enchaînent.${paused}` : "Mode auto arrêté : le jour en cours se termine normalement.");
 });
-onAmount("snack-form", "snack-input", (cents) =>
-  report(session.dispatch({ type: "setSnackPrice", cents }), "Prix du snack modifié."),
-);
 onAmount("cash-form", "cash-input", (cents) =>
   report(session.admin({ type: "setCash", cents }), "Trésorerie modifiée."),
 );

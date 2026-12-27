@@ -15,8 +15,8 @@ it("vise ensuite l'achat le moins cher encore hors de portée, avec le temps res
   for (const model of ["changingRooms", "paddlingPool"] as const) session.dispatch({ type: "build", model });
   session.admin({ type: "setCash", cents: 14_000 });
   const next = nextPurchaseOf(session.state)!;
-  expect(next).toMatchObject({ model: "largePool", building: null, level: 0, priceCents: 16_200, missingCents: 2_200 });
-  expect(next.days).toBeCloseTo(2_200 / forecastOf(session.state).gainCents);
+  expect(next).toMatchObject({ model: "largePool", building: null, level: 0, priceCents: 18_600, missingCents: 4_600 });
+  expect(next.days).toBeCloseTo(4_600 / forecastOf(session.state).gainCents);
   // Petit bassin, trois services et deux améliorations.
   expect(next.affordable).toBe(6);
   session.admin({ type: "setCash", cents: 0 });

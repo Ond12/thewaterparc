@@ -19,8 +19,8 @@ it("joue une journée, sauvegarde et reprend la partie", () => {
   expect(game.run("jour")).toContain("vestiaires");
   game.run("acheter vestiaires");
   expect(game.run("jour")).toContain("Jour 1 : le parc ouvre.");
-  expect(game.run("avancer 60")).toContain("1 min 00 s");
-  game.run("snack 5,50");
+  expect(game.run("avancer 200")).toContain("12 h 20");
+  expect(game.run("vitesse 1/8")).toContain("vitesse x1/8");
   const saved = game.run("etat");
   expect(game.run("sauver essai")).toContain("essai.partie.json");
   expect(game.run("fin")).toContain("Jour 1 : le parc ferme · 0 visiteurs · recettes");
@@ -33,7 +33,8 @@ it("explique les erreurs sans s'arrêter", () => {
   expect(game.run("voler")).toContain("Commande inconnue");
   expect(game.run("fin")).toContain("n'est pas ouvert");
   expect(game.run("vitesse")).toContain("Vitesse inconnue");
-  expect(game.run("snack gratuit")).toContain("Montant invalide");
+  expect(game.run("argent beaucoup")).toContain("Montant invalide");
+  expect(game.run("avancer 9999")).toContain("durée");
   expect(game.run("prix 30")).toContain("Commande inconnue");
   expect(game.run("charger absent")).toContain("Impossible de lire");
   expect(game.run("sauver ../ailleurs")).toContain("nom simple");
@@ -61,12 +62,13 @@ it("achète, améliore et vend par les noms français", () => {
   expect(game.run("acheter fusée")).toContain("n'existe pas");
 });
 
-it("montre les visiteurs et change le prix du snack", () => {
+it("montre les visiteurs", () => {
   const game = openConsole();
-  for (const line of ["acheter vestiaires", "acheter pataugeoire", "jour", "avancer 60"]) game.run(line);
+  for (const line of ["acheter vestiaires", "acheter pataugeoire", "jour", "avancer 200"]) game.run(line);
   expect(game.run("visiteurs")).toMatch(/présents : .* en file/);
   expect(game.run("parc")).toContain("dedans");
-  expect(game.run("snack 7")).toContain("snack 7,00");
+  expect(game.run("etat")).toContain("snack 0,10");
+  expect(game.run("snack 7")).toContain("Commande inconnue");
   expect(game.run("fin")).toMatch(/\d+ visiteurs · note/);
 });
 

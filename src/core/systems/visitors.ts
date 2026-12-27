@@ -1,6 +1,6 @@
 import balance from "../../catalog/balance.json" with { type: "json" };
 import settings from "../../catalog/visitors.json" with { type: "json" };
-import { isAttraction, NEEDS, prestigeOf, reliefOf, statsOf, useTicksOf, visitorsOf, type ModelId, type Need } from "../catalog.ts";
+import { isAttraction, NEEDS, prestigeOf, reliefOf, statsOf, useTicksOf, visitorsOf, type ModelId } from "../catalog.ts";
 import { placeOf } from "../places.ts";
 import { nextRandom } from "../lib/random.ts";
 import { reputationFactorOf, reputationOf } from "../reputation.ts";
@@ -53,6 +53,9 @@ export function attendanceOf(state: DeepReadonly<GameState>): Attendance {
 
 export const entryPriceOf = (state: DeepReadonly<GameState>): number => attendanceOf(state).entryPriceCents;
 
+/** Le snack coûte une petite part de l'entrée : il sert à la note plus qu'aux recettes. */
+export const snackPriceOf = (state: DeepReadonly<GameState>): number => Math.round((entryPriceOf(state) * balance.snackPricePercent) / 100);
+
 export const expectedVisitors = (state: DeepReadonly<GameState>): number => attendanceOf(state).expected;
 
 export function updateArrivals(state: GameState): void {
@@ -65,8 +68,7 @@ export function updateArrivals(state: GameState): void {
 }
 
 function welcome(state: GameState): void {
-  const { entryPriceCents, prestige } = attendanceOf(state);
-  sellEntry(state, entryPriceCents);
+  sellEntry(state, entryPriceOf(state));
   state.today.arrivals += 1;
   const visitor: Visitor = {
     id: state.nextVisitorId++,
@@ -80,7 +82,6 @@ function welcome(state: GameState): void {
     activity: { kind: "idle" },
     leaveAt: state.clock.tick + between(state, settings.stayTicks),
     lastBuilding: null,
-    snackBudgetCents: Math.round(between(state, settings.snackBudgetCents) * prestige),
     complaints: noComplaints(),
   };
   // La visite commence toujours par les vestiaires, les moins chargés s'il y en a plusieurs.
@@ -128,27 +129,15 @@ function feelNeeds(state: GameState, visitor: Visitor): void {
     }
     visitor.needs[need] = Math.min(100, visitor.needs[need] + settings.needPerTick[need]);
     if (visitor.needs[need] >= settings.urgentNeed) {
-      suffer(state, visitor, complaintFor(state, visitor, need), settings.urgentPenaltyPerTick);
+      suffer(state, visitor, need, settings.urgentPenaltyPerTick);
     }
   }
-}
-
-function complaintFor(state: GameState, visitor: Visitor, need: Need): Complaint {
-  const tooExpensive =
-    need === "hunger" &&
-    snackBudgetOf(state, visitor) < state.finance.snackPriceCents &&
-    state.buildings.some(({ model }) => model === "snackBar");
-  return tooExpensive ? "snackPrice" : need;
 }
 
 export function changeSatisfaction(state: GameState, visitor: Visitor, change: number): void {
   if (!state.variables.satisfaction) return;
   visitor.satisfaction = Math.min(100, Math.max(0, visitor.satisfaction + change));
 }
-
-/** Ce que le visiteur accepte de payer au snack : sans limite quand le prix est coupé. */
-export const snackBudgetOf = (state: GameState, visitor: Visitor): number =>
-  state.variables.price ? visitor.snackBudgetCents : Infinity;
 
 /** Coupe ou remet une variable. Un besoin coupé tombe aussitôt à zéro, même pendant la pause. */
 export function setVariable(state: GameState, variable: Variable, on: boolean): void {
@@ -213,11 +202,7 @@ function choose(state: GameState, visitor: Visitor, occupancy: Map<number, Occup
     (a, b) => visitor.needs[b] - visitor.needs[a],
   );
   for (const need of urgentFirst) {
-    const useful = state.buildings.filter(
-      ({ model }) =>
-        reliefOf(model)[need] !== undefined &&
-        (model !== "snackBar" || snackBudgetOf(state, visitor) >= state.finance.snackPriceCents),
-    );
+    const useful = state.buildings.filter(({ model }) => reliefOf(model)[need] !== undefined);
     const target = pick(state, useful, (building) => {
       const relief = Math.min(visitor.needs[need], reliefOf(building.model)[need] ?? 0);
       const wait = waitAt(state, building, occupancy.get(building.id));

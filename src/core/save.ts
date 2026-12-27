@@ -74,6 +74,8 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
   if (current.version === 16) current = { ...withoutDifficulty(current), version: 17 };
   // La version 18 ajoute les objectifs. `GameSession.load` paie ceux déjà remplis.
   if (current.version === 17) current = { ...current, version: 18, goals: [] };
+  // Depuis la version 19, le prix du snack suit l'entrée : le réglage, les budgets et leur plainte disparaissent. L'ancienne vitesse x32 devient x1.
+  if (current.version === 18) current = { ...withoutSnackPrice(current), version: 19 };
   return current;
 }
 
@@ -110,6 +112,30 @@ function withSmallerAmounts(data: Record<string, unknown>): Record<string, unkno
 function withoutDifficulty(data: Record<string, unknown>): Record<string, unknown> {
   const { difficulty: _, ...others } = data;
   return others;
+}
+
+const without = (value: unknown, key: string): unknown =>
+  isRecord(value) ? Object.fromEntries(Object.entries(value).filter(([name]) => name !== key)) : value;
+
+function withoutSnackPrice(data: Record<string, unknown>): Record<string, unknown> {
+  const { clock, finance, today, yesterday, visitors, variables } = data;
+  const withoutComplaint = (item: unknown) =>
+    isRecord(item) ? { ...item, complaints: without(item.complaints, "snackPrice") } : item;
+  return {
+    ...data,
+    clock: isRecord(clock) ? { ...clock, speed: convertedSpeed(clock.speed) } : clock,
+    finance: without(finance, "snackPriceCents"),
+    today: withoutComplaint(today),
+    yesterday: withoutComplaint(yesterday),
+    visitors: Array.isArray(visitors) ? visitors.map((item) => without(withoutComplaint(item), "snackBudgetCents")) : visitors,
+    variables: without(variables, "price"),
+  };
+}
+
+/** Les vitesses plus lentes que l'ancien x32 passent à la vitesse normale. */
+function convertedSpeed(speed: unknown): unknown {
+  if (![0, 1, 2, 4, 8, 16, 32, 64].includes(speed as number)) return NaN;
+  return speed === 0 ? 0 : speed === 64 ? 2 : 1;
 }
 
 function withoutDebt(finance: unknown): unknown {
@@ -156,10 +182,9 @@ function isGameState(data: Record<string, unknown>): data is GameState {
   if (!Number.isSafeInteger(day) || (day as number) < 1) return false;
   if (!Number.isSafeInteger(tick) || !isTickOf(phase, tick as number)) return false;
   if (!(SPEEDS as readonly unknown[]).includes(speed)) return false;
-  const { cashCents, snackPriceCents } = finance;
+  const { cashCents } = finance;
   return (
     isCount(cashCents) &&
-    isCount(snackPriceCents) &&
     Number.isSafeInteger(nextBuildingId) &&
     areBuildings(buildings, nextBuildingId as number) &&
     Number.isSafeInteger(nextVisitorId) &&
@@ -210,7 +235,7 @@ function areVisitors(list: unknown, nextId: number, buildings: Set<number>): lis
     if (!isRecord(item) || !Number.isSafeInteger(item.id) || (item.id as number) <= previous) return false;
     if (!hasAll(item.needs, NEEDS, isLevel) || !isLevel(item.satisfaction)) return false;
     if (item.lastBuilding !== null && !isCount(item.lastBuilding)) return false;
-    if (!isCount(item.leaveAt) || !isCount(item.snackBudgetCents)) return false;
+    if (!isCount(item.leaveAt)) return false;
     if (!hasAll(item.complaints, COMPLAINTS, isCount) || !isActivity(item.activity, buildings)) return false;
     previous = item.id as number;
   }

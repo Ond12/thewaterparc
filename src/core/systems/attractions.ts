@@ -1,10 +1,10 @@
 import settings from "../../catalog/visitors.json" with { type: "json" };
-import { NEEDS, reliefOf, statsOf, useTicksOf } from "../catalog.ts";
+import { NEEDS, reliefOf, satisfactionFactorOf, statsOf, useTicksOf } from "../catalog.ts";
 import { placeOf } from "../places.ts";
 import type { Building, GameState, Visitor } from "../state.ts";
 import { occupancyOf } from "../stats.ts";
 import { sellSnack } from "./finance.ts";
-import { changeSatisfaction, snackBudgetOf } from "./visitors.ts";
+import { changeSatisfaction, snackPriceOf } from "./visitors.ts";
 
 /** Fait sortir ceux qui ont fini, puis entrer les premiers de chaque file. */
 export function updateAttractions(state: GameState): void {
@@ -31,10 +31,10 @@ export function updateAttractions(state: GameState): void {
       if (free <= 0) break;
       const visitor = visitors.get(id);
       waiting -= 1;
-      if (visitor && startUse(state, visitor, building)) {
-        free -= 1;
-        using += 1;
-      }
+      if (!visitor) continue;
+      startUse(state, visitor, building);
+      free -= 1;
+      using += 1;
     }
     const stats = placeOf(state, building.id);
     stats.openTicks += 1;
@@ -45,12 +45,7 @@ export function updateAttractions(state: GameState): void {
   }
 }
 
-function startUse(state: GameState, visitor: Visitor, { id, model }: Building): boolean {
-  if (model === "snackBar" && !sellSnack(state, snackBudgetOf(state, visitor))) {
-    // Le prix a monté pendant l'attente.
-    visitor.activity = { kind: "idle" };
-    return false;
-  }
+function startUse(state: GameState, visitor: Visitor, { id, model }: Building): void {
   const stats = placeOf(state, id);
   if (visitor.activity.kind === "queueing") {
     // Même sans attendre, un visiteur passe un tour dans la file.
@@ -59,9 +54,12 @@ function startUse(state: GameState, visitor: Visitor, { id, model }: Building): 
     stats.longestWaitTicks = Math.max(stats.longestWaitTicks, waited);
   }
   stats.visits += 1;
-  if (model === "snackBar") stats.incomeCents += state.finance.snackPriceCents;
+  if (model === "snackBar") {
+    const priceCents = snackPriceOf(state);
+    sellSnack(state, priceCents);
+    stats.incomeCents += priceCents;
+  }
   visitor.activity = { kind: "using", building: id, ticksLeft: useTicksOf(model) };
-  return true;
 }
 
 function finishUse(state: GameState, visitor: Visitor, { id, model }: Building): void {
@@ -72,7 +70,7 @@ function finishUse(state: GameState, visitor: Visitor, { id, model }: Building):
     visitor.needs[need] -= amount;
     relieved += amount;
   }
-  changeSatisfaction(state, visitor, relieved * settings.satisfactionPerRelief);
+  changeSatisfaction(state, visitor, relieved * settings.satisfactionPerRelief * satisfactionFactorOf(model));
   visitor.lastBuilding = id;
   visitor.activity = { kind: "idle" };
 }

@@ -3,7 +3,9 @@ import { TestConsole } from "../src/cli/console.ts";
 import { isAttraction, statsOf, type ModelId } from "../src/core/catalog.ts";
 import { latestReportOf, reportOf, worstPlaceOf } from "../src/core/places.ts";
 import { GameSession } from "../src/core/session.ts";
+import { TICK_MS } from "../src/core/state.ts";
 import { occupancyOf } from "../src/core/stats.ts";
+import { snackPriceOf } from "../src/core/systems/visitors.ts";
 
 const BIG: ModelId[] = ["changingRooms", "paddlingPool", "straightSlide", "lazyRiver", "tubeSlide", "wavePool", "toilets", "snackBar"];
 
@@ -24,7 +26,7 @@ describe("mesures d'un élément", () => {
     let used = 0;
     let ticks = 0;
     while (session.state.clock.tick < 1_700) {
-      session.advance(100);
+      session.advance(TICK_MS);
       used += occupancyOf(session.state).get(id)!.using;
       ticks += 1;
     }
@@ -33,7 +35,7 @@ describe("mesures d'un élément", () => {
     expect(place.usedTicks).toBe(used);
     expect(place.seatTicks).toBe(statsOf("snackBar", 0).capacity * ticks);
     expect(place.incomeCents).toBe(session.state.today.snackIncomeCents);
-    expect(place.visits).toBe(place.incomeCents / session.state.finance.snackPriceCents);
+    expect(place.visits).toBe(place.incomeCents / snackPriceOf(session.state));
   });
 
   it("compte chaque visiteur une fois aux vestiaires", () => {
@@ -83,7 +85,7 @@ describe("points bloquants", () => {
   it("comptent les abandons quand une file ne bouge plus", () => {
     const session = open(["changingRooms", "paddlingPool"]);
     const { id } = building(session, "changingRooms");
-    session.advance(20_000);
+    session.advance(200 * TICK_MS);
     const state = JSON.parse(session.save());
     const [first] = state.visitors;
     // Une file pleine de visiteurs arrivés il y a longtemps, devant des vestiaires tous occupés.
@@ -96,7 +98,7 @@ describe("points bloquants", () => {
       activity: i < 21 ? { kind: "using", building: id, ticksLeft: 400 } : { kind: "queueing", building: id, since: 299 },
     }));
     const stuck = GameSession.load(JSON.stringify(state));
-    stuck.advance(1_000);
+    stuck.advance(10 * TICK_MS);
     const report = today(stuck, "changingRooms");
     expect(report.gaveUp).toBeGreaterThanOrEqual(19);
     expect(report.longestWaitTicks).toBeGreaterThanOrEqual(300);
@@ -112,15 +114,15 @@ describe("journée analysée", () => {
     session.admin({ type: "finishDay" });
     const first = today(session, "snackBar");
     session.dispatch({ type: "startDay" });
-    session.advance(10_000);
+    session.advance(100 * TICK_MS);
     expect(latestReportOf(session.state, snack)).toEqual(first);
-    session.advance(30_000);
+    session.advance(300 * TICK_MS);
     expect(latestReportOf(session.state, snack)).toEqual(today(session, "snackBar"));
   });
 
   it("est sauvegardée, vérifiée, et vide pour une partie de la version 8", () => {
     const session = open(BIG);
-    session.advance(60_000);
+    session.advance(600 * TICK_MS);
     expect(GameSession.load(session.save()).state.today.places).toEqual(session.state.today.places);
     const { places, ...old } = session.state.today;
     expect(GameSession.load(JSON.stringify({ ...session.state, version: 8, today: old })).state.today.places).toEqual({});

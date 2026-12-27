@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { GOALS, goalOf, goalProgressOf, pendingGoalsOf } from "../src/core/goals.ts";
 import type { GameEvent } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
+import { TICK_MS } from "../src/core/state.ts";
 import { incomeOf, resultOf } from "../src/core/stats.ts";
 
 function start() {
@@ -36,7 +37,7 @@ it("les visiteurs comptent depuis le début de la partie, sans compter deux fois
   let total = 0;
   for (let day = 0; day < 3; day++) {
     session.dispatch({ type: "startDay" });
-    session.advance(90_000);
+    session.advance(900 * TICK_MS);
     expect(goalProgressOf(session.state, "visitors100").value).toBe(total + session.state.today.arrivals);
     session.admin({ type: "finishDay" });
     total += session.state.today.arrivals;

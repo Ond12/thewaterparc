@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NEEDS, statsOf, type ModelId } from "../src/core/catalog.ts";
 import { GameSession } from "../src/core/session.ts";
-import { VARIABLES, type Variable } from "../src/core/state.ts";
+import { TICK_MS, VARIABLES, type Variable } from "../src/core/state.ts";
 import { occupancyOf } from "../src/core/stats.ts";
 import { expectedVisitors } from "../src/core/systems/visitors.ts";
 
@@ -24,7 +24,7 @@ const set = (session: GameSession, variable: Variable, on: boolean) =>
 function countTicks(session: GameSession, check: () => boolean): number {
   let count = 0;
   while (session.state.clock.phase === "open") {
-    session.advance(100);
+    session.advance(TICK_MS);
     if (check()) count += 1;
   }
   return count;
@@ -33,22 +33,22 @@ function countTicks(session: GameSession, check: () => boolean): number {
 describe.each(NEEDS)("besoin coupé : %s", (need) => {
   it("tombe aussitôt à zéro, y reste sans plainte, puis remonte une fois remis", () => {
     const session = openPark();
-    session.advance(30_000);
+    session.advance(300 * TICK_MS);
     const values = () => session.state.visitors.map((visitor) => visitor.needs[need]);
     expect(Math.max(...values())).toBeGreaterThan(0);
     set(session, need, false);
     expect(Math.max(...values())).toBe(0);
-    session.advance(20_000);
+    session.advance(200 * TICK_MS);
     expect(values().length).toBeGreaterThan(0);
     expect(Math.max(...values())).toBe(0);
     set(session, need, true);
-    session.advance(5_000);
+    session.advance(50 * TICK_MS);
     expect(Math.max(...values())).toBeGreaterThan(0);
   });
 
   it("ne provoque aucune plainte de la journée, sans toucher aux autres besoins", () => {
     const session = openPark(need);
-    session.advance(60_000);
+    session.advance(600 * TICK_MS);
     const [other] = NEEDS.filter((item) => item !== need);
     expect(session.state.visitors.some((visitor) => visitor.needs[other!] > 0)).toBe(true);
     session.admin({ type: "finishDay" });
@@ -89,20 +89,11 @@ it("files coupées : personne n'attend, et la capacité s'applique de nouveau un
   const crowded = openPark("queues");
   const using = () => occupancyOf(crowded.state).get(TOILETS)?.using ?? 0;
   const { capacity } = statsOf("toilets", 0);
-  while (using() <= capacity && crowded.state.clock.phase === "open") crowded.advance(100);
+  while (using() <= capacity && crowded.state.clock.phase === "open") crowded.advance(TICK_MS);
   expect(using()).toBeGreaterThan(capacity);
   set(crowded, "queues", true);
-  crowded.advance(4_100);
+  crowded.advance(41 * TICK_MS);
   expect(using()).toBeLessThanOrEqual(capacity);
-});
-
-it("prix du snack coupé : il ne fait renoncer personne", () => {
-  const session = openPark();
-  session.dispatch({ type: "setSnackPrice", cents: 100_000 });
-  set(session, "price", false);
-  session.admin({ type: "finishDay" });
-  expect(session.state.today.snackIncomeCents).toBeGreaterThan(0);
-  expect(session.state.today.complaints.snackPrice).toBe(0);
 });
 
 it("effet de la note coupé : la fréquentation ne suit plus la note", () => {

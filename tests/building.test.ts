@@ -121,14 +121,14 @@ describe("journée", () => {
   it("paie les coûts le soir, même sans argent, et une seule fois", () => {
     const { session, events, build, cash } = start();
     build("changingRooms");
-    build("paddlingPool");
+    build("toilets");
     session.dispatch({ type: "startDay" });
     session.admin({ type: "setCash", cents: 0 });
     session.advance(100_000);
     expect(cash()).toBe(0);
     session.advance(500_000);
-    expect(cash()).toBe(-15_000);
-    expect(events.at(-1)).toEqual({ type: "dayEnded", day: 1, dailyCostCents: 15_000 });
+    expect(cash()).toBe(-8_000);
+    expect(events.at(-1)).toMatchObject({ type: "dayEnded", report: { day: 1, dailyCostCents: 8_000 } });
   });
 
   it("permet d'acheter pendant la pause", () => {

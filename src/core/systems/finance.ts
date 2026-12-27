@@ -9,6 +9,26 @@ export function setEntryPrice(state: GameState, cents: number): boolean {
   return true;
 }
 
+export function setSnackPrice(state: GameState, cents: number): boolean {
+  if (!isAmount(cents) || cents < 0) return false;
+  state.finance.snackPriceCents = cents;
+  return true;
+}
+
+export function sellEntry(state: GameState): void {
+  earn(state, state.finance.entryPriceCents);
+  state.today.entryIncomeCents += state.finance.entryPriceCents;
+}
+
+/** Refuse la vente si le prix dépasse le budget du visiteur. */
+export function sellSnack(state: GameState, budgetCents: number): boolean {
+  const { snackPriceCents } = state.finance;
+  if (snackPriceCents > budgetCents) return false;
+  earn(state, snackPriceCents);
+  state.today.snackIncomeCents += snackPriceCents;
+  return true;
+}
+
 export function setCash(state: GameState, cents: number): boolean {
   if (!isAmount(cents)) return false;
   state.finance.cashCents = cents;

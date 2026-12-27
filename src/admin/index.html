@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Panneau admin du parc</title>
-<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y achète, améliore et vend des attractions et des services avec des boutons, lance les journées, règle la vitesse, change le prix d'entrée et la trésorerie, sauvegarde et recharge la partie, et lit le journal et les données brutes. Bandeau turquoise avec le jour et l'horloge, puis des formulaires simples.">
+<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y achète, améliore et vend des attractions et des services avec des boutons, lance les journées, observe les visiteurs, leurs files et leurs besoins, règle la vitesse, change le prix d'entrée et la trésorerie, sauvegarde et recharge la partie, et lit le journal et les données brutes. Bandeau turquoise avec le jour et l'horloge, puis des formulaires simples.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./style.css">
@@ -17,7 +17,7 @@
     <p><span class="label">Trésorerie</span><strong id="cash"></strong></p>
     <p><span class="label">Prix d'entrée</span><strong id="price"></strong></p>
     <p><span class="label">Coûts par jour</span><strong id="daily-cost"></strong></p>
-    <p><span class="label">Places dans les attractions</span><strong id="capacity"></strong></p>
+    <p><span class="label">Visiteurs présents</span><strong id="present"></strong></p>
   </div>
   <progress id="progress" value="0" aria-label="Avancement de la journée"></progress>
   <p id="clock"></p>
@@ -36,6 +36,29 @@
 <p id="message" role="status"></p>
 
 <main>
+  <section class="wide">
+    <h2>Visiteurs</h2>
+    <dl id="day-figures" class="figures small"></dl>
+    <div class="columns">
+      <div>
+        <h3>Moyennes des visiteurs présents, de 0 à 100</h3>
+        <div id="gauges"></div>
+        <p class="hint">Un besoin à 100 est urgent. La satisfaction, elle, doit rester haute : elle devient la note au départ.</p>
+      </div>
+      <div>
+        <h3>Plaintes des visiteurs partis aujourd'hui</h3>
+        <ul id="complaints" class="items"></ul>
+        <p id="complaints-empty" class="hint">Aucune plainte pour l'instant.</p>
+      </div>
+    </div>
+    <h3>Les 8 plus anciens visiteurs présents</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>N°</th><th>Activité</th><th>Satisfaction</th><th>Amusement</th><th>Faim</th><th>Repos</th><th>Hygiène</th></tr></thead>
+      <tbody id="sample"></tbody>
+    </table></div>
+    <p id="sample-empty" class="hint">Personne dans le parc. Les visiteurs arrivent quand le parc est ouvert et qu'il a au moins une attraction.</p>
+  </section>
+
   <section>
     <h2>Acheter</h2>
     <h3>Attractions</h3>
@@ -55,6 +78,10 @@
     <form id="price-form">
       <label for="price-input">Nouveau prix d'entrée (€)</label>
       <div class="row"><input id="price-input" inputmode="decimal" autocomplete="off" placeholder="25"><button>Appliquer</button></div>
+    </form>
+    <form id="snack-form">
+      <label for="snack-input">Nouveau prix du snack (€), actuellement <span id="snack-price"></span></label>
+      <div class="row"><input id="snack-input" inputmode="decimal" autocomplete="off" placeholder="5"><button>Appliquer</button></div>
     </form>
     <form id="cash-form">
       <label for="cash-input">Fixer la trésorerie (€), pour les tests</label>
@@ -91,7 +118,7 @@
 
   <section class="wide">
     <h2>Données brutes</h2>
-    <pre id="raw" tabindex="0"></pre>
+    <details id="raw-details"><summary>Afficher toutes les données de la partie</summary><pre id="raw" tabindex="0"></pre></details>
   </section>
 </main>
 <script type="module" src="./main.ts"></script>

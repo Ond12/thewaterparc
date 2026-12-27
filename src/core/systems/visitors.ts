@@ -1,0 +1,213 @@
+import settings from "../../catalog/visitors.json" with { type: "json" };
+import { isAttraction, NEEDS, reliefOf, statsOf, useTicksOf, type Need } from "../catalog.ts";
+import { nextRandom } from "../lib/random.ts";
+import {
+  noComplaints,
+  type Building,
+  type Complaint,
+  type DeepReadonly,
+  type GameState,
+  type Visitor,
+} from "../state.ts";
+import { mainComplaintOf, occupancyOf, type Occupancy } from "../stats.ts";
+import { sellEntry } from "./finance.ts";
+
+/** Visiteurs attendus sur une journée entière, selon la variété des attractions et le prix d'entrée. */
+export function expectedVisitors({ buildings, finance }: DeepReadonly<GameState>): number {
+  const variety = new Set(buildings.map(({ model }) => model).filter(isAttraction)).size;
+  const byVariety = settings.expectedByVariety[variety] ?? 0;
+  const priceFactor = settings.freeEntryFactor * (1 - finance.entryPriceCents / settings.entryPriceLimitCents);
+  return Math.round(byVariety * Math.max(0, priceFactor));
+}
+
+export function updateArrivals(state: GameState): void {
+  if (state.clock.tick > settings.arrivalsStopAtTick) return;
+  const perTick = expectedVisitors(state) / settings.arrivalsStopAtTick;
+  if (perTick === 0) return;
+  let count = Math.floor(perTick);
+  if (nextRandom(state) < perTick - count) count += 1;
+  for (let i = 0; i < count; i++) welcome(state);
+}
+
+function welcome(state: GameState): void {
+  sellEntry(state);
+  state.today.arrivals += 1;
+  const visitor: Visitor = {
+    id: state.nextVisitorId++,
+    needs: {
+      fun: between(state, settings.startNeeds.fun),
+      hunger: between(state, settings.startNeeds.hunger),
+      rest: between(state, settings.startNeeds.rest),
+      hygiene: between(state, settings.startNeeds.hygiene),
+    },
+    satisfaction: settings.startSatisfaction,
+    activity: { kind: "idle" },
+    leaveAt: state.clock.tick + between(state, settings.stayTicks),
+    lastBuilding: null,
+    snackBudgetCents: between(state, settings.snackBudgetCents),
+    complaints: noComplaints(),
+  };
+  // La visite commence toujours par les vestiaires, les moins chargés s'il y en a plusieurs.
+  const occupancy = occupancyOf(state);
+  const rooms = state.buildings.filter(({ model }) => model === "changingRooms");
+  const first = best(rooms, (room) => -waitAt(room, occupancy.get(room.id)));
+  if (first) walkTo(state, visitor, first);
+  state.visitors.push(visitor);
+}
+
+export function updateVisitors(state: GameState): void {
+  const occupancy = occupancyOf(state);
+  const gone = new Set<number>();
+  for (const visitor of state.visitors) {
+    feelNeeds(state, visitor);
+    act(state, visitor, occupancy);
+    if (visitor.activity.kind === "leaving" && visitor.activity.ticksLeft <= 0) {
+      rate(state, visitor);
+      gone.add(visitor.id);
+    }
+  }
+  if (gone.size > 0) state.visitors = state.visitors.filter(({ id }) => !gone.has(id));
+}
+
+/** À la fermeture, ceux qui restent partent et notent le parc aussitôt. */
+export function sendEveryoneHome(state: GameState): void {
+  for (const visitor of state.visitors) rate(state, visitor);
+  state.visitors = [];
+}
+
+/** Un élément vient d'être vendu : ceux qui y étaient ou y allaient cherchent autre chose. */
+export function releaseVisitorsOf(state: GameState, building: number): void {
+  for (const visitor of state.visitors) {
+    if ("building" in visitor.activity && visitor.activity.building === building) {
+      visitor.activity = { kind: "idle" };
+    }
+  }
+}
+
+function feelNeeds(state: GameState, visitor: Visitor): void {
+  for (const need of NEEDS) {
+    visitor.needs[need] = Math.min(100, visitor.needs[need] + settings.needPerTick[need]);
+    if (visitor.needs[need] >= settings.urgentNeed) {
+      suffer(visitor, complaintFor(state, visitor, need), settings.urgentPenaltyPerTick);
+    }
+  }
+}
+
+function complaintFor(state: GameState, visitor: Visitor, need: Need): Complaint {
+  const tooExpensive =
+    need === "hunger" &&
+    visitor.snackBudgetCents < state.finance.snackPriceCents &&
+    state.buildings.some(({ model }) => model === "snackBar");
+  return tooExpensive ? "snackPrice" : need;
+}
+
+function suffer(visitor: Visitor, complaint: Complaint, penalty: number): void {
+  visitor.satisfaction = Math.max(0, visitor.satisfaction - penalty);
+  visitor.complaints[complaint] += 1;
+}
+
+function act(state: GameState, visitor: Visitor, occupancy: Map<number, Occupancy>): void {
+  const { activity } = visitor;
+  const { tick } = state.clock;
+  switch (activity.kind) {
+    case "using":
+      return;
+    case "leaving":
+      activity.ticksLeft -= 1;
+      return;
+  }
+  if (tick >= visitor.leaveAt || visitor.satisfaction <= 0) {
+    visitor.activity = { kind: "leaving", ticksLeft: settings.leaveTicks };
+    return;
+  }
+  switch (activity.kind) {
+    case "walking":
+      activity.ticksLeft -= 1;
+      if (activity.ticksLeft <= 0) {
+        visitor.activity = { kind: "queueing", building: activity.building, since: tick };
+      }
+      return;
+    case "queueing": {
+      const waited = tick - activity.since;
+      if (waited > settings.patienceTicks) suffer(visitor, "queue", settings.queuePenaltyPerTick);
+      if (waited >= settings.giveUpTicks) visitor.activity = { kind: "idle" };
+      return;
+    }
+    case "strolling":
+      activity.ticksLeft -= 1;
+      if (activity.ticksLeft <= 0) visitor.activity = { kind: "idle" };
+      return;
+    case "idle": {
+      const target = choose(state, visitor, occupancy);
+      if (target) walkTo(state, visitor, target);
+      else visitor.activity = { kind: "strolling", ticksLeft: settings.strollTicks };
+    }
+  }
+}
+
+/** Un élément qui répond au besoin le plus urgent : plus il est efficace et rapide, plus il attire. À défaut d'élément, on passe au besoin suivant. */
+function choose(state: GameState, visitor: Visitor, occupancy: Map<number, Occupancy>): Building | null {
+  const urgentFirst = NEEDS.filter((need) => visitor.needs[need] >= settings.calmNeed).sort(
+    (a, b) => visitor.needs[b] - visitor.needs[a],
+  );
+  for (const need of urgentFirst) {
+    const useful = state.buildings.filter(
+      ({ model }) =>
+        reliefOf(model)[need] !== undefined &&
+        (model !== "snackBar" || visitor.snackBudgetCents >= state.finance.snackPriceCents),
+    );
+    const target = pick(state, useful, (building) => {
+      const relief = Math.min(visitor.needs[need], reliefOf(building.model)[need] ?? 0);
+      const wait = waitAt(building, occupancy.get(building.id));
+      const novelty = building.id === visitor.lastBuilding ? settings.repeatFactor : 1;
+      return (novelty * relief) / (settings.walkTicks[0]! + wait + useTicksOf(building.model));
+    });
+    if (target) return target;
+  }
+  return null;
+}
+
+/** Attente estimée, en tours. */
+function waitAt({ model, level }: Building, place: Occupancy | undefined): number {
+  const { capacity } = statsOf(model, level);
+  const ahead = (place?.using ?? 0) + (place?.queue.length ?? 0) + 1 - capacity;
+  return ahead <= 0 ? 0 : (ahead * useTicksOf(model)) / capacity;
+}
+
+/** Sans plan du parc, la durée d'un trajet est tirée au hasard. */
+function walkTo(state: GameState, visitor: Visitor, { id }: Building): void {
+  visitor.activity = { kind: "walking", building: id, ticksLeft: between(state, settings.walkTicks) };
+}
+
+function rate(state: GameState, visitor: Visitor): void {
+  state.today.departures += 1;
+  state.today.ratingSum += 1 + Math.round(visitor.satisfaction / 25);
+  const complaint = mainComplaintOf(visitor.complaints);
+  if (complaint && visitor.complaints[complaint] >= settings.minComplaintTicks) state.today.complaints[complaint] += 1;
+}
+
+/** Entier au hasard entre deux bornes comprises. */
+function between(state: GameState, [low = 0, high = 0]: number[]): number {
+  return low + Math.floor(nextRandom(state) * (high - low + 1));
+}
+
+/** Tirage au sort où chaque élément a autant de chances que son score. */
+function pick<T>(state: GameState, items: readonly T[], score: (item: T) => number): T | null {
+  const scores = items.map(score);
+  let left = nextRandom(state) * scores.reduce((sum, value) => sum + value, 0);
+  for (const [i, item] of items.entries()) {
+    left -= scores[i] ?? 0;
+    if (left < 0) return item;
+  }
+  return items.at(-1) ?? null;
+}
+
+function best<T>(items: readonly T[], score: (item: T) => number): T | null {
+  let found: T | null = null;
+  let top = -Infinity;
+  for (const item of items) {
+    const value = score(item);
+    if (value > top) [found, top] = [item, value];
+  }
+  return found;
+}

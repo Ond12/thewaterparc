@@ -67,9 +67,38 @@ describe("sauvegarde", () => {
     const old =
       '{"version":1,"seed":1,"rng":1,"clock":{"day":2,"tick":64,"phase":"open","speed":4},"finance":{"cashCents":-50000,"entryPriceCents":2550}}';
     const { state } = GameSession.load(old);
-    expect(state).toMatchObject({ version: 2, buildings: [], nextBuildingId: 1 });
+    expect(state).toMatchObject({ version: 3, buildings: [], nextBuildingId: 1, visitors: [] });
     expect(state.clock.day).toBe(2);
-    expect(state.finance.cashCents).toBe(-50_000);
+    expect(state.finance).toEqual({ cashCents: -50_000, entryPriceCents: 2_550, snackPriceCents: 500 });
+  });
+
+  it("reprend une partie de la version 2, en pleine journée et avec ses achats", () => {
+    const old =
+      '{"version":2,"seed":1,"rng":1,"clock":{"day":1,"tick":64,"phase":"open","speed":1},"finance":{"cashCents":100,"entryPriceCents":2000},"buildings":[{"id":1,"model":"changingRooms","level":2},{"id":2,"model":"wavePool","level":1}],"nextBuildingId":3}';
+    const session = GameSession.load(old);
+    expect(session.state.buildings).toHaveLength(2);
+    session.advance(60_000);
+    expect(session.state.visitors.length).toBeGreaterThan(0);
+  });
+
+  it("refuse des visiteurs abîmés", () => {
+    const { state } = midDay();
+    const [first, ...others] = state.visitors;
+    expect(first).toBeDefined();
+    const broken = [
+      { ...first, satisfaction: 101 },
+      { ...first, needs: { ...first!.needs, fun: null } },
+      { ...first, activity: { kind: "vole" } },
+      { ...first, activity: { kind: "using", building: 99, ticksLeft: 5 } },
+      { ...first, activity: { kind: "leaving" } },
+      { ...first, complaints: {} },
+      { ...first, id: 9_999 },
+    ];
+    for (const visitor of broken) {
+      expect(problemOf(JSON.stringify({ ...state, visitors: [visitor, ...others] }))).toBe("invalid");
+    }
+    expect(problemOf(JSON.stringify({ ...state, today: { ...state.today, arrivals: -1 } }))).toBe("invalid");
+    expect(problemOf(JSON.stringify({ ...state, clock: { ...state.clock, tick: 1_800, phase: "report" } }))).toBe("invalid");
   });
 
   const slide = { id: 1, model: "straightSlide", level: 1 };

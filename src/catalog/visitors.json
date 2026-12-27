@@ -1,0 +1,61 @@
+{
+  "expectedByVariety": [
+    0,
+    60,
+    130,
+    210,
+    300,
+    400
+  ],
+  "freeEntryFactor": 1.5,
+  "entryPriceLimitCents": 6000,
+  "arrivalsStopAtTick": 1260,
+  "stayTicks": [
+    400,
+    800
+  ],
+  "walkTicks": [
+    30,
+    80
+  ],
+  "leaveTicks": 30,
+  "strollTicks": 50,
+  "snackBudgetCents": [
+    300,
+    1500
+  ],
+  "startSatisfaction": 55,
+  "satisfactionPerRelief": 0.16,
+  "startNeeds": {
+    "fun": [
+      40,
+      70
+    ],
+    "hunger": [
+      0,
+      40
+    ],
+    "rest": [
+      0,
+      20
+    ],
+    "hygiene": [
+      0,
+      30
+    ]
+  },
+  "needPerTick": {
+    "fun": 0.14,
+    "hunger": 0.12,
+    "rest": 0.09,
+    "hygiene": 0.1
+  },
+  "repeatFactor": 0.5,
+  "calmNeed": 25,
+  "urgentNeed": 80,
+  "urgentPenaltyPerTick": 0.1,
+  "patienceTicks": 60,
+  "queuePenaltyPerTick": 0.1,
+  "giveUpTicks": 300,
+  "minComplaintTicks": 50
+}

@@ -1,8 +1,8 @@
 import balance from "../catalog/balance.json" with { type: "json" };
-import type { ModelId } from "./catalog.ts";
+import { NEEDS, type ModelId, type Need } from "./catalog.ts";
 import { isSeed } from "./lib/random.ts";
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const TICK_MS = 100;
 export const TICKS_PER_DAY = balance.ticksPerDay;
 
@@ -18,6 +18,63 @@ export type Building = {
   /** De 1 à `MAX_LEVEL`. */
   level: number;
 };
+
+/** Ce que fait un visiteur. Les files et les places occupées se déduisent d'ici, sans copie ailleurs. */
+export type Activity =
+  | { kind: "idle" }
+  | { kind: "walking"; building: number; ticksLeft: number }
+  | { kind: "queueing"; building: number; since: number }
+  | { kind: "using"; building: number; ticksLeft: number }
+  | { kind: "strolling"; ticksLeft: number }
+  | { kind: "leaving"; ticksLeft: number };
+
+export const COMPLAINTS = [...NEEDS, "queue", "snackPrice"] as const;
+export type Complaint = (typeof COMPLAINTS)[number];
+
+export type Visitor = {
+  id: number;
+  /** De 0 (comblé) à 100 (urgent). */
+  needs: Record<Need, number>;
+  /** De 0 à 100, devient une note de 1 à 5 au départ. */
+  satisfaction: number;
+  activity: Activity;
+  /** Tour du jour où il commence à partir. */
+  leaveAt: number;
+  /** Dernier élément utilisé : il attire moins juste après. */
+  lastBuilding: number | null;
+  /** Prix maximum accepté au snack. */
+  snackBudgetCents: number;
+  /** Nombre de tours passés à souffrir de chaque problème. */
+  complaints: Record<Complaint, number>;
+};
+
+export type DayStats = {
+  arrivals: number;
+  departures: number;
+  ratingSum: number;
+  entryIncomeCents: number;
+  snackIncomeCents: number;
+  /** Plainte principale de chaque visiteur parti mécontent de quelque chose. */
+  complaints: Record<Complaint, number>;
+};
+
+export const noComplaints = (): Record<Complaint, number> => ({
+  fun: 0,
+  hunger: 0,
+  rest: 0,
+  hygiene: 0,
+  queue: 0,
+  snackPrice: 0,
+});
+
+export const emptyDay = (): DayStats => ({
+  arrivals: 0,
+  departures: 0,
+  ratingSum: 0,
+  entryIncomeCents: 0,
+  snackIncomeCents: 0,
+  complaints: noComplaints(),
+});
 
 /** Toutes les données d'une partie. Uniquement des données simples : ce bloc est sauvegardé tel quel. */
 export type GameState = {
@@ -36,10 +93,16 @@ export type GameState = {
     /** Peut être négatif. */
     cashCents: number;
     entryPriceCents: number;
+    snackPriceCents: number;
   };
   /** Attractions et services achetés, du plus ancien au plus récent. */
   buildings: Building[];
   nextBuildingId: number;
+  /** Visiteurs présents, du plus ancien au plus récent. */
+  visitors: Visitor[];
+  nextVisitorId: number;
+  /** Chiffres du jour, remis à zéro à l'ouverture. */
+  today: DayStats;
 };
 
 export type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
@@ -54,8 +117,12 @@ export function createState(seed: number): GameState {
     finance: {
       cashCents: balance.startCashCents,
       entryPriceCents: balance.startEntryPriceCents,
+      snackPriceCents: balance.startSnackPriceCents,
     },
     buildings: [],
     nextBuildingId: 1,
+    visitors: [],
+    nextVisitorId: 1,
+    today: emptyDay(),
   };
 }

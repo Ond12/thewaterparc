@@ -1,10 +1,19 @@
 import type { Emit } from "./events.ts";
 import type { GameState } from "./state.ts";
+import { dayReport } from "./stats.ts";
+import { updateAttractions } from "./systems/attractions.ts";
 import { payDailyCosts } from "./systems/finance.ts";
 import { advanceClock, closeDay, isClosingTime } from "./systems/time.ts";
+import { sendEveryoneHome, updateArrivals, updateVisitors } from "./systems/visitors.ts";
 
 /** Un tour de simulation. L'ordre des systèmes est fixé ici, et seulement ici. */
 export function runTick(state: GameState, emit: Emit): void {
   advanceClock(state);
-  if (isClosingTime(state)) closeDay(state, payDailyCosts(state), emit);
+  updateArrivals(state);
+  updateAttractions(state);
+  updateVisitors(state);
+  if (!isClosingTime(state)) return;
+  sendEveryoneHome(state);
+  const dailyCostCents = payDailyCosts(state);
+  closeDay(state, dayReport(state, dailyCostCents), emit);
 }

@@ -2,7 +2,18 @@ import attractions from "../catalog/attractions.json" with { type: "json" };
 import balance from "../catalog/balance.json" with { type: "json" };
 import services from "../catalog/services.json" with { type: "json" };
 
-type Model = { priceCents: number; dailyCostCents: number; capacity: number };
+export const NEEDS = ["fun", "hunger", "rest", "hygiene"] as const;
+export type Need = (typeof NEEDS)[number];
+
+type Model = {
+  priceCents: number;
+  dailyCostCents: number;
+  capacity: number;
+  /** Durée d'une utilisation, en tours. */
+  useTicks: number;
+  /** De combien chaque besoin baisse après une utilisation. */
+  relief: Partial<Record<Need, number>>;
+};
 type AttractionId = keyof typeof attractions;
 type ServiceId = keyof typeof services;
 export type ModelId = AttractionId | ServiceId;
@@ -12,6 +23,8 @@ const models: Record<ModelId, Model> = { ...attractions, ...services };
 export const ATTRACTIONS = Object.keys(attractions) as AttractionId[];
 export const SERVICES = Object.keys(services) as ServiceId[];
 export const MAX_LEVEL = balance.levels.length;
+
+export const isAttraction = (model: ModelId): boolean => Object.hasOwn(attractions, model);
 
 export const isModelId = (value: unknown): value is ModelId =>
   typeof value === "string" && Object.hasOwn(models, value);
@@ -25,6 +38,9 @@ function rates(level: number) {
 }
 
 export const priceOf = (model: ModelId): number => models[model].priceCents;
+
+export const useTicksOf = (model: ModelId): number => models[model].useTicks;
+export const reliefOf = (model: ModelId): Partial<Record<Need, number>> => models[model].relief;
 
 /** Capacité et coût par jour d'un élément à un niveau donné. */
 export function statsOf(model: ModelId, level: number): { capacity: number; dailyCostCents: number } {

@@ -1,8 +1,8 @@
 import type { RefusalReason } from "../core/commands.ts";
-import type { ModelId } from "../core/catalog.ts";
-import type { GameEvent } from "../core/events.ts";
+import type { ModelId, Need } from "../core/catalog.ts";
+import type { DayReport, GameEvent } from "../core/events.ts";
 import type { SaveProblem } from "../core/save.ts";
-import { TICK_MS, type Phase } from "../core/state.ts";
+import { TICK_MS, type Activity, type Complaint, type DeepReadonly, type Phase } from "../core/state.ts";
 
 export const phases: Record<Phase, string> = {
   preparation: "Préparation",
@@ -47,12 +47,61 @@ export const saveProblems: Record<SaveProblem, string> = {
   invalid: "Cette sauvegarde est incomplète ou abîmée.",
 };
 
+export const needs: Record<Need, string> = {
+  fun: "Amusement",
+  hunger: "Faim",
+  rest: "Repos",
+  hygiene: "Hygiène",
+};
+
+/** Ce que fait un visiteur, avec le nom du lieu quand il y en a un. */
+export function describeActivity(activity: DeepReadonly<Activity>, place: string): string {
+  switch (activity.kind) {
+    case "idle":
+      return "Choisit où aller";
+    case "walking":
+      return `Marche vers : ${place}`;
+    case "queueing":
+      return `Dans la file : ${place}`;
+    case "using":
+      return `En activité : ${place}`;
+    case "strolling":
+      return "Se promène";
+    case "leaving":
+      return "Quitte le parc";
+  }
+}
+
+export const complaints: Record<Complaint, string> = {
+  fun: "pas assez d'amusement",
+  hunger: "rien à manger",
+  rest: "pas d'endroit pour se reposer",
+  hygiene: "pas de toilettes disponibles",
+  queue: "trop d'attente",
+  snackPrice: "snack trop cher",
+};
+
+export const formatRating = (rating: number | null): string =>
+  rating === null ? "aucune note" : `${rating.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} sur 5`;
+
+function describeReport(report: DayReport): string {
+  const parts = [
+    `Jour ${report.day} : le parc ferme`,
+    `${report.visitors} visiteurs`,
+    `recettes ${formatMoney(report.incomeCents)}`,
+    `coûts ${formatMoney(report.dailyCostCents)}`,
+  ];
+  if (report.averageRating !== null) parts.splice(2, 0, `note ${formatRating(report.averageRating)}`);
+  if (report.mainComplaint) parts.push(`plainte principale : ${complaints[report.mainComplaint]}`);
+  return `${parts.join(" · ")}.`;
+}
+
 export function describeEvent(event: GameEvent): string {
   switch (event.type) {
     case "dayStarted":
       return `Jour ${event.day} : le parc ouvre.`;
     case "dayEnded":
-      return `Jour ${event.day} : le parc ferme. Coûts du jour : ${formatMoney(event.dailyCostCents)}.`;
+      return describeReport(event.report);
     case "built":
       return `Achat : ${models[event.model]} n° ${event.building}, ${formatMoney(event.costCents)}.`;
     case "upgraded":

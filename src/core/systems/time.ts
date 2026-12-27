@@ -1,5 +1,5 @@
-import type { Emit } from "../events.ts";
-import { TICKS_PER_DAY, type GameState } from "../state.ts";
+import type { DayReport, Emit } from "../events.ts";
+import { emptyDay, TICKS_PER_DAY, type GameState } from "../state.ts";
 
 /** Ouvre le parc. Depuis le bilan, passe d'abord au jour suivant. */
 export function startDay(state: GameState, emit: Emit): boolean {
@@ -8,6 +8,7 @@ export function startDay(state: GameState, emit: Emit): boolean {
   if (clock.phase === "report") clock.day += 1;
   clock.tick = 0;
   clock.phase = "open";
+  state.today = emptyDay();
   emit({ type: "dayStarted", day: clock.day });
   return true;
 }
@@ -20,7 +21,7 @@ export function isClosingTime(state: GameState): boolean {
   return state.clock.tick >= TICKS_PER_DAY;
 }
 
-export function closeDay(state: GameState, dailyCostCents: number, emit: Emit): void {
+export function closeDay(state: GameState, report: DayReport, emit: Emit): void {
   state.clock.phase = "report";
-  emit({ type: "dayEnded", day: state.clock.day, dailyCostCents });
+  emit({ type: "dayEnded", report });
 }

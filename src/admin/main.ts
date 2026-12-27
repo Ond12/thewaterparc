@@ -1,6 +1,7 @@
 import {
   ATTRACTIONS,
   MAX_LEVEL,
+  NEEDS,
   priceOf,
   resaleValueOf,
   SERVICES,
@@ -12,12 +13,18 @@ import type { Result } from "../core/commands.ts";
 import { isSeed } from "../core/lib/random.ts";
 import { SaveError } from "../core/save.ts";
 import { GameSession } from "../core/session.ts";
-import { TICKS_PER_DAY, type Speed } from "../core/state.ts";
+import { COMPLAINTS, TICKS_PER_DAY, type Speed } from "../core/state.ts";
+import { averageRatingOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
+import { expectedVisitors } from "../core/systems/visitors.ts";
 import {
+  complaints,
+  describeActivity,
   describeEvent,
   formatMoney,
+  formatRating,
   formatTicks,
   models,
+  needs,
   parseMoney,
   phases,
   refusals,
@@ -62,8 +69,12 @@ function render(): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]")) {
     button.setAttribute("aria-pressed", String(Number(button.dataset.speed) === clock.speed));
   }
+  setText("snack-price", formatMoney(finance.snackPriceCents));
+  setText("present", String(session.state.visitors.length));
   renderPark();
-  setText("raw", JSON.stringify(session.state, null, 2));
+  renderOccupancy();
+  renderVisitors();
+  if (el<HTMLDetailsElement>("raw-details").open) setText("raw", JSON.stringify(session.state, null, 2));
 }
 
 const describeStats = (model: ModelId, level: number) => {
@@ -118,12 +129,9 @@ function renderPark(): void {
   shownPark = signature;
 
   let dailyCost = 0;
-  let places = 0;
   const rows = buildings.map(({ id, model, level }) => {
     const stats = statsOf(model, level);
     dailyCost += stats.dailyCostCents;
-    if ((ATTRACTIONS as readonly ModelId[]).includes(model)) places += stats.capacity;
-
     const title = `${models[model]} n° ${id}, niveau ${level} sur ${MAX_LEVEL}`;
     const price = upgradePriceOf(model, level);
     const buttons = [
@@ -145,7 +153,11 @@ function renderPark(): void {
         ),
       );
     }
-    return itemRow(title, details, buttons);
+    const row = itemRow(title, details, buttons);
+    const live = document.createElement("span");
+    live.id = `occupancy-${id}`;
+    row.firstElementChild?.append(live);
+    return row;
   });
 
   const focused = (document.activeElement as HTMLElement | null)?.dataset.key;
@@ -153,7 +165,118 @@ function renderPark(): void {
   if (focused) document.querySelector<HTMLElement>(`[data-key="${focused}"]`)?.focus();
   el("park-empty").hidden = buildings.length > 0;
   setText("daily-cost", formatMoney(dailyCost));
-  setText("capacity", String(places));
+}
+
+function renderOccupancy(): void {
+  const occupancy = occupancyOf(session.state);
+  for (const { id, model, level } of session.state.buildings) {
+    const { using, queue } = occupancy.get(id) ?? { using: 0, queue: [] };
+    setText(`occupancy-${id}`, `${using} sur ${statsOf(model, level).capacity} places prises, ${queue.length} en file`);
+  }
+}
+
+const SAMPLE_SIZE = 8;
+const DAY_FIGURES = ["Attendus sur la journée", "Arrivés", "Partis", "En marche", "En file", "En activité", "Note du jour", "Recettes du jour"];
+const GAUGES = ["Satisfaction", ...NEEDS.map((need) => needs[need])];
+
+/** Les cases sont créées une fois, puis seul leur texte change. */
+function prepareVisitors(): void {
+  el("day-figures").append(
+    ...DAY_FIGURES.map((label, i) => {
+      const box = document.createElement("div");
+      const name = document.createElement("dt");
+      const value = document.createElement("dd");
+      name.textContent = label;
+      value.id = `figure-${i}`;
+      box.append(name, value);
+      return box;
+    }),
+  );
+  el("gauges").append(
+    ...GAUGES.map((label, i) => {
+      const row = document.createElement("div");
+      const name = document.createElement("span");
+      const bar = document.createElement("progress");
+      const value = document.createElement("span");
+      row.className = "gauge";
+      name.textContent = label;
+      bar.id = `gauge-${i}`;
+      bar.max = 100;
+      bar.setAttribute("aria-label", label);
+      value.id = `gauge-text-${i}`;
+      row.append(name, bar, value);
+      return row;
+    }),
+  );
+  el("complaints").append(
+    ...COMPLAINTS.map((complaint) => {
+      const row = document.createElement("li");
+      row.id = `complaint-${complaint}`;
+      return row;
+    }),
+  );
+  el("sample").append(
+    ...Array.from({ length: SAMPLE_SIZE }, (_, i) => {
+      const row = document.createElement("tr");
+      row.id = `sample-${i}`;
+      row.append(...Array.from({ length: 3 + NEEDS.length }, () => document.createElement("td")));
+      return row;
+    }),
+  );
+}
+
+function renderVisitors(): void {
+  const { state } = session;
+  const { today, visitors, buildings } = state;
+  const summary = summarizeVisitors(state);
+  const figures = [
+    expectedVisitors(state),
+    today.arrivals,
+    today.departures,
+    summary?.walking ?? 0,
+    summary?.queueing ?? 0,
+    summary?.using ?? 0,
+    formatRating(averageRatingOf(state)),
+    formatMoney(today.entryIncomeCents + today.snackIncomeCents),
+  ];
+  figures.forEach((value, i) => setText(`figure-${i}`, String(value)));
+
+  const levels = summary ? [summary.satisfaction, ...NEEDS.map((need) => summary.needs[need])] : [];
+  GAUGES.forEach((_, i) => {
+    const level = levels[i];
+    el<HTMLProgressElement>(`gauge-${i}`).value = level ?? 0;
+    setText(`gauge-text-${i}`, level === undefined ? "–" : String(Math.round(level)));
+  });
+
+  for (const complaint of COMPLAINTS) {
+    const count = today.complaints[complaint];
+    el(`complaint-${complaint}`).hidden = count === 0;
+    setText(`complaint-${complaint}`, `${count} × ${complaints[complaint]}`);
+  }
+  el("complaints-empty").hidden = COMPLAINTS.some((complaint) => today.complaints[complaint] > 0);
+
+  const placeName = (id: number) => {
+    const place = buildings.find((building) => building.id === id);
+    return place ? `${models[place.model]} n° ${id}` : "";
+  };
+  for (let i = 0; i < SAMPLE_SIZE; i++) {
+    const row = el<HTMLTableRowElement>(`sample-${i}`);
+    const visitor = visitors[i];
+    row.hidden = !visitor;
+    if (!visitor) continue;
+    const { id, activity, satisfaction } = visitor;
+    const cells = [
+      String(id),
+      describeActivity(activity, "building" in activity ? placeName(activity.building) : ""),
+      String(Math.round(satisfaction)),
+      ...NEEDS.map((need) => String(Math.round(visitor.needs[need]))),
+    ];
+    cells.forEach((text, c) => {
+      const cell = row.cells[c];
+      if (cell && cell.textContent !== text) cell.textContent = text;
+    });
+  }
+  el("sample-empty").hidden = visitors.length > 0;
 }
 
 function log(text: string): void {
@@ -222,6 +345,9 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]"
 onAmount("price-form", "price-input", (cents) =>
   report(session.dispatch({ type: "setPrice", item: "entry", cents }), "Prix d'entrée modifié."),
 );
+onAmount("snack-form", "snack-input", (cents) =>
+  report(session.dispatch({ type: "setPrice", item: "snack", cents }), "Prix du snack modifié."),
+);
 onAmount("cash-form", "cash-input", (cents) =>
   report(session.admin({ type: "setCash", cents }), "Trésorerie modifiée."),
 );
@@ -271,6 +397,7 @@ document.addEventListener("visibilitychange", () => {
 
 fillShop("shop-attractions", ATTRACTIONS);
 fillShop("shop-services", SERVICES);
+prepareVisitors();
 use(restore());
 
 let last = performance.now();

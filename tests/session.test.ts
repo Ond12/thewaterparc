@@ -18,7 +18,7 @@ describe("nouvelle partie", () => {
   it("commence au jour 1, parc fermé, avec 50 000 € et une entrée à 20 €", () => {
     const { clock, finance } = GameSession.create(42).state;
     expect(clock).toEqual({ day: 1, tick: 0, phase: "preparation", speed: 1 });
-    expect(finance).toEqual({ cashCents: 5_000_000, entryPriceCents: 2_000 });
+    expect(finance).toEqual({ cashCents: 5_000_000, entryPriceCents: 2_000, snackPriceCents: 500 });
   });
 
   it.each([-1, 1.5, NaN, 2 ** 32])("refuse la graine %s", (seed) => {
@@ -41,7 +41,10 @@ describe("horloge", () => {
     expect(session.state.clock).toMatchObject({ day: 1, tick: TICKS_PER_DAY, phase: "report" });
     expect(events).toEqual([
       { type: "dayStarted", day: 1 },
-      { type: "dayEnded", day: 1, dailyCostCents: 5_000 },
+      {
+        type: "dayEnded",
+        report: { day: 1, visitors: 0, averageRating: null, mainComplaint: null, incomeCents: 0, dailyCostCents: 5_000 },
+      },
     ]);
   });
 

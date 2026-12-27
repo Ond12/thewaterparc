@@ -1,6 +1,7 @@
 import {
   ATTRACTIONS,
   MAX_LEVEL,
+  NEEDS,
   priceOf,
   resaleValueOf,
   SERVICES,
@@ -13,12 +14,16 @@ import { isSeed } from "../core/lib/random.ts";
 import { SaveError } from "../core/save.ts";
 import { GameSession } from "../core/session.ts";
 import { TICKS_PER_DAY, type Speed } from "../core/state.ts";
+import { averageRatingOf, occupancyOf, summarizeVisitors } from "../core/stats.ts";
+import { expectedVisitors } from "../core/systems/visitors.ts";
 import {
   describeEvent,
   findModel,
   formatMoney,
+  formatRating,
   formatTicks,
   models,
+  needs,
   parseMoney,
   phases,
   refusals,
@@ -38,6 +43,8 @@ const HELP = `Commandes :
   acheter <nom>     acheter un élément, par exemple : acheter toboggan droit
   ameliorer <n°>    passer un élément au niveau suivant
   vendre <n°>       vendre un élément
+  visiteurs         voir qui est dans le parc
+  snack <euros>     changer le prix du snack
   prix <euros>      changer le prix d'entrée
   argent <euros>    fixer la trésorerie (test)
   sauver <nom>      enregistrer la partie dans un fichier
@@ -95,6 +102,12 @@ export class TestConsole {
         return this.#report(this.#session.dispatch({ type: "upgrade", building: Number(arg) }));
       case "vendre":
         return this.#report(this.#session.dispatch({ type: "sell", building: Number(arg) }));
+      case "visiteurs":
+        return this.#visitors();
+      case "snack":
+        return this.#report(
+          this.#session.dispatch({ type: "setPrice", item: "snack", cents: parseMoney(arg) ?? NaN }),
+        );
       case "prix":
         return this.#report(
           this.#session.dispatch({ type: "setPrice", item: "entry", cents: parseMoney(arg) ?? NaN }),
@@ -126,12 +139,13 @@ export class TestConsole {
     const speed = clock.speed === 0 ? "pause" : `vitesse x${clock.speed}`;
     return [
       `Jour ${clock.day} · ${phases[clock.phase]} · ${formatTicks(clock.tick)} sur ${formatTicks(TICKS_PER_DAY)} · ${speed}`,
-      `Trésorerie ${formatMoney(finance.cashCents)} · entrée ${formatMoney(finance.entryPriceCents)}`,
+      `Trésorerie ${formatMoney(finance.cashCents)} · entrée ${formatMoney(finance.entryPriceCents)} · snack ${formatMoney(finance.snackPriceCents)}`,
     ].join("\n");
   }
 
   #park(): string {
     const { buildings } = this.#session.state;
+    const occupancy = occupancyOf(this.#session.state);
     if (buildings.length === 0) return "Le parc est vide. Tapez « catalogue » pour voir ce qui s'achète.";
     return buildings
       .map(({ id, model, level }) => {
@@ -140,11 +154,27 @@ export class TestConsole {
           `n° ${id} ${models[model]}`,
           `niveau ${level} sur ${MAX_LEVEL}`,
           describeStats(model, level),
+          `${occupancy.get(id)?.using ?? 0} dedans, ${occupancy.get(id)?.queue.length ?? 0} en file`,
           upgrade === null ? "niveau maximum" : `amélioration ${formatMoney(upgrade)}`,
           `revente ${formatMoney(resaleValueOf(model, level))}`,
         ].join(" · ");
       })
       .join("\n");
+  }
+
+  #visitors(): string {
+    const { state } = this.#session;
+    const summary = summarizeVisitors(state);
+    const lines = [
+      `${state.today.arrivals} arrivés sur ${expectedVisitors(state)} attendus · ${state.today.departures} partis · note ${formatRating(averageRatingOf(state))}`,
+    ];
+    if (summary) {
+      lines.push(
+        `${summary.present} présents : ${summary.walking} en marche, ${summary.queueing} en file, ${summary.using} en activité`,
+        `Satisfaction ${Math.round(summary.satisfaction)} sur 100 · besoins : ${NEEDS.map((need) => `${needs[need].toLowerCase()} ${Math.round(summary.needs[need])}`).join(", ")}`,
+      );
+    }
+    return lines.join("\n");
   }
 
   #advance(arg: string): string {

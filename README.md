@@ -33,7 +33,7 @@ Les commandes du joueur passent par `dispatch`, celles réservées aux tests par
 
 - [x] 1. Socle : état, horloge, sauvegarde, console, panneau admin
 - [x] 2. Achats, améliorations et ventes (sans plan du parc : grille et allées reportées)
-- [ ] 3. Visiteurs
+- [x] 3. Visiteurs : arrivées, temps de marche, files, besoins, notes (sans plan du parc)
 - [ ] 4. Gestion
 - [ ] 5. Partie complète
 - [ ] 6. Équilibrage

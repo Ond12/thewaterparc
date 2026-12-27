@@ -23,7 +23,7 @@ it("joue une journée, sauvegarde et reprend la partie", () => {
   game.run("prix 25,50");
   const saved = game.run("etat");
   expect(game.run("sauver essai")).toContain("essai.partie.json");
-  expect(game.run("fin")).toContain("Jour 1 : le parc ferme.");
+  expect(game.run("fin")).toContain("Jour 1 : le parc ferme · 0 visiteurs · recettes");
   game.run("nouveau 9");
   expect(game.run("charger essai")).toBe(saved);
 });
@@ -57,4 +57,13 @@ it("achète, améliore et vend par les noms français", () => {
   expect(game.run("vendre 1")).toContain("Vente");
   expect(game.run("vendre 1")).toContain("n'est pas dans le parc");
   expect(game.run("acheter fusée")).toContain("n'existe pas");
+});
+
+it("montre les visiteurs et change le prix du snack", () => {
+  const game = openConsole();
+  for (const line of ["acheter vestiaires", "acheter pataugeoire", "jour", "avancer 60"]) game.run(line);
+  expect(game.run("visiteurs")).toMatch(/présents : .* en file/);
+  expect(game.run("parc")).toContain("dedans");
+  expect(game.run("snack 7")).toContain("snack 7,00");
+  expect(game.run("fin")).toMatch(/\d+ visiteurs · note/);
 });

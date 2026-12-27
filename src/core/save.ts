@@ -1,6 +1,6 @@
-import { isModelId, MAX_LEVEL } from "./catalog.ts";
+import { isModelId, MAX_LEVEL, NEEDS } from "./catalog.ts";
 import { isSeed } from "./lib/random.ts";
-import { PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type GameState } from "./state.ts";
+import { COMPLAINTS, emptyDay, PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type Building, type DayStats, type GameState, type Visitor } from "./state.ts";
 
 export type SaveProblem = "unreadable" | "newerVersion" | "invalid";
 
@@ -33,8 +33,13 @@ export function deserialize(text: string): GameState {
 
 /** Convertit une ancienne partie au format actuel, une version à la fois. */
 function migrate(data: Record<string, unknown>): Record<string, unknown> {
-  if (data.version === 1) return { ...data, version: 2, buildings: [], nextBuildingId: 1 };
-  return data;
+  let current = data;
+  if (current.version === 1) current = { ...current, version: 2, buildings: [], nextBuildingId: 1 };
+  if (current.version === 2) {
+    const finance = isRecord(current.finance) ? { ...current.finance, snackPriceCents: 500 } : null;
+    current = { ...current, version: 3, finance, visitors: [], nextVisitorId: 1, today: emptyDay() };
+  }
+  return current;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -42,24 +47,73 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isGameState(data: Record<string, unknown>): data is GameState {
-  const { version, seed, rng, clock, finance, buildings, nextBuildingId } = data;
+  const { version, seed, rng, clock, finance, buildings, nextBuildingId, visitors, nextVisitorId, today } = data;
   if (version !== SAVE_VERSION || !isSeed(seed) || !isSeed(rng)) return false;
   if (!isRecord(clock) || !isRecord(finance)) return false;
   const { day, tick, phase, speed } = clock;
   if (!Number.isSafeInteger(day) || (day as number) < 1) return false;
   if (!Number.isSafeInteger(tick) || !isTickOf(phase, tick as number)) return false;
   if (!(SPEEDS as readonly unknown[]).includes(speed)) return false;
-  const { cashCents, entryPriceCents } = finance;
+  const { cashCents, entryPriceCents, snackPriceCents } = finance;
   return (
     Number.isSafeInteger(cashCents) &&
-    Number.isSafeInteger(entryPriceCents) &&
-    (entryPriceCents as number) >= 0 &&
+    isCount(entryPriceCents) &&
+    isCount(snackPriceCents) &&
     Number.isSafeInteger(nextBuildingId) &&
-    areBuildings(buildings, nextBuildingId as number)
+    areBuildings(buildings, nextBuildingId as number) &&
+    Number.isSafeInteger(nextVisitorId) &&
+    areVisitors(visitors, nextVisitorId as number, new Set(buildings.map(({ id }) => id))) &&
+    (phase === "open" || visitors.length === 0) &&
+    isDayStats(today)
   );
 }
 
-function areBuildings(list: unknown, nextId: number): boolean {
+const isCount = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0;
+const isLevel = (value: unknown) => typeof value === "number" && value >= 0 && value <= 100;
+const hasAll = (value: unknown, keys: readonly string[], check: (item: unknown) => boolean) =>
+  isRecord(value) && keys.every((key) => check(value[key]));
+
+function isDayStats(value: unknown): boolean {
+  return (
+    hasAll(value, ["arrivals", "departures", "ratingSum", "entryIncomeCents", "snackIncomeCents"], isCount) &&
+    hasAll((value as DayStats).complaints, COMPLAINTS, isCount)
+  );
+}
+
+function areVisitors(list: unknown, nextId: number, buildings: Set<number>): list is Visitor[] {
+  if (!Array.isArray(list)) return false;
+  let previous = 0;
+  for (const item of list) {
+    if (!isRecord(item) || !Number.isSafeInteger(item.id) || (item.id as number) <= previous) return false;
+    if (!hasAll(item.needs, NEEDS, isLevel) || !isLevel(item.satisfaction)) return false;
+    if (item.lastBuilding !== null && !isCount(item.lastBuilding)) return false;
+    if (!isCount(item.leaveAt) || !isCount(item.snackBudgetCents)) return false;
+    if (!hasAll(item.complaints, COMPLAINTS, isCount) || !isActivity(item.activity, buildings)) return false;
+    previous = item.id as number;
+  }
+  return nextId > previous;
+}
+
+function isActivity(value: unknown, buildings: Set<number>): boolean {
+  if (!isRecord(value)) return false;
+  const inBuilding = buildings.has(value.building as number);
+  switch (value.kind) {
+    case "idle":
+      return true;
+    case "walking":
+    case "using":
+      return inBuilding && isCount(value.ticksLeft);
+    case "queueing":
+      return inBuilding && isCount(value.since);
+    case "strolling":
+    case "leaving":
+      return isCount(value.ticksLeft);
+    default:
+      return false;
+  }
+}
+
+function areBuildings(list: unknown, nextId: number): list is Building[] {
   if (!Array.isArray(list)) return false;
   // Les numéros sont donnés dans l'ordre d'achat : ils sont donc croissants, et tous sous le prochain.
   let previous = 0;

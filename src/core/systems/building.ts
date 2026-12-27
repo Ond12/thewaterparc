@@ -2,6 +2,7 @@ import { priceOf, resaleValueOf, upgradePriceOf, type ModelId } from "../catalog
 import type { Emit } from "../events.ts";
 import type { Building, GameState } from "../state.ts";
 import { earn, spend } from "./finance.ts";
+import { releaseVisitorsOf } from "./visitors.ts";
 
 // Sans plan du parc pour l'instant : un achat n'a pas de position.
 
@@ -29,6 +30,7 @@ export function sell(state: GameState, id: number, emit: Emit): boolean {
   if (!building) return false;
   const refundCents = resaleValueOf(building.model, building.level);
   state.buildings.splice(index, 1);
+  releaseVisitorsOf(state, id);
   earn(state, refundCents);
   emit({ type: "sold", building: id, model: building.model, refundCents });
   return true;

@@ -11,6 +11,7 @@
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
+[hidden] { display: none !important; }
 * { box-sizing: border-box; min-width: 0; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
 header, main, #message { padding-inline: max(5vw, 16px, calc((100vw - 1120px) / 2)); }
@@ -60,3 +61,17 @@ h3 { margin: 16px 0 0; font-size: 16px; color: var(--soft); font-weight: 600; }
 #log { margin: 0; padding: 0; list-style: none; max-height: 260px; overflow-y: auto; }
 #log li { padding-block: 6px; border-bottom: 1px solid var(--line); }
 pre { margin: 0; overflow-x: auto; font: 14px/1.6 ui-monospace, Consolas, monospace; }
+
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 8px 56px; }
+.small { margin-block: 0 8px; }
+.small dt { font-size: 14px; color: var(--soft); }
+.small dd { margin: 0; font-size: 20px; font-weight: 700; }
+.gauge { display: grid; grid-template-columns: 7em 1fr 2.5em; align-items: center; gap: 12px; padding-block: 6px; font-variant-numeric: tabular-nums; }
+.gauge progress { height: 12px; border: 1px solid var(--soft); }
+.gauge span:last-child { text-align: right; }
+.scroll { overflow-x: auto; }
+table { width: 100%; min-width: 640px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: right; }
+th { font-size: 14px; color: var(--soft); font-weight: 600; }
+th:nth-child(-n+2), td:nth-child(-n+2) { text-align: left; }
+summary { min-height: 44px; padding-block: 10px; cursor: pointer; }

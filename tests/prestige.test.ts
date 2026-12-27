@@ -7,7 +7,7 @@ import { attendanceOf, entryPriceOf, snackPriceOf } from "../src/core/systems/vi
 
 function park(levels: Partial<Record<ModelId, number>>) {
   const session = GameSession.create(3);
-  session.admin({ type: "setCash", cents: 1_000_000_000_000 });
+  session.admin({ type: "setCash", cents: Number.MAX_SAFE_INTEGER });
   for (const [model, level] of Object.entries({ changingRooms: 0, ...levels })) {
     session.dispatch({ type: "build", model: model as ModelId });
     const { id } = session.state.buildings.at(-1)!;

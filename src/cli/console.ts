@@ -1,3 +1,13 @@
+import {
+  ATTRACTIONS,
+  MAX_LEVEL,
+  priceOf,
+  resaleValueOf,
+  SERVICES,
+  statsOf,
+  upgradePriceOf,
+  type ModelId,
+} from "../core/catalog.ts";
 import type { Result } from "../core/commands.ts";
 import { isSeed } from "../core/lib/random.ts";
 import { SaveError } from "../core/save.ts";
@@ -5,8 +15,10 @@ import { GameSession } from "../core/session.ts";
 import { TICKS_PER_DAY, type Speed } from "../core/state.ts";
 import {
   describeEvent,
+  findModel,
   formatMoney,
   formatTicks,
+  models,
   parseMoney,
   phases,
   refusals,
@@ -21,6 +33,11 @@ const HELP = `Commandes :
   avancer <s>       laisser passer un nombre de secondes
   fin               jouer le reste de la journée
   vitesse <0|1|2|4> changer la vitesse (0 = pause)
+  catalogue         voir ce qui s'achète
+  parc              voir ce que vous possédez
+  acheter <nom>     acheter un élément, par exemple : acheter toboggan droit
+  ameliorer <n°>    passer un élément au niveau suivant
+  vendre <n°>       vendre un élément
   prix <euros>      changer le prix d'entrée
   argent <euros>    fixer la trésorerie (test)
   sauver <nom>      enregistrer la partie dans un fichier
@@ -67,6 +84,17 @@ export class TestConsole {
         return this.#report(
           this.#session.dispatch({ type: "setSpeed", speed: (arg === "" ? NaN : Number(arg)) as Speed }),
         );
+      case "catalogue":
+        return [...ATTRACTIONS, ...SERVICES].map(describeModel).join("\n");
+      case "parc":
+        return this.#park();
+      case "acheter":
+        return this.#report(this.#session.dispatch({ type: "build", model: findModel(arg) as ModelId }));
+      case "ameliorer":
+      case "améliorer":
+        return this.#report(this.#session.dispatch({ type: "upgrade", building: Number(arg) }));
+      case "vendre":
+        return this.#report(this.#session.dispatch({ type: "sell", building: Number(arg) }));
       case "prix":
         return this.#report(
           this.#session.dispatch({ type: "setPrice", item: "entry", cents: parseMoney(arg) ?? NaN }),
@@ -100,6 +128,23 @@ export class TestConsole {
       `Jour ${clock.day} · ${phases[clock.phase]} · ${formatTicks(clock.tick)} sur ${formatTicks(TICKS_PER_DAY)} · ${speed}`,
       `Trésorerie ${formatMoney(finance.cashCents)} · entrée ${formatMoney(finance.entryPriceCents)}`,
     ].join("\n");
+  }
+
+  #park(): string {
+    const { buildings } = this.#session.state;
+    if (buildings.length === 0) return "Le parc est vide. Tapez « catalogue » pour voir ce qui s'achète.";
+    return buildings
+      .map(({ id, model, level }) => {
+        const upgrade = upgradePriceOf(model, level);
+        return [
+          `n° ${id} ${models[model]}`,
+          `niveau ${level} sur ${MAX_LEVEL}`,
+          describeStats(model, level),
+          upgrade === null ? "niveau maximum" : `amélioration ${formatMoney(upgrade)}`,
+          `revente ${formatMoney(resaleValueOf(model, level))}`,
+        ].join(" · ");
+      })
+      .join("\n");
   }
 
   #advance(arg: string): string {
@@ -147,3 +192,11 @@ export class TestConsole {
 }
 
 const isFileName = (name: string) => /^[\p{L}\p{N}_-]+$/u.test(name);
+
+function describeStats(model: ModelId, level: number): string {
+  const { capacity, dailyCostCents } = statsOf(model, level);
+  return `${capacity} places · ${formatMoney(dailyCostCents)} par jour`;
+}
+
+const describeModel = (model: ModelId) =>
+  `${models[model]} · ${formatMoney(priceOf(model))} · ${describeStats(model, 1)}`;

@@ -1,5 +1,7 @@
+import { isModelId, MAX_LEVEL, type ModelId } from "./catalog.ts";
 import type { Emit } from "./events.ts";
 import { SPEEDS, type GameState, type Speed } from "./state.ts";
+import { build, hasChangingRooms, sell, upgrade } from "./systems/building.ts";
 import { setCash, setEntryPrice } from "./systems/finance.ts";
 import { startDay } from "./systems/time.ts";
 
@@ -7,14 +9,26 @@ import { startDay } from "./systems/time.ts";
 export type Command =
   | { type: "startDay" }
   | { type: "setSpeed"; speed: Speed }
-  | { type: "setPrice"; item: "entry"; cents: number };
+  | { type: "setPrice"; item: "entry"; cents: number }
+  | { type: "build"; model: ModelId }
+  | { type: "upgrade"; building: number }
+  | { type: "sell"; building: number };
 
 /** Réservé aux tests : le jeu final n'appelle jamais ces commandes. */
 export type AdminCommand =
   | { type: "setCash"; cents: number }
   | { type: "finishDay" };
 
-export type RefusalReason = "alreadyOpen" | "notOpen" | "invalidSpeed" | "invalidAmount";
+export type RefusalReason =
+  | "alreadyOpen"
+  | "notOpen"
+  | "noChangingRooms"
+  | "invalidSpeed"
+  | "invalidAmount"
+  | "unknownModel"
+  | "unknownBuilding"
+  | "maxLevel"
+  | "notEnoughCash";
 export type Result = { ok: true } | { ok: false; reason: RefusalReason };
 
 const OK: Result = { ok: true };
@@ -23,6 +37,7 @@ const result = (done: boolean, reason: RefusalReason): Result => (done ? OK : { 
 export function applyCommand(state: GameState, command: Command, emit: Emit): Result {
   switch (command.type) {
     case "startDay":
+      if (state.clock.phase !== "open" && !hasChangingRooms(state)) return result(false, "noChangingRooms");
       return result(startDay(state, emit), "alreadyOpen");
     case "setSpeed":
       if (!SPEEDS.includes(command.speed)) return result(false, "invalidSpeed");
@@ -30,6 +45,17 @@ export function applyCommand(state: GameState, command: Command, emit: Emit): Re
       return OK;
     case "setPrice":
       return result(setEntryPrice(state, command.cents), "invalidAmount");
+    case "build":
+      if (!isModelId(command.model)) return result(false, "unknownModel");
+      return result(build(state, command.model, emit), "notEnoughCash");
+    case "upgrade": {
+      const building = state.buildings.find(({ id }) => id === command.building);
+      if (!building) return result(false, "unknownBuilding");
+      if (building.level >= MAX_LEVEL) return result(false, "maxLevel");
+      return result(upgrade(state, building, emit), "notEnoughCash");
+    }
+    case "sell":
+      return result(sell(state, command.building, emit), "unknownBuilding");
   }
 }
 

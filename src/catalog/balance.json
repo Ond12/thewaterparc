@@ -1,5 +1,23 @@
 {
   "startCashCents": 5000000,
   "startEntryPriceCents": 2000,
-  "ticksPerDay": 1800
+  "ticksPerDay": 1800,
+  "resalePercent": 50,
+  "levels": [
+    {
+      "upgradePercent": 0,
+      "capacityPercent": 100,
+      "dailyCostPercent": 100
+    },
+    {
+      "upgradePercent": 60,
+      "capacityPercent": 130,
+      "dailyCostPercent": 120
+    },
+    {
+      "upgradePercent": 80,
+      "capacityPercent": 160,
+      "dailyCostPercent": 140
+    }
+  ]
 }

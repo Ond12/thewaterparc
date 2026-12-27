@@ -20,7 +20,7 @@ export function isClosingTime(state: GameState): boolean {
   return state.clock.tick >= TICKS_PER_DAY;
 }
 
-export function closeDay(state: GameState, emit: Emit): void {
+export function closeDay(state: GameState, dailyCostCents: number, emit: Emit): void {
   state.clock.phase = "report";
-  emit({ type: "dayEnded", day: state.clock.day });
+  emit({ type: "dayEnded", day: state.clock.day, dailyCostCents });
 }

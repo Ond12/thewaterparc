@@ -14,6 +14,9 @@ const problemOf = (text: string) => {
 
 function midDay() {
   const session = GameSession.create(7);
+  session.dispatch({ type: "build", model: "changingRooms" });
+  session.dispatch({ type: "build", model: "straightSlide" });
+  session.dispatch({ type: "upgrade", building: 2 });
   session.dispatch({ type: "startDay" });
   session.advance(60_000);
   session.dispatch({ type: "setPrice", item: "entry", cents: 1_550 });
@@ -32,6 +35,7 @@ describe("sauvegarde", () => {
   it("accepte chaque phase de la journée", () => {
     const session = GameSession.create(7);
     expect(problemOf(session.save())).toBeNull();
+    session.dispatch({ type: "build", model: "changingRooms" });
     session.dispatch({ type: "startDay" });
     expect(problemOf(session.save())).toBeNull();
     session.admin({ type: "finishDay" });
@@ -57,5 +61,26 @@ describe("sauvegarde", () => {
   ] as const)("refuse une valeur abîmée : %s %o", (part, change) => {
     const state = midDay().state;
     expect(problemOf(JSON.stringify({ ...state, [part]: { ...state[part], ...change } }))).toBe("invalid");
+  });
+
+  it("reprend une partie de la version 1, avec un parc vide", () => {
+    const old =
+      '{"version":1,"seed":1,"rng":1,"clock":{"day":2,"tick":64,"phase":"open","speed":4},"finance":{"cashCents":-50000,"entryPriceCents":2550}}';
+    const { state } = GameSession.load(old);
+    expect(state).toMatchObject({ version: 2, buildings: [], nextBuildingId: 1 });
+    expect(state.clock.day).toBe(2);
+    expect(state.finance.cashCents).toBe(-50_000);
+  });
+
+  const slide = { id: 1, model: "straightSlide", level: 1 };
+  it.each([
+    ["liste absente", undefined, 2],
+    ["modèle inconnu", [{ ...slide, model: "toString" }], 2],
+    ["niveau trop haut", [{ ...slide, level: 4 }], 2],
+    ["niveau nul", [{ ...slide, level: 0 }], 2],
+    ["numéro en double", [slide, slide], 2],
+    ["prochain numéro déjà pris", [slide], 1],
+  ])("refuse un parc abîmé : %s", (_, buildings, nextBuildingId) => {
+    expect(problemOf(JSON.stringify({ ...midDay().state, buildings, nextBuildingId }))).toBe("invalid");
   });
 });

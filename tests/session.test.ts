@@ -8,6 +8,7 @@ const DAY_MS = 180_000;
 function openPark() {
   const session = GameSession.create(42);
   const events: GameEvent[] = [];
+  session.dispatch({ type: "build", model: "changingRooms" });
   session.on((event) => events.push(event));
   session.dispatch({ type: "startDay" });
   return { session, events };
@@ -40,7 +41,7 @@ describe("horloge", () => {
     expect(session.state.clock).toMatchObject({ day: 1, tick: TICKS_PER_DAY, phase: "report" });
     expect(events).toEqual([
       { type: "dayStarted", day: 1 },
-      { type: "dayEnded", day: 1 },
+      { type: "dayEnded", day: 1, dailyCostCents: 5_000 },
     ]);
   });
 
@@ -125,6 +126,7 @@ describe("commandes d'administration", () => {
 describe("événements", () => {
   it("arrivent quand l'état est à jour, et l'écoute peut s'arrêter", () => {
     const session = GameSession.create(42);
+    session.dispatch({ type: "build", model: "changingRooms" });
     const phases: string[] = [];
     const stop = session.on(() => phases.push(session.state.clock.phase));
     session.dispatch({ type: "startDay" });

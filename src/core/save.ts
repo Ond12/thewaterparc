@@ -1,3 +1,4 @@
+import { isModelId, MAX_LEVEL } from "./catalog.ts";
 import { isSeed } from "./lib/random.ts";
 import { PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type GameState } from "./state.ts";
 
@@ -25,8 +26,14 @@ export function deserialize(text: string): GameState {
   }
   if (!isRecord(data) || !Number.isInteger(data.version)) throw new SaveError("invalid");
   if ((data.version as number) > SAVE_VERSION) throw new SaveError("newerVersion");
-  // Quand le format changera, les anciennes versions seront converties ici.
-  if (!isGameState(data)) throw new SaveError("invalid");
+  const current = migrate(data);
+  if (!isGameState(current)) throw new SaveError("invalid");
+  return current;
+}
+
+/** Convertit une ancienne partie au format actuel, une version à la fois. */
+function migrate(data: Record<string, unknown>): Record<string, unknown> {
+  if (data.version === 1) return { ...data, version: 2, buildings: [], nextBuildingId: 1 };
   return data;
 }
 
@@ -35,7 +42,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isGameState(data: Record<string, unknown>): data is GameState {
-  const { version, seed, rng, clock, finance } = data;
+  const { version, seed, rng, clock, finance, buildings, nextBuildingId } = data;
   if (version !== SAVE_VERSION || !isSeed(seed) || !isSeed(rng)) return false;
   if (!isRecord(clock) || !isRecord(finance)) return false;
   const { day, tick, phase, speed } = clock;
@@ -46,8 +53,24 @@ function isGameState(data: Record<string, unknown>): data is GameState {
   return (
     Number.isSafeInteger(cashCents) &&
     Number.isSafeInteger(entryPriceCents) &&
-    (entryPriceCents as number) >= 0
+    (entryPriceCents as number) >= 0 &&
+    Number.isSafeInteger(nextBuildingId) &&
+    areBuildings(buildings, nextBuildingId as number)
   );
+}
+
+function areBuildings(list: unknown, nextId: number): boolean {
+  if (!Array.isArray(list)) return false;
+  // Les numéros sont donnés dans l'ordre d'achat : ils sont donc croissants, et tous sous le prochain.
+  let previous = 0;
+  for (const item of list) {
+    if (!isRecord(item) || !isModelId(item.model)) return false;
+    const { id, level } = item as { id: number; level: number };
+    if (!Number.isSafeInteger(id) || id <= previous) return false;
+    if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL) return false;
+    previous = id;
+  }
+  return nextId > previous;
 }
 
 function isTickOf(phase: unknown, tick: number): boolean {

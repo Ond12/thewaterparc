@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Panneau admin du parc</title>
-<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y lance les journées, règle la vitesse, change le prix d'entrée et la trésorerie, sauvegarde et recharge la partie, et lit le journal et les données brutes. Bandeau turquoise avec le jour et l'horloge, puis des formulaires simples.">
+<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y achète, améliore et vend des attractions et des services avec des boutons, lance les journées, règle la vitesse, change le prix d'entrée et la trésorerie, sauvegarde et recharge la partie, et lit le journal et les données brutes. Bandeau turquoise avec le jour et l'horloge, puis des formulaires simples.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./style.css">
@@ -16,6 +16,8 @@
     <p><span class="label">Phase</span><strong id="phase"></strong></p>
     <p><span class="label">Trésorerie</span><strong id="cash"></strong></p>
     <p><span class="label">Prix d'entrée</span><strong id="price"></strong></p>
+    <p><span class="label">Coûts par jour</span><strong id="daily-cost"></strong></p>
+    <p><span class="label">Places dans les attractions</span><strong id="capacity"></strong></p>
   </div>
   <progress id="progress" value="0" aria-label="Avancement de la journée"></progress>
   <p id="clock"></p>
@@ -34,6 +36,20 @@
 <p id="message" role="status"></p>
 
 <main>
+  <section>
+    <h2>Acheter</h2>
+    <h3>Attractions</h3>
+    <ul id="shop-attractions" class="items"></ul>
+    <h3>Services</h3>
+    <ul id="shop-services" class="items"></ul>
+  </section>
+
+  <section>
+    <h2>Mon parc</h2>
+    <ul id="park" class="items"></ul>
+    <p id="park-empty" class="hint">Le parc est vide. Achetez d'abord des vestiaires : ils sont obligatoires pour ouvrir.</p>
+  </section>
+
   <section>
     <h2>Argent</h2>
     <form id="price-form">

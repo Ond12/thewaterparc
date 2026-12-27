@@ -32,7 +32,7 @@ Les commandes du joueur passent par `dispatch`, celles réservées aux tests par
 ## Avancement
 
 - [x] 1. Socle : état, horloge, sauvegarde, console, panneau admin
-- [ ] 2. Construction
+- [x] 2. Achats, améliorations et ventes (sans plan du parc : grille et allées reportées)
 - [ ] 3. Visiteurs
 - [ ] 4. Gestion
 - [ ] 5. Partie complète

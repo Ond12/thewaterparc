@@ -16,6 +16,8 @@ function openConsole() {
 
 it("joue une journée, sauvegarde et reprend la partie", () => {
   const game = openConsole();
+  expect(game.run("jour")).toContain("vestiaires");
+  game.run("acheter vestiaires");
   expect(game.run("jour")).toContain("Jour 1 : le parc ouvre.");
   expect(game.run("avancer 60")).toContain("1 min 00 s");
   game.run("prix 25,50");
@@ -43,4 +45,16 @@ it("lit les montants écrits à la française", () => {
   expect(parseMoney("1 000,50 €")).toBe(100_050);
   expect(parseMoney("-3")).toBe(-300);
   for (const text of ["", "abc", "1,234", "1e5"]) expect(parseMoney(text)).toBeNull();
+});
+
+it("achète, améliore et vend par les noms français", () => {
+  const game = openConsole();
+  expect(game.run("parc")).toContain("vide");
+  expect(game.run("catalogue").split("\n")).toHaveLength(9);
+  expect(game.run("acheter TOBOGGAN A BOUEES")).toContain("Toboggan à bouées n° 1");
+  expect(game.run("ameliorer 1")).toContain("niveau 2");
+  expect(game.run("parc")).toContain("niveau 2 sur 3");
+  expect(game.run("vendre 1")).toContain("Vente");
+  expect(game.run("vendre 1")).toContain("n'est pas dans le parc");
+  expect(game.run("acheter fusée")).toContain("n'existe pas");
 });

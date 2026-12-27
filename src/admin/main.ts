@@ -1,3 +1,13 @@
+import {
+  ATTRACTIONS,
+  MAX_LEVEL,
+  priceOf,
+  resaleValueOf,
+  SERVICES,
+  statsOf,
+  upgradePriceOf,
+  type ModelId,
+} from "../core/catalog.ts";
 import type { Result } from "../core/commands.ts";
 import { isSeed } from "../core/lib/random.ts";
 import { SaveError } from "../core/save.ts";
@@ -7,6 +17,7 @@ import {
   describeEvent,
   formatMoney,
   formatTicks,
+  models,
   parseMoney,
   phases,
   refusals,
@@ -51,7 +62,98 @@ function render(): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]")) {
     button.setAttribute("aria-pressed", String(Number(button.dataset.speed) === clock.speed));
   }
+  renderPark();
   setText("raw", JSON.stringify(session.state, null, 2));
+}
+
+const describeStats = (model: ModelId, level: number) => {
+  const { capacity, dailyCostCents } = statsOf(model, level);
+  return `${capacity} places, ${formatMoney(dailyCostCents)} par jour`;
+};
+
+function button(key: string, text: string, onClick: () => void): HTMLButtonElement {
+  const node = document.createElement("button");
+  node.dataset.key = key;
+  node.textContent = text;
+  node.addEventListener("click", onClick);
+  return node;
+}
+
+function itemRow(title: string, details: string, buttons: HTMLElement[]): HTMLLIElement {
+  const row = document.createElement("li");
+  const words = document.createElement("div");
+  const name = document.createElement("strong");
+  const info = document.createElement("span");
+  const actions = document.createElement("div");
+  name.textContent = title;
+  info.textContent = details;
+  words.append(name, info);
+  actions.className = "row";
+  actions.append(...buttons);
+  row.append(words, actions);
+  return row;
+}
+
+const cashLeft = () => `Trésorerie : ${formatMoney(session.state.finance.cashCents)}.`;
+
+function fillShop(id: string, list: readonly ModelId[]): void {
+  el(id).append(
+    ...list.map((model) =>
+      itemRow(models[model], describeStats(model, 1), [
+        button(`build-${model}`, `Acheter ${formatMoney(priceOf(model))}`, () =>
+          report(session.dispatch({ type: "build", model }), `${models[model]} : achat fait. ${cashLeft()}`),
+        ),
+      ]),
+    ),
+  );
+}
+
+let shownPark = "";
+
+/** Appelé à chaque image : la liste n'est refaite que si le parc a changé. */
+function renderPark(): void {
+  const { buildings } = session.state;
+  const signature = JSON.stringify(buildings);
+  if (signature === shownPark) return;
+  shownPark = signature;
+
+  let dailyCost = 0;
+  let places = 0;
+  const rows = buildings.map(({ id, model, level }) => {
+    const stats = statsOf(model, level);
+    dailyCost += stats.dailyCostCents;
+    if ((ATTRACTIONS as readonly ModelId[]).includes(model)) places += stats.capacity;
+
+    const title = `${models[model]} n° ${id}, niveau ${level} sur ${MAX_LEVEL}`;
+    const price = upgradePriceOf(model, level);
+    const buttons = [
+      button(`sell-${id}`, `Vendre ${formatMoney(resaleValueOf(model, level))}`, () =>
+        report(session.dispatch({ type: "sell", building: id }), `${models[model]} n° ${id} : vente faite. ${cashLeft()}`),
+      ),
+    ];
+    let details = describeStats(model, level);
+    if (price === null) {
+      details += ". Niveau maximum.";
+    } else {
+      details += `. Au niveau ${level + 1} : ${describeStats(model, level + 1)}.`;
+      buttons.unshift(
+        button(`upgrade-${id}`, `Améliorer ${formatMoney(price)}`, () =>
+          report(
+            session.dispatch({ type: "upgrade", building: id }),
+            `${models[model]} n° ${id} : niveau ${level + 1}. ${cashLeft()}`,
+          ),
+        ),
+      );
+    }
+    return itemRow(title, details, buttons);
+  });
+
+  const focused = (document.activeElement as HTMLElement | null)?.dataset.key;
+  el("park").replaceChildren(...rows);
+  if (focused) document.querySelector<HTMLElement>(`[data-key="${focused}"]`)?.focus();
+  el("park-empty").hidden = buildings.length > 0;
+  setText("daily-cost", formatMoney(dailyCost));
+  setText("capacity", String(places));
 }
 
 function log(text: string): void {
@@ -166,6 +268,8 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) store();
 });
 
+fillShop("shop-attractions", ATTRACTIONS);
+fillShop("shop-services", SERVICES);
 use(restore());
 
 let last = performance.now();

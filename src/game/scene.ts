@@ -1,0 +1,182 @@
+import * as Phaser from "phaser";
+import { priceOf, type ModelId } from "../core/catalog.ts";
+import { closureOf } from "../core/places.ts";
+import type { DeepReadonly, GameState } from "../core/state.ts";
+import { project, unproject } from "./art/baker.ts";
+import { DRAWINGS } from "./art/attractions.ts";
+import { sceneryPlan } from "./art/scenery.ts";
+import type { Viewpoint } from "./camera.ts";
+import { Crowd, demandOf, type Person } from "./crowd.ts";
+import { lotAt, LOTS, PLACES } from "./layout.ts";
+import { personFrame, Sprites, WATER_FRAMES, type IconId, type Sprite } from "./sprites.ts";
+
+type Shown = { built: boolean; sprite: Sprite; images: Phaser.GameObjects.Image[]; animated: { image: Phaser.GameObjects.Image; frames: string[] }[] };
+
+const GROUND = -100_000;
+const ICONS_DEPTH = 100_000;
+const WATER_MS = 210;
+
+/** Milieu d'un emplacement, en pixels de dessin. */
+export function centerOf(model: ModelId): [number, number] {
+  const { x, y, w, d } = LOTS[model];
+  const [cx, cy] = project(x + w / 2, y + d / 2);
+  return [cx, cy - DRAWINGS[model].height * 10];
+}
+
+/** Affiche le parc. Lit l'état du moteur, ne le change jamais. */
+export class ParkScene extends Phaser.Scene {
+  readonly crowd = new Crowd();
+  readonly #view: Viewpoint;
+  readonly #read: () => DeepReadonly<GameState>;
+  readonly #onFrame: (elapsedMs: number) => void;
+  #sprites!: Sprites;
+  readonly #shown = new Map<ModelId, Shown>();
+  readonly #people = new Map<number, Phaser.GameObjects.Image>();
+  readonly #free: Phaser.GameObjects.Image[] = [];
+  readonly #icons = new Map<ModelId, Phaser.GameObjects.Image>();
+  #marker!: Phaser.GameObjects.Graphics;
+  #selected: ModelId | null = null;
+  #waterFrame = 0;
+  #quietFrames = 0;
+
+  constructor(view: Viewpoint, read: () => DeepReadonly<GameState>, onFrame: (elapsedMs: number) => void) {
+    super("park");
+    this.#view = view;
+    this.#read = read;
+    this.#onFrame = onFrame;
+  }
+
+  create(): void {
+    this.#sprites = new Sprites(this.textures);
+    const { x, y } = this.#sprites.ground();
+    this.#sprites.people();
+    this.#sprites.icons();
+    this.add.image(x, y, "ground").setOrigin(0).setDepth(GROUND);
+    for (const { id, x: px, y: py } of sceneryPlan()) this.#put(this.#sprites.prop(id), px, py);
+    this.#marker = this.add.graphics().setDepth(GROUND + 9_000);
+    for (const model of PLACES) {
+      const [cx, cy] = centerOf(model);
+      this.#icons.set(model, this.add.image(cx, cy, "icons", "buy").setOrigin(0.5, 1).setDepth(ICONS_DEPTH).setVisible(false));
+    }
+    this.#syncPlaces();
+    this.settle();
+  }
+
+  /** À l'ouverture d'une partie en cours, le parc est déjà animé. */
+  settle(): void {
+    this.crowd.settle(demandOf(this.#read()));
+  }
+
+  #put(sprite: Sprite, x: number, y: number): Omit<Shown, "built" | "sprite"> {
+    const [ox, oy] = project(x, y);
+    const animated: Shown["animated"] = [];
+    const images = sprite.pieces.map((piece) => {
+      const image = this.add.image(ox + piece.x, oy + piece.y, piece.texture, piece.frames[0]).setOrigin(0);
+      image.setDepth(piece.row === null ? GROUND + 100 + x + y : x + y + piece.row + 0.5);
+      if (piece.frames.length > 1) animated.push({ image, frames: piece.frames });
+      return image;
+    });
+    return { images, animated };
+  }
+
+  override update(time: number, delta: number): void {
+    this.#onFrame(delta);
+    const state = this.#read();
+    const paused = state.clock.phase === "open" && state.clock.speed === 0;
+    const seconds = Math.min(delta, 100) / 1000;
+    this.#syncPlaces();
+    if (!paused) this.crowd.step(seconds, demandOf(state));
+    this.#drawPeople();
+    this.#drawIcons(state, time);
+    this.#animateWater(time);
+    this.#view.step(seconds);
+    const camera = this.cameras.main;
+    camera.setOrigin(0, 0).setZoom(this.#view.zoom).setScroll(...(this.#view.corner as [number, number]));
+    // Les dessins des futurs achats se préparent un par un, entre deux images.
+    if (++this.#quietFrames % 20 === 0) this.#sprites.prepareOne();
+  }
+
+  #syncPlaces(): void {
+    const { buildings } = this.#read();
+    for (const model of PLACES) {
+      const built = buildings.some((building) => building.model === model);
+      const shown = this.#shown.get(model);
+      if (shown?.built === built) continue;
+      for (const image of shown?.images ?? []) image.destroy();
+      const sprite = built ? this.#sprites.place(model) : this.#sprites.emptyLot(model);
+      this.#shown.set(model, { built, sprite, ...this.#put(sprite, LOTS[model].x, LOTS[model].y) });
+    }
+  }
+
+  #drawPeople(): void {
+    const present = new Set<number>();
+    for (const person of this.crowd.people) {
+      if (!person.visible) continue;
+      present.add(person.id);
+      let image = this.#people.get(person.id);
+      if (!image) {
+        image = (this.#free.pop() ?? this.add.image(0, 0, "people")).setOrigin(0.5, 1).setVisible(true);
+        this.#people.set(person.id, image);
+      }
+      const [x, y] = project(person.x, person.y, person.z);
+      image.setPosition(Math.round(x), Math.round(y) + 1).setFrame(personFrame(person.look, person.pose)).setFlipX(person.dx < 0).setDepth(depthOf(person));
+    }
+    for (const [id, image] of this.#people) {
+      if (present.has(id)) continue;
+      this.#people.delete(id);
+      this.#free.push(image.setVisible(false));
+    }
+  }
+
+  /** Une bulle au-dessus de ce qui demande le joueur : panne, saleté, ou achat possible. */
+  #drawIcons({ buildings, finance }: DeepReadonly<GameState>, time: number): void {
+    const bob = Math.round(Math.sin(time / 260) * 2);
+    for (const model of PLACES) {
+      const image = this.#icons.get(model)!;
+      const building = buildings.find((item) => item.model === model);
+      const icon: IconId | null = building ? closureOf(building) : priceOf(model) <= finance.cashCents ? "buy" : null;
+      image.setVisible(icon !== null);
+      if (icon) image.setFrame(icon).setY(centerOf(model)[1] - (building ? 14 : 22) + bob);
+    }
+  }
+
+  #animateWater(time: number): void {
+    const frame = Math.floor(time / WATER_MS) % WATER_FRAMES;
+    if (frame === this.#waterFrame) return;
+    this.#waterFrame = frame;
+    for (const { animated } of this.#shown.values()) for (const { image, frames } of animated) image.setFrame(frames[frame]!);
+  }
+
+  select(model: ModelId | null): void {
+    this.#selected = model;
+    this.#marker.clear();
+    if (!this.#selected) return;
+    const { x, y, w, d } = LOTS[this.#selected];
+    const corners = [project(x, y), project(x + w, y), project(x + w, y + d), project(x, y + d)].map(([px, py]) => new Phaser.Math.Vector2(px, py));
+    this.#marker.lineStyle(3, 0xffffff, 1).strokePoints(corners, true, true);
+  }
+
+  /** L'emplacement sous un point du dessin : d'abord ce qui dépasse le plus vers l'avant. */
+  pick(wx: number, wy: number): ModelId | null {
+    let found: ModelId | null = null;
+    let front = -Infinity;
+    for (const [model, { built, sprite }] of this.#shown) {
+      const { x, y, w, d } = LOTS[model];
+      const { mask } = sprite;
+      const [ox, oy] = project(x, y);
+      const [px, py] = [Math.floor(wx - ox - mask.x), Math.floor(wy - oy - mask.y)];
+      if (px < 0 || py < 0 || px >= mask.width || py >= mask.height) continue;
+      if (!built || !mask.filled[py * mask.width + px] || x + y + w + d <= front) continue;
+      [found, front] = [model, x + y + w + d];
+    }
+    const [tx, ty] = unproject(wx, wy);
+    return found ?? lotAt(tx, ty);
+  }
+}
+
+function depthOf({ x, y, doing }: Person): number {
+  const inner = (((x % 1) + (y % 1)) / 2) * 0.3;
+  const riding = doing.kind === "use" && doing.path !== null;
+  const resting = doing.kind === "use" && doing.spot[2] > 0;
+  return Math.floor(x) + Math.floor(y) + (riding || resting ? 1.1 : 0.1) + inner;
+}

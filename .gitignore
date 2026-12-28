@@ -1,3 +1,4 @@
 node_modules/
 dist/
 *.partie.json
+dist-jeu/

@@ -1,8 +1,10 @@
 import * as Phaser from "phaser";
 import { priceOf, type ModelId } from "../core/catalog.ts";
+import type { AnimationId } from "../core/animations.ts";
 import { closureOf } from "../core/places.ts";
 import type { DeepReadonly, GameState } from "../core/state.ts";
 import { project, unproject } from "./art/baker.ts";
+import { tierOf } from "./art/levels.ts";
 import { DRAWINGS } from "./art/attractions.ts";
 import { sceneryPlan } from "./art/scenery.ts";
 import type { Viewpoint } from "./camera.ts";
@@ -10,11 +12,15 @@ import { Crowd, demandOf, type Person } from "./crowd.ts";
 import { lotAt, LOTS, PLACES } from "./layout.ts";
 import { personFrame, Sprites, WATER_FRAMES, type IconId, type Sprite } from "./sprites.ts";
 
-type Shown = { built: boolean; sprite: Sprite; images: Phaser.GameObjects.Image[]; animated: { image: Phaser.GameObjects.Image; frames: string[] }[] };
+type Shown = { /** Null : emplacement libre. */ tier: number | null; sprite: Sprite; images: Phaser.GameObjects.Image[]; animated: { image: Phaser.GameObjects.Image; frames: string[] }[] };
 
 const GROUND = -100_000;
 const ICONS_DEPTH = 100_000;
 const WATER_MS = 210;
+const SKY_DEPTH = 90_000;
+const BLIMP_SECONDS = 15;
+const BLIMP_HEIGHT = 150;
+const SPARK_COLORS = [0xe2433b, 0xffc929, 0x4fc3f7, 0x6fdc5a, 0xf0569c, 0xffffff];
 
 /** Milieu d'un emplacement, en pixels de dessin. */
 export function centerOf(model: ModelId): [number, number] {
@@ -38,6 +44,14 @@ export class ParkScene extends Phaser.Scene {
   #selected: ModelId | null = null;
   #waterFrame = 0;
   #quietFrames = 0;
+  #dusk!: Phaser.GameObjects.Rectangle;
+  #sparks: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
+  #blimp: { image: Phaser.GameObjects.Image; x: number; y: number }[] = [];
+  /** Avancée du dirigeable, de 0 à 1, ou null s'il n'y en a pas. */
+  #flight: number | null = null;
+  /** Secondes de feu d'artifice ou d'étincelles encore à jouer, et avant la prochaine gerbe. */
+  #party: { kind: "show" | "cleanup"; left: number; wait: number } | null = null;
+  readonly #calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   constructor(view: Viewpoint, read: () => DeepReadonly<GameState>, onFrame: (elapsedMs: number) => void) {
     super("park");
@@ -58,6 +72,7 @@ export class ParkScene extends Phaser.Scene {
       const [cx, cy] = centerOf(model);
       this.#icons.set(model, this.add.image(cx, cy, "icons", "buy").setOrigin(0.5, 1).setDepth(ICONS_DEPTH).setVisible(false));
     }
+    this.#prepareSky();
     this.#syncPlaces();
     this.settle();
   }
@@ -67,7 +82,7 @@ export class ParkScene extends Phaser.Scene {
     this.crowd.settle(demandOf(this.#read()));
   }
 
-  #put(sprite: Sprite, x: number, y: number): Omit<Shown, "built" | "sprite"> {
+  #put(sprite: Sprite, x: number, y: number): Omit<Shown, "tier" | "sprite"> {
     const [ox, oy] = project(x, y);
     const animated: Shown["animated"] = [];
     const images = sprite.pieces.map((piece) => {
@@ -89,22 +104,25 @@ export class ParkScene extends Phaser.Scene {
     this.#drawPeople();
     this.#drawIcons(state, time);
     this.#animateWater(time);
+    this.#animateSky(state, paused ? 0 : seconds);
     this.#view.step(seconds);
     const camera = this.cameras.main;
     camera.setOrigin(0, 0).setZoom(this.#view.zoom).setScroll(...(this.#view.corner as [number, number]));
     // Les dessins des futurs achats se préparent un par un, entre deux images.
-    if (++this.#quietFrames % 20 === 0) this.#sprites.prepareOne();
+    if (++this.#quietFrames % 20 === 0) this.#sprites.prepareOne(new Set(state.buildings.map(({ model }) => model)));
   }
 
   #syncPlaces(): void {
     const { buildings } = this.#read();
     for (const model of PLACES) {
-      const built = buildings.some((building) => building.model === model);
+      const building = buildings.find((item) => item.model === model);
+      const tier = building ? tierOf(building.level) : null;
       const shown = this.#shown.get(model);
-      if (shown?.built === built) continue;
+      if (shown && shown.tier === tier) continue;
       for (const image of shown?.images ?? []) image.destroy();
-      const sprite = built ? this.#sprites.place(model) : this.#sprites.emptyLot(model);
-      this.#shown.set(model, { built, sprite, ...this.#put(sprite, LOTS[model].x, LOTS[model].y) });
+      if (shown && shown.tier !== null) this.#sprites.forget(model, shown.tier);
+      const sprite = tier === null ? this.#sprites.emptyLot(model) : this.#sprites.place(model, tier);
+      this.#shown.set(model, { tier, sprite, ...this.#put(sprite, LOTS[model].x, LOTS[model].y) });
     }
   }
 
@@ -147,6 +165,78 @@ export class ParkScene extends Phaser.Scene {
     for (const { animated } of this.#shown.values()) for (const { image, frames } of animated) image.setFrame(frames[frame]!);
   }
 
+  #prepareSky(): void {
+    const spark = document.createElement("canvas");
+    spark.width = spark.height = 4;
+    const context = spark.getContext("2d")!;
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, 4, 4);
+    this.textures.addCanvas("spark", spark);
+    this.#sparks = SPARK_COLORS.map((tint) =>
+      this.add
+        .particles(0, 0, "spark", { speed: { min: 25, max: 130 }, lifespan: { min: 700, max: 1500 }, gravityY: 70, scale: { start: 1, end: 0.35 }, tint, emitting: false })
+        .setDepth(SKY_DEPTH + 10),
+    );
+    // Pendant le spectacle, la lumière baisse pour laisser voir le feu d'artifice.
+    this.#dusk = this.add.rectangle(0, 0, 9_000, 9_000, 0x101a4a).setDepth(SKY_DEPTH + 5).setAlpha(0);
+    this.#blimp = this.#sprites.blimp().pieces.map((piece) => {
+      const image = this.add.image(0, 0, piece.texture, piece.frames[0]).setOrigin(0).setVisible(false);
+      // L'ombre reste au sol, le reste vole.
+      const onGround = piece.row === null;
+      image.setDepth(onGround ? SKY_DEPTH - 1 : SKY_DEPTH + piece.row!);
+      return { image, x: piece.x, y: piece.y - (onGround ? 0 : BLIMP_HEIGHT) };
+    });
+  }
+
+  #burst(x: number, y: number, count: number): void {
+    if (this.#calm) return;
+    this.#sparks[Math.floor(Math.random() * this.#sparks.length)]!.explode(count, x, y);
+  }
+
+  /** Confettis sur un achat ou une amélioration. */
+  celebrate(model: ModelId): void {
+    const [x, y] = centerOf(model);
+    for (let i = 0; i < 4; i++) this.#burst(x + (Math.random() - 0.5) * 50, y - Math.random() * 30, 12);
+  }
+
+  /** Une journée ne dure que quelques secondes : l'animation se voit au moins le temps de la regarder. */
+  startAnimation(kind: AnimationId): void {
+    if (kind === "advertising") this.#flight ??= 0;
+    else this.#party = { kind, left: kind === "show" ? 10 : 4, wait: 0 };
+  }
+
+  #animateSky(state: DeepReadonly<GameState>, seconds: number): void {
+    if (this.#flight !== null) {
+      this.#flight += seconds / BLIMP_SECONDS;
+      if (this.#flight >= 1) this.#flight = state.animations.running?.kind === "advertising" ? 0 : null;
+      const along = this.#flight ?? 0;
+      const [x, y] = project(-6 + along * 42, 21 - along * 3);
+      const sway = Math.round(Math.sin(along * 40) * 3);
+      for (const part of this.#blimp) part.image.setVisible(this.#flight !== null).setPosition(Math.round(x) + part.x, Math.round(y) + part.y + sway);
+    }
+    const party = this.#party;
+    const dark = party?.kind === "show" && !this.#calm ? 0.5 : 0;
+    this.#dusk.setAlpha(this.#dusk.alpha + (dark - this.#dusk.alpha) * (1 - Math.exp(-seconds * 3)));
+    if (!party) return;
+    party.left -= seconds;
+    party.wait -= seconds;
+    if (party.left <= 0) this.#party = null;
+    else if (party.wait <= 0 && seconds > 0) {
+      if (party.kind === "show") {
+        const { width, height, zoom, corner } = this.#view;
+        party.wait = 0.25 + Math.random() * 0.3;
+        this.#burst(corner[0] + (width / zoom) * (0.15 + Math.random() * 0.7), corner[1] + (height / zoom) * (0.25 + Math.random() * 0.4), 70);
+      } else {
+        party.wait = 0.12;
+        const { model } = state.buildings[Math.floor(Math.random() * state.buildings.length)] ?? {};
+        if (!model) return;
+        const { x, y, w, d } = LOTS[model];
+        const [px, py] = project(x + Math.random() * w, y + Math.random() * d, 0.4);
+        if (!this.#calm) this.#sparks.at(-1)!.explode(7, px, py);
+      }
+    }
+  }
+
   select(model: ModelId | null): void {
     this.#selected = model;
     this.#marker.clear();
@@ -160,13 +250,13 @@ export class ParkScene extends Phaser.Scene {
   pick(wx: number, wy: number): ModelId | null {
     let found: ModelId | null = null;
     let front = -Infinity;
-    for (const [model, { built, sprite }] of this.#shown) {
+    for (const [model, { tier, sprite }] of this.#shown) {
       const { x, y, w, d } = LOTS[model];
       const { mask } = sprite;
       const [ox, oy] = project(x, y);
       const [px, py] = [Math.floor(wx - ox - mask.x), Math.floor(wy - oy - mask.y)];
       if (px < 0 || py < 0 || px >= mask.width || py >= mask.height) continue;
-      if (!built || !mask.filled[py * mask.width + px] || x + y + w + d <= front) continue;
+      if (tier === null || !mask.filled[py * mask.width + px] || x + y + w + d <= front) continue;
       [found, front] = [model, x + y + w + d];
     }
     const [tx, ty] = unproject(wx, wy);

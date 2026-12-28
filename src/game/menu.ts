@@ -1,0 +1,153 @@
+import { prepareAchievements, renderAchievements } from "../admin/achievements.ts";
+import { prepareBuffs, renderBuffs } from "../admin/buffs.ts";
+import { prepareHistory, renderHistory } from "../admin/history.ts";
+import { ANIMATIONS, CHARGE_TICKS, animationOf, isAnimationReady } from "../core/animations.ts";
+import { isAttraction } from "../core/catalog.ts";
+import type { Command, Result } from "../core/commands.ts";
+import { currentWageOf } from "../core/costs.ts";
+import { goalOf, goalProgressOf, GOALS, pendingGoalsOf } from "../core/goals.ts";
+import { JOBS } from "../core/staff.ts";
+import { staffAdviceOf } from "../core/staffing.ts";
+import { TICKS_PER_DAY, type DeepReadonly, type GameState } from "../core/state.ts";
+import { animations, describeAdvice, describeAnimation, describeCharge, describeGoal, describeGoalProgress, formatEuros, formatMoneyShort, jobs, refusals } from "../text/fr.ts";
+
+type ReadState = DeepReadonly<GameState>;
+const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+function setText(id: string, text: string): void {
+  const node = el(id);
+  if (node.textContent !== text) node.textContent = text;
+}
+function node<K extends keyof HTMLElementTagNameMap>(tag: K, id = "", text = ""): HTMLElementTagNameMap[K] {
+  const element = document.createElement(tag);
+  if (id) element.id = id;
+  element.textContent = text;
+  return element;
+}
+
+export const TABS = ["show", "staff", "goals", "buffs", "achievements", "history", "save"] as const;
+export type Tab = (typeof TABS)[number];
+let open: Tab = "show";
+
+export const isMenuOpen = (): boolean => el<HTMLDialogElement>("menu").open;
+
+export function openMenu(tab: Tab = open): void {
+  showTab(tab);
+  setText("menu-message", "");
+  if (!isMenuOpen()) el<HTMLDialogElement>("menu").showModal();
+}
+
+function showTab(tab: Tab): void {
+  open = tab;
+  for (const other of TABS) {
+    const button = el(`tab-${other}`);
+    button.setAttribute("aria-selected", String(other === tab));
+    button.tabIndex = other === tab ? 0 : -1;
+    el(`page-${other}`).hidden = other !== tab;
+  }
+  el("menu-pages").scrollTop = 0;
+}
+
+/** `act` envoie une commande au moteur et sauvegarde. */
+export function prepareMenu(act: (command: Command) => Result): void {
+  TABS.forEach((tab, i) => {
+    const button = el(`tab-${tab}`);
+    button.addEventListener("click", () => {
+      setText("menu-message", "");
+      showTab(tab);
+    });
+    button.addEventListener("keydown", ({ key }) => {
+      const step = key === "ArrowRight" ? 1 : key === "ArrowLeft" ? -1 : 0;
+      if (step === 0) return;
+      const next = TABS[(i + step + TABS.length) % TABS.length]!;
+      showTab(next);
+      el(`tab-${next}`).focus();
+    });
+  });
+  el("menu-close").addEventListener("click", () => el<HTMLDialogElement>("menu").close());
+
+  for (const kind of ANIMATIONS) {
+    const row = node("li");
+    const button = node("button", `launch-${kind}`, "Lancer");
+    button.className = "main";
+    button.setAttribute("aria-label", `Lancer : ${animations[kind]}`);
+    button.addEventListener("click", () => {
+      const result = act({ type: "launchAnimation", kind });
+      // On ferme le menu pour voir l'animation.
+      if (result.ok) el<HTMLDialogElement>("menu").close();
+      else setText("menu-message", refusals[result.reason]);
+    });
+    row.append(node("strong", "", animations[kind]), button, node("span", "", describeAnimation(kind)));
+    el("animations").append(row);
+  }
+
+  for (const job of JOBS) {
+    const row = node("li");
+    const change = (type: "hire" | "fire", sign: string, purpose: string) => {
+      const button = node("button", `${type}-${job}`, sign);
+      button.setAttribute("aria-label", `${purpose} : ${jobs[job].one}`);
+      button.addEventListener("click", () => {
+        const result = act({ type, job });
+        setText("menu-message", result.ok ? "" : refusals[result.reason]);
+      });
+      return button;
+    };
+    row.append(node("strong", `staff-${job}`), change("fire", "−", "Renvoyer"), change("hire", "+", "Embaucher"), node("span", `wage-${job}`));
+    el("staff").append(row);
+  }
+
+  for (const id of GOALS) {
+    const row = node("li", `goal-${id}`);
+    const bar = node("progress", `goal-bar-${id}`);
+    bar.setAttribute("aria-label", `Avancement : ${describeGoal(id)}`);
+    row.append(node("strong", "", describeGoal(id)), node("em", "", `+${formatMoneyShort(goalOf(id).rewardCents)}`), bar, node("span", `goal-text-${id}`));
+    el("goals").append(row);
+  }
+  prepareBuffs(el("buffs"));
+  prepareAchievements(el("achievements"));
+  prepareHistory();
+}
+
+/** Appelé à chaque image quand le menu est ouvert. `game` change à chaque nouvelle partie. */
+export function renderMenu(state: ReadState, game: number): void {
+  if (open === "show") renderAnimations(state);
+  else if (open === "staff") renderStaff(state);
+  else if (open === "goals") renderGoals(state);
+  else if (open === "buffs") renderBuffs(state, el("buffs-count"));
+  else if (open === "achievements") renderAchievements(state, el("achievements-summary"));
+  else if (open === "history") renderHistory(state.history, game);
+}
+
+export const canLaunch = (state: ReadState): boolean => isAnimationReady(state) && state.buildings.some(({ model }) => isAttraction(model));
+
+function renderAnimations(state: ReadState): void {
+  const { running, chargeTicks } = state.animations;
+  const left = running ? Math.ceil((100 * running.ticksLeft) / (animationOf(running.kind).days * TICKS_PER_DAY)) : 0;
+  setText("animation-status", running ? `${animations[running.kind]} en cours, encore ${left} %` : `Prochaine animation ${describeCharge(CHARGE_TICKS - chargeTicks)}`);
+  el<HTMLProgressElement>("animation-bar").value = Math.min(1, chargeTicks / CHARGE_TICKS);
+  for (const kind of ANIMATIONS) el<HTMLButtonElement>(`launch-${kind}`).disabled = !canLaunch(state);
+}
+
+function renderStaff(state: ReadState): void {
+  const advice = staffAdviceOf(state);
+  for (const job of JOBS) {
+    const found = advice.find((item) => item.job === job);
+    setText(`staff-${job}`, `${jobs[job].many} : ${state.staff[job]}`);
+    setText(`wage-${job}`, `${formatEuros(currentWageOf(state, job))}/j. ${found ? describeAdvice(found) : "Rien à signaler"}`);
+    el<HTMLButtonElement>(`fire-${job}`).disabled = state.staff[job] === 0;
+  }
+}
+
+/** Ceux qui restent d'abord, dans l'ordre, puis ceux déjà atteints. */
+function renderGoals(state: ReadState): void {
+  const pending = pendingGoalsOf(state);
+  setText("goals-count", pending.length === 0 ? "Tous les objectifs sont atteints" : `${GOALS.length - pending.length} atteints sur ${GOALS.length}`);
+  GOALS.forEach((id, i) => {
+    const done = !pending.includes(id);
+    const row = el(`goal-${id}`);
+    row.classList.toggle("done", done);
+    row.style.order = String(done ? GOALS.length + i : i);
+    const { value, target } = goalProgressOf(state, id);
+    el<HTMLProgressElement>(`goal-bar-${id}`).value = done ? 1 : value / target;
+    setText(`goal-text-${id}`, done ? "atteint" : describeGoalProgress(state, id));
+  });
+}

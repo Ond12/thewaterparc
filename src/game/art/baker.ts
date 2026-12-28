@@ -186,11 +186,12 @@ export class Baker {
     }
   }
 
-  ball(x: number, y: number, z: number, r: number, paint: Paint, squash = 1): void {
+  /** `squash` l'aplatit, `stretch` l'allonge le long de x. */
+  ball(x: number, y: number, z: number, r: number, paint: Paint, squash = 1, stretch = 1): void {
     const [rows, columns] = [8, 14];
     const at = (i: number, j: number): Vec => {
       const [up, turn] = [(i / rows) * Math.PI, (j / columns) * 2 * Math.PI];
-      return [x + r * Math.sin(up) * Math.cos(turn), y + r * Math.sin(up) * Math.sin(turn), z + r * squash * Math.cos(up)];
+      return [x + r * stretch * Math.sin(up) * Math.cos(turn), y + r * Math.sin(up) * Math.sin(turn), z + r * squash * Math.cos(up)];
     };
     for (let i = 0; i < rows; i++) for (let j = 0; j < columns; j++) this.quad(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), paint);
   }

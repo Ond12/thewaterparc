@@ -1,6 +1,6 @@
 import * as Phaser from "phaser";
 import "./style.css";
-import { isAttraction, MAX_POINTS, MIN_LEVEL, pointsOf, priceOf, statsOf, TRAITS, upgradePriceOf, visitorsOf, type ModelId } from "../core/catalog.ts";
+import { isAttraction, MAX_POINTS, MIN_LEVEL, pointsOf, priceOf, resaleValueOf, statsOf, TRAITS, upgradePriceOf, visitorsOf, type ModelId } from "../core/catalog.ts";
 import type { Result } from "../core/commands.ts";
 import { debuffsOf } from "../core/debuffs.ts";
 import { nextPurchaseOf } from "../core/next.ts";
@@ -14,13 +14,11 @@ import { MIN_AWAY_MS } from "../core/systems/absence.ts";
 import { helpNeededBy } from "../core/systems/maintenance.ts";
 import { entryPriceOf } from "../core/systems/visitors.ts";
 import { currentWeatherOf } from "../core/weather.ts";
-import { currentWageOf } from "../core/costs.ts";
-import { JOBS } from "../core/staff.ts";
-import { staffAdviceOf } from "../core/staffing.ts";
-import { closures, describeAdvice, describeEffect, describeEvent, describeNextPurchase, formatEuros, formatMoneyShort, formatSpeed, jobs, models, nameDebuff, refusals, saveProblems, traits, weathers } from "../text/fr.ts";
+import { closures, describeEffect, describeEvent, describeNextPurchase, formatEuros, formatMoneyShort, formatSpeed, models, nameDebuff, refusals, saveProblems, traits, weathers } from "../text/fr.ts";
 import { project } from "./art/baker.ts";
 import { Viewpoint } from "./camera.ts";
 import { MAP } from "./layout.ts";
+import { canLaunch, isMenuOpen, openMenu, prepareMenu, renderMenu } from "./menu.ts";
 import { centerOf, ParkScene } from "./scene.ts";
 
 const STORAGE_KEY = "thewaterparc.jeu";
@@ -45,6 +43,10 @@ let speed: Speed = 1;
 let nightMs = 0;
 let selected: ModelId | null = null;
 let messageUntil = 0;
+/** La vente se confirme par un second appui. */
+let sellAsked = false;
+/** Change à chaque partie commencée ou chargée. */
+let gameNumber = 0;
 
 function say(text: string): void {
   setText("message", text);
@@ -54,11 +56,14 @@ function say(text: string): void {
 
 function use(next: GameSession): void {
   session = next;
+  gameNumber += 1;
   const { clock, history } = session.state;
   speed = clock.speed === 0 ? 1 : clock.speed;
   running = clock.speed !== 0 && (clock.phase === "open" || history.length > 0);
   session.on((event) => {
-    if (["goalReached", "achievementReached", "buffStarted", "buffLost", "closed", "cameBack"].includes(event.type)) say(describeEvent(event));
+    if (["goalReached", "achievementReached", "buffStarted", "buffLost", "closed", "cameBack", "animationReady", "animationStarted"].includes(event.type)) say(describeEvent(event));
+    if (event.type === "built" || event.type === "upgraded") scene.celebrate(event.model);
+    if (event.type === "animationStarted") scene.startAnimation(event.kind);
     if (event.type === "dayEnded") store();
   });
 }
@@ -164,7 +169,8 @@ function render(): void {
   if (tips.offered) setText("tip", `Pourboire +${formatEuros(tips.offered.cents)}`);
   if (messageUntil < performance.now()) el("message").classList.add("gone");
   if (selected) renderCard(selected);
-  if (menu.open) renderStaff();
+  el("animate").classList.toggle("main", canLaunch(state));
+  if (isMenuOpen()) renderMenu(state, gameNumber);
 }
 
 function renderCard(model: ModelId): void {
@@ -200,11 +206,16 @@ function renderCard(model: ModelId): void {
   const help = el<HTMLButtonElement>("help");
   const ready = need !== null && state.clock.phase === "open" && state.help.waitTicks === 0;
   if (help.disabled === ready) help.disabled = !ready;
+  const sell = el<HTMLButtonElement>("sell");
+  setText("sell", building ? `${sellAsked ? "Confirmer la vente :" : "Vendre"} ${formatMoneyShort(resaleValueOf(model, level))}` : "Vendre");
+  if (sell.disabled !== !building) sell.disabled = !building;
 }
 
 /** Ce qui ne change pas tant que la fiche reste sur le même élément. */
 function select(model: ModelId | null, focus = false): void {
   selected = model;
+  sellAsked = false;
+  el("card").scrollTop = 0;
   scene.select(model);
   el("card").hidden = model === null;
   if (!model) return;
@@ -268,38 +279,16 @@ el("buy").addEventListener("click", () => {
   else report(session.dispatch({ type: "build", model: selected }), `${models[selected]} : achat fait.`);
 });
 
-for (const job of JOBS) {
-  const row = document.createElement("li");
-  const name = document.createElement("strong");
-  const info = document.createElement("span");
-  const change = (type: "hire" | "fire", sign: string, purpose: string) => {
-    const button = document.createElement("button");
-    button.id = `${type}-${job}`;
-    button.textContent = sign;
-    button.setAttribute("aria-label", `${purpose} : ${jobs[job].one}`);
-    button.addEventListener("click", () => {
-      const result = session.dispatch({ type, job });
-      setText("menu-message", result.ok ? "" : refusals[result.reason]);
-      if (result.ok) store();
-      renderStaff();
-    });
-    return button;
-  };
-  name.id = `staff-${job}`;
-  info.id = `wage-${job}`;
-  row.append(name, change("fire", "−", "Renvoyer"), change("hire", "+", "Embaucher"), info);
-  el("staff").append(row);
-}
-function renderStaff(): void {
-  const { state } = session;
-  const advice = staffAdviceOf(state);
-  for (const job of JOBS) {
-    const found = advice.find((item) => item.job === job);
-    setText(`staff-${job}`, `${jobs[job].many} : ${state.staff[job]}`);
-    setText(`wage-${job}`, `${formatEuros(currentWageOf(state, job))}/j. ${found ? describeAdvice(found) : "Rien à signaler"}`);
-    el<HTMLButtonElement>(`fire-${job}`).disabled = state.staff[job] === 0;
+el("sell").addEventListener("click", () => {
+  const building = session.state.buildings.find(({ model }) => model === selected);
+  if (!building) return;
+  if (!sellAsked) {
+    sellAsked = true;
+    return;
   }
-}
+  sellAsked = false;
+  report(session.dispatch({ type: "sell", building: building.id }), `${models[building.model]} : vente faite.`);
+});
 
 const menu = el<HTMLDialogElement>("menu");
 const saveText = el<HTMLTextAreaElement>("save-text");
@@ -309,12 +298,15 @@ function askRestart(on: boolean): void {
   setText("restart", on ? "Effacer et recommencer" : "Nouvelle partie");
 }
 el("menu-open").addEventListener("click", () => {
-  setText("menu-message", "");
   askRestart(false);
-  renderStaff();
-  menu.showModal();
+  openMenu();
 });
-el("menu-close").addEventListener("click", () => menu.close());
+el("animate").addEventListener("click", () => openMenu("show"));
+prepareMenu((command) => {
+  const result = session.dispatch(command);
+  if (result.ok) store();
+  return result;
+});
 function replaceGame(next: GameSession, message: string): void {
   use(next);
   scene.settle();

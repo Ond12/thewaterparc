@@ -30,6 +30,7 @@
     <div id="zoom">
       <button id="zoom-in" aria-label="Zoomer">+</button>
       <button id="zoom-out" aria-label="Dézoomer">−</button>
+      <button id="animate" aria-label="Animations du parc"><svg viewBox="0 0 11 11" width="26" height="26" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M5 0h1v2h1v2h4v1h-1v1h-1v1h-1v2h1v2h-1v-1h-2v-1h-1v1h-2v1h-1v-2h1v-2h-1v-1h-1v-1h-1v-1h4v-2h1z"/></svg></button>
     </div>
 
     <div id="bottom">
@@ -58,25 +59,72 @@
           <button id="help"></button>
           <button id="buy" class="main"></button>
         </div>
+        <button id="sell"></button>
       </div>
     </aside>
 
     <dialog id="menu" class="window" aria-labelledby="menu-title">
       <h2><span id="menu-title">Menu</span><button id="menu-close" aria-label="Fermer">×</button></h2>
-      <div class="body">
-        <h3>Personnel</h3>
-        <ul id="staff"></ul>
-        <h3>Sauvegarde</h3>
-        <p>Pour reprendre une partie du panneau admin, copiez son texte de sauvegarde et collez-le ici.</p>
-        <label for="save-text">Texte de sauvegarde</label>
-        <textarea id="save-text" rows="3" spellcheck="false"></textarea>
-        <div class="actions">
-          <button id="load" class="main">Charger ce texte</button>
-          <button id="copy">Copier ma partie</button>
-          <button id="restart">Nouvelle partie</button>
-        </div>
-        <p id="menu-message" role="status"></p>
+      <div id="tabs" role="tablist" aria-label="Menu">
+        <button id="tab-show" role="tab" aria-controls="page-show">Animations</button>
+        <button id="tab-staff" role="tab" aria-controls="page-staff">Personnel</button>
+        <button id="tab-goals" role="tab" aria-controls="page-goals">Objectifs</button>
+        <button id="tab-buffs" role="tab" aria-controls="page-buffs">Buffs</button>
+        <button id="tab-achievements" role="tab" aria-controls="page-achievements">Succès</button>
+        <button id="tab-history" role="tab" aria-controls="page-history">Bilan</button>
+        <button id="tab-save" role="tab" aria-controls="page-save">Partie</button>
       </div>
+      <div id="menu-pages">
+        <section id="page-show" role="tabpanel" aria-labelledby="tab-show">
+          <p id="animation-status"></p>
+          <progress id="animation-bar" max="1" aria-label="Jauge des animations"></progress>
+          <ul id="animations"></ul>
+        </section>
+        <section id="page-staff" role="tabpanel" aria-labelledby="tab-staff" hidden>
+          <ul id="staff"></ul>
+        </section>
+        <section id="page-goals" role="tabpanel" aria-labelledby="tab-goals" hidden>
+          <p id="goals-count"></p>
+          <ul id="goals"></ul>
+        </section>
+        <section id="page-buffs" role="tabpanel" aria-labelledby="tab-buffs" hidden>
+          <p id="buffs-count"></p>
+          <ul id="buffs"></ul>
+        </section>
+        <section id="page-achievements" role="tabpanel" aria-labelledby="tab-achievements" hidden>
+          <p id="achievements-summary"></p>
+          <div id="achievements"></div>
+        </section>
+        <section id="page-history" role="tabpanel" aria-labelledby="tab-history" hidden>
+          <div class="actions" role="group" aria-label="Durée">
+            <button data-period="day">Jours</button><button data-period="month">Mois</button><button data-period="year">Années</button>
+          </div>
+          <p id="history-verdict"></p>
+          <p id="history-total"></p>
+          <p id="history-value" aria-live="polite"></p>
+          <div id="history">
+            <h3>Gains</h3>
+            <div id="plot-result" class="plot"></div>
+            <h3>Visiteurs par jour</h3>
+            <div id="plot-visitors" class="plot small"></div>
+            <h3>Note</h3>
+            <div id="plot-rating" class="plot small"></div>
+            <div id="history-bars" tabindex="0" role="group" aria-label="Historique des gains, des visiteurs et de la note. Flèches gauche et droite pour lire chaque période."></div>
+          </div>
+          <details><summary>Voir les chiffres</summary><ol id="history-rows"></ol></details>
+        </section>
+        <section id="page-save" role="tabpanel" aria-labelledby="tab-save" hidden>
+          <p>Pour reprendre une partie du panneau admin, copiez son texte de sauvegarde et collez-le ici.</p>
+          <label for="save-text">Texte de sauvegarde</label>
+          <textarea id="save-text" rows="2" spellcheck="false"></textarea>
+          <div class="actions">
+            <button id="load" class="main">Charger ce texte</button>
+            <button id="copy">Copier ma partie</button>
+            <button id="restart">Nouvelle partie</button>
+          </div>
+        </section>
+      </div>
+      <p id="menu-message" role="status"></p>
     </dialog>
     <p id="loading">Construction du parc…</p>
     <script type="module" src="./main.ts"></script>

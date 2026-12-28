@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import type { ModelId } from "../core/catalog.ts";
 import { DRAWINGS, drawEmptyLot } from "./art/attractions.ts";
 import { Baker, type Baked, type Slice } from "./art/baker.ts";
+import { drawBlimp, drawDecorations } from "./art/levels.ts";
 import { drawPerson, LOOKS, PERSON, POSES, type Pose } from "./art/people.ts";
 import { drawGround, PROPS, type PropId } from "./art/scenery.ts";
 import { LOTS, PLACES } from "./layout.ts";
@@ -103,19 +104,35 @@ export class Sprites {
   }
 
   readonly #places = new Map<string, Sprite>();
-  place(model: ModelId): Sprite {
-    const known = this.#places.get(model);
+  /** `tier` : décorations gagnées avec le niveau. */
+  place(model: ModelId, tier = 0): Sprite {
+    const key = `place-${model}-${tier}`;
+    const known = this.#places.get(key);
     if (known) return known;
     const { w, d } = LOTS[model];
     const { height, draw } = DRAWINGS[model];
-    const sprite = this.#sprite(`place-${model}`, w, d, height, draw, WATER_FRAMES);
-    this.#places.set(model, sprite);
+    const decorated = (b: Baker, t: number) => {
+      draw(b, t);
+      drawDecorations(b, w, d, tier, t);
+    };
+    const sprite = this.#sprite(key, w, d, Math.max(height, 2), decorated, WATER_FRAMES);
+    this.#places.set(key, sprite);
     return sprite;
   }
 
+  /** Libère la mémoire d'un dessin qui n'est plus affiché. */
+  forget(model: ModelId, tier: number): void {
+    const key = `place-${model}-${tier}`;
+    if (this.#places.delete(key)) this.#textures.remove(key);
+  }
+
+  blimp(): Sprite {
+    return this.#sprite("blimp", 4, 2, 2.2, drawBlimp, 1);
+  }
+
   /** Fabrique d'avance un dessin pas encore utilisé. Faux quand il n'en reste plus. */
-  prepareOne(): boolean {
-    const next = PLACES.find((model) => !this.#places.has(model));
+  prepareOne(owned: ReadonlySet<ModelId>): boolean {
+    const next = PLACES.find((model) => !owned.has(model) && !this.#places.has(`place-${model}-0`));
     if (next) this.place(next);
     return next !== undefined;
   }

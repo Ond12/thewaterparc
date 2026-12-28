@@ -1,0 +1,15 @@
+{
+  "list": {
+    "oiledMachines": { "effect": "income", "startDays": 10, "start": 2, "perDay": 0.2, "max": 5 },
+    "sparklingPark": { "effect": "visitors", "startDays": 10, "start": 2, "perDay": 0.2, "max": 5 },
+    "wordOfMouth": { "effect": "visitors", "startDays": 5, "start": 1, "perDay": 0.2, "max": 3 },
+    "guardedSwim": { "effect": "satisfaction", "startDays": 10, "start": 1, "perDay": 0.2, "max": 3 },
+    "expressQueue": { "effect": "patience", "startDays": 5, "start": 10, "perDay": 1, "max": 25 },
+    "unitedTeam": { "effect": "wages", "startDays": 15, "start": 5, "perDay": 0.5, "max": 10 },
+    "fullBellies": { "effect": "tips", "startDays": 5, "start": 10, "perDay": 2, "max": 40 }
+  },
+  "modelPark": { "activeBuffs": 4, "effect": "income", "strength": 2 },
+  "minRating": 4,
+  "minCleanliness": 50,
+  "maxHungryPercent": 15
+}

@@ -2,13 +2,14 @@ import animationSettings from "../catalog/animations.json" with { type: "json" }
 import balance from "../catalog/balance.json" with { type: "json" };
 import { newRecords, type AchievementId, type Records } from "./achievements.ts";
 import type { AnimationId } from "./animations.ts";
+import { newBuffs, type BuffId } from "./buffs.ts";
 import { NEEDS, type ModelId, type Need } from "./catalog.ts";
 import type { GoalId } from "./goals.ts";
 import { isSeed } from "./lib/random.ts";
 import { noStaff, type Staff } from "./staff.ts";
 import { newWeather, type WeatherState } from "./weather.ts";
 
-export const SAVE_VERSION = 25;
+export const SAVE_VERSION = 26;
 /** Durée réelle d'un tour à la vitesse normale : une journée dure 5,6 secondes. */
 export const TICK_MS = 3.125;
 export const TICKS_PER_DAY = balance.ticksPerDay;
@@ -73,7 +74,7 @@ export type Visitor = {
 };
 
 /** Ce que le panneau admin peut couper chez les visiteurs, pour tester chaque variable séparément. */
-export const VARIABLES = ["satisfaction", ...NEEDS, "queues", "walking", "reputation", "lifeguards", "cleanliness", "breakdowns", "effects", "weather"] as const;
+export const VARIABLES = ["satisfaction", ...NEEDS, "queues", "walking", "reputation", "lifeguards", "cleanliness", "breakdowns", "effects", "weather", "buffs"] as const;
 export type Variable = (typeof VARIABLES)[number];
 
 export const allVariablesOn = (): Record<Variable, boolean> => ({
@@ -90,6 +91,7 @@ export const allVariablesOn = (): Record<Variable, boolean> => ({
   breakdowns: true,
   effects: true,
   weather: true,
+  buffs: true,
 });
 
 /** Ce qui s'est passé dans un élément du parc pendant une journée. Les durées sont en tours. */
@@ -141,12 +143,16 @@ export type DayStats = {
   ratingSum: number;
   entryIncomeCents: number;
   snackIncomeCents: number;
-  /** Ajouté aux recettes par les succès, déjà versé. */
+  /** Ajouté aux recettes par les succès et les buffs, déjà versé. */
   bonusCents: number;
+  /** Fraction de centime de bonus pas encore versée, en dix-millièmes. */
+  bonusRest: number;
   /** Coûts payés à la fermeture, ou null tant qu'ils ne le sont pas. */
   dailyCostCents: number | null;
   /** Plainte principale de chaque visiteur parti mécontent de quelque chose. */
   complaints: Record<Complaint, number>;
+  /** Visiteurs partis affamés. */
+  hungry: number;
   /** Par numéro d'élément. */
   places: Record<number, PlaceStats>;
   /** Employés présents ce jour-là, au plus fort de la journée : tous sont payés. */
@@ -172,8 +178,10 @@ export const emptyDay = (): DayStats => ({
   entryIncomeCents: 0,
   snackIncomeCents: 0,
   bonusCents: 0,
+  bonusRest: 0,
   dailyCostCents: null,
   complaints: noComplaints(),
+  hungry: 0,
   places: {},
   staff: noStaff(),
   work: noStaff(),
@@ -223,6 +231,12 @@ export type GameState = {
   /** Paliers atteints pour chaque succès. */
   achievements: Partial<Record<AchievementId, number>>;
   records: Records;
+  buffs: {
+    /** Jours de suite sans faute. */
+    days: Record<BuffId, number>;
+    /** Séries arrêtées depuis l'ouverture : la journée ne compte pas pour elles. */
+    lostToday: BuffId[];
+  };
   animations: {
     /** Remplissage de la jauge, en tours d'ouverture. */
     chargeTicks: number;
@@ -263,6 +277,7 @@ export function createState(seed: number): GameState {
     goals: [],
     achievements: {},
     records: newRecords(),
+    buffs: newBuffs(),
     animations: newAnimations(),
     ...newActions(),
     weather: newWeather(seed),

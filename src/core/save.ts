@@ -1,5 +1,6 @@
 import { achievementOf, isAchievementId, newRecords, recordsFrom } from "./achievements.ts";
 import { isAnimationId } from "./animations.ts";
+import { BUFFS, newBuffs } from "./buffs.ts";
 import { isAttraction, isModelId, maxLevelOf, MIN_LEVEL, NEEDS, spentOn, statsOf, type ModelId } from "./catalog.ts";
 import { isGoalId } from "./goals.ts";
 import { recordOf } from "./history.ts";
@@ -99,7 +100,20 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
   }
   // La version 25 ajoute les succès. `GameSession.load` donne ceux déjà remplis.
   if (current.version === 24) current = { ...withAchievements(current), version: 25 };
+  // La version 26 ajoute les buffs. Les séries déjà comptées pour les succès continuent.
+  if (current.version === 25) current = { ...withBuffs(current), version: 26 };
   return current;
+}
+
+function withBuffs(data: Record<string, unknown>): Record<string, unknown> {
+  const { records, today, yesterday, variables } = data;
+  const withCounts = (day: unknown) => (isRecord(day) ? { ...day, bonusRest: 0, hungry: 0 } : day);
+  const buffs = newBuffs();
+  if (hasAll(records, ["soundStreak", "ratingStreak"], isCount)) {
+    const { soundStreak, ratingStreak } = records as Pick<GameState["records"], "soundStreak" | "ratingStreak">;
+    Object.assign(buffs.days, { oiledMachines: soundStreak, wordOfMouth: ratingStreak });
+  }
+  return { ...data, buffs, today: withCounts(today), yesterday: withCounts(yesterday), variables: isRecord(variables) ? { ...variables, buffs: true } : variables };
 }
 
 function withAchievements(data: Record<string, unknown>): Record<string, unknown> {
@@ -289,6 +303,7 @@ function isGameState(data: Record<string, unknown>): data is GameState {
     areGoals(data.goals) &&
     areAchievements(data.achievements) &&
     hasAll(data.records, Object.keys(newRecords()), isPositive) &&
+    areBuffs(data.buffs) &&
     areAnimations(data.animations) &&
     areTips(data.tips) &&
     isWeather(data.weather) &&
@@ -303,6 +318,12 @@ const areGoals = (list: unknown) => Array.isArray(list) && list.every(isGoalId) 
 const areAchievements = (value: unknown) =>
   isRecord(value) && Object.entries(value).every(([id, tier]) => isAchievementId(id) && isCount(tier) && tier !== 0 && (tier as number) <= achievementOf(id).steps.length);
 
+const areBuffs = (value: unknown) =>
+  isRecord(value) &&
+  hasAll(value.days, BUFFS, isCount) &&
+  Array.isArray(value.lostToday) &&
+  value.lostToday.every((id) => (BUFFS as unknown[]).includes(id)) &&
+  new Set(value.lostToday).size === value.lostToday.length;
 const isPositive = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0;
 
 const areAnimations = (value: unknown) =>
@@ -330,7 +351,7 @@ const hasAll = (value: unknown, keys: readonly string[], check: (item: unknown) 
   isRecord(value) && keys.every((key) => check(value[key]));
 
 function isDayStats(value: unknown): value is DayStats {
-  return hasDayFigures(value) && isCount(value.bonusCents) && isRecord(value.places) && Object.values(value.places).every(isPlace) && hasAll(value.staff, JOBS, isCount) && hasAll(value.work, JOBS, isCount);
+  return hasDayFigures(value) && isCount(value.bonusCents) && isCount(value.bonusRest) && isCount(value.hungry) && isRecord(value.places) && Object.values(value.places).every(isPlace) && hasAll(value.staff, JOBS, isCount) && hasAll(value.work, JOBS, isCount);
 }
 
 const isDayRecord = (value: unknown): value is DayRecord =>

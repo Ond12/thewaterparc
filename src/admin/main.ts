@@ -17,11 +17,12 @@ import {
   type Trait,
   type ModelId,
 } from "../core/catalog.ts";
-import { dailyCostsOf, wagesOf } from "../core/costs.ts";
+import { currentWageOf, dailyCostsOf, wagesOf } from "../core/costs.ts";
 import { debuffsOf, type Debuff } from "../core/debuffs.ts";
 import { closureOf, latestReportOf, reportOf, worstPlaceOf } from "../core/places.ts";
 import { busyPercentOf, staffAdviceOf } from "../core/staffing.ts";
-import { JOBS, wageOf, type Job } from "../core/staff.ts";
+import { JOBS, type Job } from "../core/staff.ts";
+import { activeBuffsOf } from "../core/buffs.ts";
 import { tiersReachedOf, type AchievementId } from "../core/achievements.ts";
 import { currentWeatherOf, WEATHERS } from "../core/weather.ts";
 import { animationOf, ANIMATIONS, CHARGE_TICKS, isAnimationReady } from "../core/animations.ts";
@@ -81,6 +82,7 @@ import {
   variables,
 } from "../text/fr.ts";
 import { prepareAchievements, renderAchievements } from "./achievements.ts";
+import { prepareBuffs, renderBuffs } from "./buffs.ts";
 import { prepareHistory, renderHistory } from "./history.ts";
 import { parameterSections } from "./parameters.ts";
 
@@ -102,11 +104,11 @@ const setText = (id: string, text: string) => {
 
 let session: GameSession;
 let lastSeen = Date.now();
-/** Objectifs et succès atteints depuis le dernier message affiché. */
-let news: { goals: { goal: GoalId; rewardCents: number }[]; tiers: { achievement: AchievementId; tier: number }[] } = { goals: [], tiers: [] };
+/** Objectifs et succès atteints, buffs gagnés ou perdus depuis le dernier message affiché. */
+let news: { goals: { goal: GoalId; rewardCents: number }[]; tiers: { achievement: AchievementId; tier: number }[]; buffs: string[] } = { goals: [], tiers: [], buffs: [] };
 function takeNews(): string {
-  const text = [describeRewards(news.goals), describeTiers(news.tiers)].filter(Boolean).join(" ");
-  news = { goals: [], tiers: [] };
+  const text = [describeRewards(news.goals), describeTiers(news.tiers), ...news.buffs].filter(Boolean).join(" ");
+  news = { goals: [], tiers: [], buffs: [] };
   return text;
 }
 /** Change à chaque partie commencée ou chargée. */
@@ -129,6 +131,7 @@ function use(next: GameSession): void {
     log(describeEvent(event));
     if (event.type === "goalReached") news.goals.push(event);
     if (event.type === "achievementReached") news.tiers.push(event);
+    if (event.type === "buffStarted" || event.type === "buffLost") news.buffs.push(describeEvent(event));
     if (event.type === "cameBack") showAbsence(event.report);
     if (event.type === "dayEnded") store();
   });
@@ -186,6 +189,7 @@ function render(): void {
   renderStaff();
   renderWeather();
   renderActions();
+  renderBuffs(session.state, el("buffs-count"));
   renderPark();
   renderAffordable();
   renderOccupancy();
@@ -393,7 +397,7 @@ function renderStaff(): void {
     const guarded = `${attracted.filter((item) => item.guarded).length} sur ${attracted.length} surveillées`;
     const work = job === "lifeguard" ? (state.variables.lifeguards ? guarded : "") : describeWork(busyPercentOf(state, job));
     setText(`staff-name-${job}`, `${jobs[job].many} : ${state.staff[job]}`);
-    setText(`staff-info-${job}`, [`${formatMoney(wageOf(job, entryPriceOf(state)))}/j`, work].filter(Boolean).join(" · "));
+    setText(`staff-info-${job}`, [`${formatMoney(currentWageOf(state, job))}/j`, work].filter(Boolean).join(" · "));
     const found = advice.find((item) => item.job === job);
     const node = el(`staff-advice-${job}`);
     node.className = `cut advice ${found?.change === 1 ? "down" : ""}`;
@@ -459,7 +463,7 @@ function renderParameters(): void {
   const { animations, buildings, goals, history, staff, variables: switches } = session.state;
   const panel = el("panel-parameters");
   if (panel.hidden) return;
-  const signature = JSON.stringify([buildings.map(({ id, level }) => [id, level]), staff, switches.reputation, switches.lifeguards, currentWeatherOf(session.state), history.length, goals.length, tiersReachedOf(session.state), animations.running?.kind, gameNumber]);
+  const signature = JSON.stringify([buildings.map(({ id, level }) => [id, level]), staff, switches.reputation, switches.lifeguards, currentWeatherOf(session.state), history.length, goals.length, tiersReachedOf(session.state), session.state.buffs.days, switches.buffs, animations.running?.kind, gameNumber]);
   if (signature === shownParameters) return;
   shownParameters = signature;
   panel.replaceChildren(...parameterSections(session.state));
@@ -785,6 +789,7 @@ function renderVariables(): void {
     cleanliness: `${state.buildings.filter(({ tooDirty }) => tooDirty).length} trop sales`,
     effects: `${state.buildings.filter(({ model }) => describeEffect(model)).length} en action`,
     weather: weathers[currentWeatherOf(state)],
+    buffs: `${activeBuffsOf(state).length} actifs`,
     breakdowns: `${state.buildings.filter(({ repairTicks }) => repairTicks !== null).length} en panne`,
   };
   for (const key of VARIABLES) {
@@ -1022,6 +1027,8 @@ fillShop("shop-attractions", ATTRACTIONS);
 fillShop("shop-services", SERVICES);
 prepareVisitors();
 prepareStaff();
+prepareBuffs(el("buffs"));
+el("add-buff-days").addEventListener("click", () => report(session.admin({ type: "addBuffDays", days: 5 }), "5 jours ajoutés à chaque série."));
 prepareAchievements(el("panel-achievements"));
 prepareWeather();
 prepareActions();

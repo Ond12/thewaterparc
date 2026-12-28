@@ -5,6 +5,7 @@ import { isJob, type Job } from "./staff.ts";
 import { closureOf } from "./places.ts";
 import { VARIABLES, SPEEDS, type GameState, type Speed, type Variable } from "./state.ts";
 import { updateAchievements } from "./systems/achievements.ts";
+import { addBuffDays } from "./systems/buffs.ts";
 import { launchAnimation } from "./systems/animations.ts";
 import { build, hasChangingRooms, sell, upgrade } from "./systems/building.ts";
 import { setCash } from "./systems/finance.ts";
@@ -36,6 +37,7 @@ export type AdminCommand =
   | { type: "finishDay" }
   | { type: "chargeAnimations" }
   | { type: "offerTip" }
+  | { type: "addBuffDays"; days: number }
   | { type: "setWeather"; kind: WeatherId }
   | { type: "breakDown"; building: number }
   | { type: "soil"; building: number }
@@ -47,6 +49,7 @@ export type RefusalReason =
   | "noChangingRooms"
   | "invalidSpeed"
   | "invalidAmount"
+  | "invalidDays"
   | "unknownModel"
   | "alreadyOwned"
   | "unknownBuilding"
@@ -140,6 +143,11 @@ export function applyAdminCommand(state: GameState, command: AdminCommand, tick:
     case "offerTip":
       if (state.tips.offered) return result(false, "tipAlreadyThere");
       offerTip(state, emit);
+      return OK;
+    case "addBuffDays":
+      if (!Number.isSafeInteger(command.days) || command.days < 1 || command.days > 1_000) return result(false, "invalidDays");
+      if (!state.variables.buffs) return result(false, "variableOff");
+      addBuffDays(state, command.days, emit);
       return OK;
     case "setWeather":
       if (!isWeatherId(command.kind)) return result(false, "unknownWeather");

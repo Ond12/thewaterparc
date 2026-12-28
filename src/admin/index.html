@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Panneau admin du parc</title>
-<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y active ou désactive les variables des visiteurs, achète, améliore et vend des attractions et des services avec des boutons, embauche le personnel, suit la propreté et les pannes, suit la météo et sa prévision, lance des animations, attrape des pourboires, donne un coup de main, lance les journées, observe les visiteurs, leurs files et leurs besoins, règle la vitesse, change la trésorerie, suit les objectifs payés, les succès à paliers et la barre vers le prochain achat conseillé, simule une absence, consulte dans un onglet tous les paramètres des calculs, sauvegarde et recharge la partie, et lit le journal et les données brutes. Tableau de bord compact : bandeau turquoise avec le jour et l'horloge, puis colonnes serrées.">
+<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y active ou désactive les variables des visiteurs, achète, améliore et vend des attractions et des services avec des boutons, embauche le personnel, suit la propreté et les pannes, suit la météo et sa prévision, suit les buffs d'un parc bien tenu, lance des animations, attrape des pourboires, donne un coup de main, lance les journées, observe les visiteurs, leurs files et leurs besoins, règle la vitesse, change la trésorerie, suit les objectifs payés, les succès à paliers et la barre vers le prochain achat conseillé, simule une absence, consulte dans un onglet tous les paramètres des calculs, sauvegarde et recharge la partie, et lit le journal et les données brutes. Tableau de bord compact : bandeau turquoise avec le jour et l'horloge, puis colonnes serrées.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./style.css">
@@ -87,6 +87,12 @@
       <div id="history-bars" tabindex="0" role="group" aria-label="Historique des gains, des visiteurs et de la note. Flèches gauche et droite pour lire chaque période."></div>
     </div>
     <details id="history-details"><summary>Voir les chiffres</summary><ol id="history-rows"></ol></details>
+  </section>
+
+  <section>
+    <h2>Buffs <span id="buffs-count" class="hint"></span></h2>
+    <ul id="buffs" class="items"></ul>
+    <div class="tests"><button id="add-buff-days">+5 jours à toutes les séries (test)</button></div>
   </section>
 
   <section>

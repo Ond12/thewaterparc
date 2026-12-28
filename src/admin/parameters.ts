@@ -1,6 +1,7 @@
 import thresholds from "../catalog/analysis.json" with { type: "json" };
 import animationSettings from "../catalog/animations.json" with { type: "json" };
 import achievementSettings from "../catalog/achievements.json" with { type: "json" };
+import buffSettings from "../catalog/buffs.json" with { type: "json" };
 import balance from "../catalog/balance.json" with { type: "json" };
 import maintenance from "../catalog/maintenance.json" with { type: "json" };
 import staffing from "../catalog/staff.json" with { type: "json" };
@@ -10,19 +11,21 @@ import attractions from "../catalog/attractions.json" with { type: "json" };
 import { ATTRACTIONS, MIN_LEVEL, NEEDS, pointsOf, prestigeOf, priceGrowth, TRAITS, priceOf, reliefOf, satisfactionFactorOf, SERVICES, upgradePercentOf, upgradePriceOf, statsOf, TOP_LEVEL, useTicksOf, visitorsOf, type ModelId } from "../core/catalog.ts";
 import { ANIMATIONS, animationOf, runningAnimationOf } from "../core/animations.ts";
 import { forecastOf } from "../core/forecast.ts";
-import { achievementBonusOf, TIER_COUNT, tiersReachedOf } from "../core/achievements.ts";
+import { BUFFS, buffOf, MODEL_PARK } from "../core/buffs.ts";
+import { incomeBonusOf } from "../core/income.ts";
+import { TIER_COUNT, tiersReachedOf } from "../core/achievements.ts";
 import { GOALS, goalOf } from "../core/goals.ts";
 import { reputationFactorOf } from "../core/reputation.ts";
 import { TICK_MS, type DeepReadonly, type GameState } from "../core/state.ts";
-import { buildingCostsOf, wagesOf } from "../core/costs.ts";
-import { JOBS, wageOf } from "../core/staff.ts";
+import { buildingCostsOf, currentWageOf, wagesOf } from "../core/costs.ts";
+import { JOBS } from "../core/staff.ts";
 import { cappedCostsOf } from "../core/systems/finance.ts";
 import { breakdownRiskOf } from "../core/systems/maintenance.ts";
 import { tipValueOf } from "../core/tips.ts";
 import weatherSettings from "../catalog/weather.json" with { type: "json" };
 import { currentWeatherOf, frequencyOf, weatherOf, WEATHERS } from "../core/weather.ts";
 import { attendanceOf, snackPriceOf } from "../core/systems/visitors.ts";
-import { animations, describeEffect, describeGoal, formatClock, formatEuros, formatFactor, formatMoneyShort as formatMoney, formatWait, jobs, models, needs, placeStatuses, traits, weathers } from "../text/fr.ts";
+import { animations, buffNames, describeBuffFault, describeBuffRule, describeStrength, describeEffect, describeGoal, formatClock, formatEuros, formatFactor, formatMoneyShort as formatMoney, formatWait, jobs, models, needs, placeStatuses, traits, weathers } from "../text/fr.ts";
 
 type Row = [label: string, ...values: string[]];
 
@@ -59,8 +62,8 @@ function table(title: string, head: string[], rows: Row[], note?: string): HTMLE
 }
 
 function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
-  const { attracted, base, prestige, entryPriceCents, rating, reputationFactor, animationFactor, weatherFactor, expected } = attendanceOf(state);
-  const bonus = achievementBonusOf(state);
+  const { attracted, base, prestige, entryPriceCents, rating, reputationFactor, animationFactor, weatherFactor, buffFactor, expected } = attendanceOf(state);
+  const bonus = incomeBonusOf(state);
   const income = Math.round(expected * entryPriceCents * (1 + bonus / 100));
   const factor = (1 + bonus / 100).toLocaleString("fr-FR", { maximumFractionDigits: 3 });
   const fullCosts = buildingCostsOf(state) + wagesOf(state);
@@ -79,9 +82,10 @@ function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
       ["Effet de la note", ratingDetail, `× ${number(reputationFactor)}`],
       ["Effet de l'animation", runningAnimationOf(state) ? animations[state.animations.running!.kind] : "aucune en cours", `× ${number(animationFactor)}`],
       ["Effet de la météo", weathers[currentWeatherOf(state)], `× ${number(weatherFactor)}`],
-      ["Visiteurs attendus", `${number(base)} × ${number(reputationFactor)} × ${number(animationFactor)} × ${number(weatherFactor)}`, number(expected)],
+      ["Effet des buffs", "sur les visiteurs", `× ${number(buffFactor)}`],
+      ["Visiteurs attendus", `${number(base)} × ${number(reputationFactor)} × ${number(animationFactor)} × ${number(weatherFactor)} × ${number(buffFactor)}`, number(expected)],
       ["Prix d'entrée", `${formatMoney(balance.entryPriceCents)} × prestige ${formatFactor(prestige)}`, formatMoney(entryPriceCents)],
-      ["Bonus des succès", `${number(achievementSettings.bonusPercent)} % × paliers atteints (${tiersReachedOf(state)})`, `× ${factor}`],
+      ["Bonus de recettes", `succès : ${number(achievementSettings.bonusPercent)} % × ${tiersReachedOf(state)} paliers, plus les buffs`, `× ${factor}`],
       ["Entrées prévues", `${number(expected)} × ${formatMoney(entryPriceCents)} × ${factor}`, formatMoney(income)],
       ["Coûts du jour", `installations ${formatMoney(buildingCostsOf(state))} + salaires ${formatMoney(wagesOf(state))}`, `− ${formatMoney(fullCosts)}`],
       ["Coûts payés", `au plus ${balance.maxCostPercent} % des recettes`, `− ${formatMoney(costs)}`],
@@ -128,13 +132,30 @@ function pointsTable(): HTMLElement {
   return section;
 }
 
+function buffTable(): HTMLElement {
+  const { activeBuffs, effect, strength } = MODEL_PARK;
+  const section = table(
+    "Buffs d'un parc bien tenu",
+    ["Buff", "Série à tenir", "Effet au départ", "Par jour", "Maximum", "Perdu si"],
+    [
+      ...BUFFS.map((id): Row => {
+        const buff = buffOf(id);
+        return [buffNames[id], describeBuffRule(id), describeStrength(buff.effect, buff.start), number(buff.perDay), number(buff.max), describeBuffFault(id)];
+      }),
+      [buffNames.modelPark, `${activeBuffs} buffs actifs ensemble`, describeStrength(effect, strength), "–", number(strength), `moins de ${activeBuffs} buffs actifs`],
+    ],
+    `Une série perdue repart de zéro. Une panne, un lieu sale ou un renvoi coupe le buff aussitôt ; les autres séries se jugent le soir. Une journée sans visiteur ne compte pas. Un visiteur est affamé quand sa faim atteint ${settings.urgentNeed} : la série accepte ${buffSettings.maxHungryPercent} % de départs affamés.`,
+  );
+  section.className = "double";
+  return section;
+}
+
 /** Le tableau des visiteurs va un peu plus loin que les premiers niveaux, pour montrer la suite. */
 const SHOWN_LEVELS = [0, 1, 2, 3, 5, 10];
 const SERVICE_LEVELS = [1, 2, 3, 5, 10, 20];
 
 /** Tout ce que le moteur utilise pour ses calculs, lu directement dans les fichiers du catalogue. */
 export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[] {
-  const { entryPriceCents } = attendanceOf(state);
   return [
     liveCalculation(state),
     catalogTable(),
@@ -239,7 +260,7 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
       JOBS.map((job) => [
         jobs[job].one,
         `${formatFactor(staffing.jobs[job].wagePercent / 100)} × l'entrée`,
-        formatMoney(wageOf(job, entryPriceCents)),
+        formatMoney(currentWageOf(state, job)),
       ]),
       `${JOBS.map((job) => `${jobs[job].one} : ${jobs[job].role}.`).join(" ")} Sans maître-nageur, une attraction attire ${100 - staffing.unguardedVisitorsPercent} % de visiteurs en moins. Embaucher ne coûte rien, mais une journée commencée est due. Les salaires comptent dans les coûts du jour, donc dans leur limite. Au plus ${staffing.maxPerJob} employés par métier.`,
     ),
@@ -261,7 +282,7 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
       [],
       [
         ["Usure par utilisation", `${number(maintenance.wearPerUse)} ÷ nombre de places`],
-        ["Risque de panne, sur une journée entière", [20, 50, 100].map((wear) => `${number(Math.round(1000 * (1 - (1 - breakdownRiskOf(wear)) ** balance.ticksPerDay)) / 10)} % à ${wear} d'usure`).join(", ")],
+        ["Risque de panne, sur une journée entière", `aucun jusqu'à ${maintenance.safeWear} d'usure, ` + [20, 50, 100].map((wear) => `${number(Math.round(1000 * (1 - (1 - breakdownRiskOf(wear)) ** balance.ticksPerDay)) / 10)} % à ${wear} d'usure`).join(", ")],
         ["Réparation par un technicien", `${formatWait(maintenance.repairTicks)}, usure remise à 0`],
         ["Entretien par un technicien", `−${perMinute(maintenance.upkeepPerTick)} d'usure, au-dessus de ${maintenance.upkeepAboveWear}`],
         ["Visiteurs présents lors d'une panne", `−${maintenance.breakdownPenalty} de satisfaction, plainte comptée comme ${formatWait(maintenance.breakdownWeightTicks)} de gêne`],
@@ -336,6 +357,7 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
       ],
       "Le bonus est permanent et s'ajoute aux recettes du jour, entrées et snack. Un palier atteint n'est jamais perdu.",
     ),
+    buffTable(),
     table(
       "Pendant l'absence",
       [],

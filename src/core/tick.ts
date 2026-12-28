@@ -7,6 +7,7 @@ import { recordDay, updateAchievements } from "./systems/achievements.ts";
 import { updateAnimations } from "./systems/animations.ts";
 import { updateAttractions } from "./systems/attractions.ts";
 import { payDailyCosts } from "./systems/finance.ts";
+import { countBuffDays, watchFaults } from "./systems/buffs.ts";
 import { updateGoals } from "./systems/goals.ts";
 import { updateMaintenance } from "./systems/maintenance.ts";
 import { updateTips } from "./systems/tips.ts";
@@ -19,6 +20,7 @@ export function runTick(state: GameState, emit: Emit): void {
   updateArrivals(state);
   updateAttractions(state, emit);
   updateMaintenance(state, emit);
+  watchFaults(state, emit);
   const ratings = updateVisitors(state);
   updateTips(state, ratings, emit);
   updateAnimations(state, emit);
@@ -34,5 +36,6 @@ function endDay(state: GameState, emit: Emit): void {
   state.history.push(recordOf(state.today));
   recordDay(state);
   closeDay(state, dayReport(state, dailyCostCents, fullCostCents), emit);
+  countBuffDays(state, emit);
   updateAchievements(state, emit);
 }

@@ -1,7 +1,9 @@
 import achievementSettings from "../catalog/achievements.json" with { type: "json" };
 import balance from "../catalog/balance.json" with { type: "json" };
+import buffSettings from "../catalog/buffs.json" with { type: "json" };
 import { achievementBonusOf, achievementOf, ACHIEVEMENTS, measureOf, TIER_COUNT, tierOf, tiersReachedOf, type AchievementGroup, type AchievementId } from "../core/achievements.ts";
 import { animationOf, type AnimationId } from "../core/animations.ts";
+import { activeBuffsOf, buffOf, BUFFS, buffStrengthOf, isModelPark, MODEL_PARK, type BuffEffect, type BuffId } from "../core/buffs.ts";
 import type { RefusalReason } from "../core/commands.ts";
 import { effectOf, NEEDS, pointsOf, reliefOf, type ModelId, type Need, type Trait } from "../core/catalog.ts";
 import type { Debuff } from "../core/debuffs.ts";
@@ -103,6 +105,7 @@ export const refusals: Record<RefusalReason, string> = {
   notOpen: "Le parc n'est pas ouvert.",
   invalidSpeed: "Vitesse inconnue : choisissez 0, 1/8, 1, 2, 4 ou 8.",
   invalidAmount: "Montant invalide.",
+  invalidDays: "Nombre de jours invalide.",
   unknownModel: "Cet élément n'existe pas dans le catalogue.",
   alreadyOwned: "Vous avez déjà cet élément : améliorez-le pour agrandir le parc.",
   unknownBuilding: "Cet élément n'est pas dans le parc.",
@@ -203,6 +206,7 @@ export const variables: Record<Variable, { name: string; whenOff: string }> = {
   breakdowns: { name: "Pannes", whenOff: "Tout est réparé, plus rien ne s'use." },
   effects: { name: "Effets uniques", whenOff: "Chaque attraction perd son effet unique, sauf le coût par jour réduit." },
   weather: { name: "Météo", whenOff: "Il fait toujours soleil." },
+  buffs: { name: "Buffs", whenOff: "Aucun buff n'agit, et les séries de jours attendent." },
 };
 
 /** Ce que fait un visiteur, avec le nom du lieu quand il y en a un. */
@@ -465,6 +469,101 @@ export const listAchievements = (state: DeepReadonly<GameState>): string =>
     return [name, goal, progress, `${tier}/${tiers}`].filter(Boolean).join(" · ");
   }).join("\n");
 
+export const buffNames: Record<BuffId | "modelPark", string> = {
+  oiledMachines: "Mécanique huilée",
+  sparklingPark: "Parc étincelant",
+  wordOfMouth: "Bouche-à-oreille",
+  guardedSwim: "Baignade surveillée",
+  expressQueue: "File express",
+  unitedTeam: "Équipe soudée",
+  fullBellies: "Ventres pleins",
+  modelPark: "Parc modèle",
+};
+
+/** Ce qu'il faut tenir, après « 10 jours ». */
+const buffRules: Record<BuffId, string> = {
+  oiledMachines: "sans panne",
+  sparklingPark: "sans lieu sale",
+  wordOfMouth: `avec une note de ${decimal(buffSettings.minRating)}`,
+  guardedSwim: "avec tout surveillé",
+  expressQueue: "sans point bloquant",
+  unitedTeam: "sans renvoi",
+  fullBellies: "sans affamés",
+};
+
+const buffFaults: Record<BuffId, string> = {
+  oiledMachines: "une panne",
+  sparklingPark: `un lieu sous ${buffSettings.minCleanliness} % de propreté`,
+  wordOfMouth: `une note du jour sous ${decimal(buffSettings.minRating)}`,
+  guardedSwim: "une attraction sans surveillance à la fermeture du parc",
+  expressQueue: "un point bloquant dans la journée",
+  unitedTeam: "un renvoi",
+  fullBellies: `plus de ${buffSettings.maxHungryPercent} % de visiteurs partis affamés`,
+};
+
+export function describeStrength(effect: BuffEffect, strength: number): string {
+  const value = decimal(strength);
+  switch (effect) {
+    case "income":
+      return `+${value} % de recettes`;
+    case "visitors":
+      return `+${value} % de visiteurs`;
+    case "satisfaction":
+      return `+${value} de satisfaction`;
+    case "patience":
+      return `+${value} % de patience`;
+    case "wages":
+      return `−${value} % de salaires`;
+    case "tips":
+      return `+${value} % de pourboires`;
+  }
+}
+
+/** « 10 jours sans panne ». */
+export const describeBuffRule = (id: BuffId): string => `${count(buffOf(id).startDays, "jour")} ${buffRules[id]}`;
+export const describeBuffFault = (id: BuffId): string => buffFaults[id];
+
+export type BuffView = { name: string; effect: string; progress: string; ratio: number; active: boolean; hint: string };
+
+/** Tout ce qu'une ligne de la liste affiche : la série en cours, puis la force du buff une fois actif. */
+export function viewBuff(state: DeepReadonly<GameState>, id: BuffId | "modelPark"): BuffView {
+  if (id === "modelPark") {
+    const { activeBuffs, effect, strength } = MODEL_PARK;
+    const active = isModelPark(state);
+    const found = activeBuffsOf(state).length;
+    const text = describeStrength(effect, strength);
+    return {
+      name: buffNames[id],
+      effect: active ? text : `${activeBuffs} buffs actifs : ${text}`,
+      progress: active ? "actif" : `${found} sur ${activeBuffs}`,
+      ratio: Math.min(1, found / activeBuffs),
+      active,
+      hint: `${text} tant que ${activeBuffs} buffs sont actifs en même temps.`,
+    };
+  }
+  const { effect, startDays, start, perDay, max } = buffOf(id);
+  const days = state.buffs.days[id];
+  const strength = buffStrengthOf(state, id);
+  const active = strength > 0;
+  return {
+    name: buffNames[id],
+    effect: active ? describeStrength(effect, strength) : `${describeBuffRule(id)} : ${describeStrength(effect, start)}`,
+    progress: active ? (strength === max ? "maximum" : `max. ${decimal(max)}`) : `${Math.min(days, startDays)} sur ${startDays} j`,
+    ratio: active ? strength / max : Math.min(1, days / startDays),
+    active,
+    hint: `${describeBuffRule(id)} : ${describeStrength(effect, start)}, puis ${decimal(perDay)} de plus par jour, ${decimal(max)} au plus. Série en cours : ${count(days, "jour")}. Perdu si : ${buffFaults[id]}.`,
+  };
+}
+
+/** Une ligne par buff, pour la console. */
+export const listBuffs = (state: DeepReadonly<GameState>): string =>
+  [...BUFFS, "modelPark" as const]
+    .map((id) => {
+      const { name, effect, progress, active } = viewBuff(state, id);
+      return `${active ? "✓" : "·"} ${name} · ${effect} · ${progress}`;
+    })
+    .join("\n");
+
 /** Ce qui manque ou ce qui est de trop dans l'équipe, en une phrase. */
 export function describeAdvice({ reason, count: number }: StaffAdvice): string {
   const places = (unit: string) => count(number, unit);
@@ -636,6 +735,10 @@ export function describeEvent(event: GameEvent): string {
       return describeRewards([event]);
     case "achievementReached":
       return describeTiers([event]);
+    case "buffStarted":
+      return `Buff actif : ${buffNames[event.buff]}, ${event.buff === "modelPark" ? describeStrength(MODEL_PARK.effect, MODEL_PARK.strength) : describeStrength(buffOf(event.buff).effect, buffOf(event.buff).start)}.`;
+    case "buffLost":
+      return `Buff perdu : ${buffNames[event.buff]}.`;
     case "cameBack":
       return describeAbsence(event.report);
   }

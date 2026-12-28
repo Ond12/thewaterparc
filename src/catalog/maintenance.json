@@ -9,6 +9,7 @@
   "cleaningPerTick": 0.1,
   "nightCleaningPercent": 50,
   "wearPerUse": 1.2,
+  "safeWear": 15,
   "maxBreakdownPerTick": 0.0015,
   "breakdownPenalty": 8,
   "breakdownWeightTicks": 300,

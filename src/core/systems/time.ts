@@ -15,6 +15,7 @@ export function startDay(state: GameState, emit: Emit): boolean {
   clock.tick = 0;
   clock.phase = "open";
   state.today = { ...emptyDay(), staff: { ...state.staff } };
+  state.buffs.lostToday = [];
   emit({ type: "dayStarted", day: clock.day });
   return true;
 }

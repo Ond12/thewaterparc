@@ -2,6 +2,7 @@ import balance from "../../catalog/balance.json" with { type: "json" };
 import staffing from "../../catalog/staff.json" with { type: "json" };
 import settings from "../../catalog/visitors.json" with { type: "json" };
 import { runningAnimationOf } from "../animations.ts";
+import { buffEffectOf } from "../buffs.ts";
 import { isAttraction, NEEDS, prestigeOf, reliefOf, statsOf, useTicksOf, visitorsOf, type ModelId } from "../catalog.ts";
 import { effectsOf, parkEffectOf } from "../effects.ts";
 import { closureOf, placeOf } from "../places.ts";
@@ -35,6 +36,8 @@ export type Attendance = {
   animationFactor: number;
   /** Effet de la météo, moyenne de toutes les attractions. */
   weatherFactor: number;
+  /** Effet des buffs du parc : 1 sans buff. */
+  buffFactor: number;
   expected: number;
 };
 
@@ -90,8 +93,9 @@ export function attendanceOf(state: DeepReadonly<GameState>): Attendance {
   const reputationFactor = state.variables.reputation ? reputationFactorOf(rating) : 1;
   const animationFactor = 1 + (runningAnimationOf(state)?.visitorsPercent ?? 0) / 100;
   const weatherFactor = weatherFactorOf(state, attracted, base);
-  const expected = Math.round(base * reputationFactor * animationFactor * weatherFactor);
-  return { attracted, base, prestige, entryPriceCents, rating, reputationFactor, animationFactor, weatherFactor, expected };
+  const buffFactor = 1 + buffEffectOf(state, "visitors") / 100;
+  const expected = Math.round(base * reputationFactor * animationFactor * weatherFactor * buffFactor);
+  return { attracted, base, prestige, entryPriceCents, rating, reputationFactor, animationFactor, weatherFactor, buffFactor, expected };
 }
 
 export const entryPriceOf = (state: DeepReadonly<GameState>): number => attendanceOf(state).entryPriceCents;
@@ -132,7 +136,7 @@ function welcome(state: GameState): void {
   const rooms = state.buildings.filter(({ model }) => model === "changingRooms").filter((building) => !closureOf(building));
   const first = best(rooms, (room) => -waitAt(state, room, occupancy.get(room.id)));
   if (first) walkTo(state, visitor, first);
-  changeSatisfaction(state, visitor, runningAnimationOf(state)?.satisfaction ?? 0);
+  changeSatisfaction(state, visitor, (runningAnimationOf(state)?.satisfaction ?? 0) + buffEffectOf(state, "satisfaction"));
   state.visitors.push(visitor);
 }
 
@@ -224,12 +228,13 @@ function act(state: GameState, visitor: Visitor, occupancy: Map<number, Occupanc
       return;
     case "queueing": {
       const waited = tick - activity.since;
-      if (waited > settings.patienceTicks) {
+      const patience = 1 + buffEffectOf(state, "patience") / 100;
+      if (waited > settings.patienceTicks * patience) {
         const { model } = state.buildings.find(({ id }) => id === activity.building)!;
         const weatherPercent = weatherOf(currentWeatherOf(state)).queuePenaltyPercent;
         suffer(state, visitor, "queue", (settings.queuePenaltyPerTick * effectsOf(state, model).queuePenaltyPercent * weatherPercent) / 10_000);
       }
-      if (waited >= settings.giveUpTicks) {
+      if (waited >= settings.giveUpTicks * patience) {
         const place = placeOf(state, activity.building);
         place.gaveUp += 1;
         place.waitTicks += waited;
@@ -288,6 +293,7 @@ function rate(state: GameState, visitor: Visitor): number {
   const rating = 1 + Math.round(visitor.satisfaction / 25);
   state.today.departures += 1;
   state.today.ratingSum += rating;
+  if (visitor.needs.hunger >= settings.urgentNeed) state.today.hungry += 1;
   const complaint = mainComplaintOf(visitor.complaints);
   if (complaint && visitor.complaints[complaint] >= settings.minComplaintTicks) state.today.complaints[complaint] += 1;
   return rating;

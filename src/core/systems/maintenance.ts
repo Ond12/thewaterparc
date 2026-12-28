@@ -28,13 +28,13 @@ export function updateMaintenance(state: GameState, emit: Emit): void {
 
 function drawBreakdowns(state: GameState, emit: Emit): void {
   for (const building of state.buildings) {
-    if (building.repairTicks !== null || building.wear === 0 || !canBreakDown(state, building)) continue;
+    if (building.repairTicks !== null || building.wear <= settings.safeWear || !canBreakDown(state, building)) continue;
     if (nextRandom(state) < breakdownRiskOf(building.wear)) breakDown(state, building, emit);
   }
 }
 
-/** Risque de panne à chaque tour : très faible au début, il monte de plus en plus vite avec l'usure. */
-export const breakdownRiskOf = (wear: number): number => (wear / 100) ** 2 * settings.maxBreakdownPerTick;
+/** Risque de panne à chaque tour : aucun tant que l'attraction est bien entretenue, puis il monte de plus en plus vite avec l'usure. */
+export const breakdownRiskOf = (wear: number): number => (wear <= settings.safeWear ? 0 : (wear / 100) ** 2 * settings.maxBreakdownPerTick);
 
 export function breakDown(state: GameState, building: Building, emit: Emit): void {
   building.repairTicks = settings.repairTicks;

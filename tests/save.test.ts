@@ -22,7 +22,7 @@ const equipped = (state: DeepReadonly<GameState>) => ({
   staff: { lifeguard: 1, cleaner: 1, technician: 0 },
   buildings: state.buildings.map((building) => ({ ...building, cleanliness: 100, wear: 0 })),
   // Le bonus des succès n'existait pas encore.
-  today: { ...state.today, bonusCents: 0 },
+  today: { ...state.today, bonusCents: 0, bonusRest: 0, hungry: 0 },
 });
 
 function midDay() {
@@ -81,7 +81,7 @@ describe("sauvegarde", () => {
     const old =
       '{"version":1,"seed":1,"rng":1,"clock":{"day":2,"tick":64,"phase":"open","speed":4},"finance":{"cashCents":-50000,"entryPriceCents":2550}}';
     const { state } = GameSession.load(old);
-    expect(state).toMatchObject({ version: 25, goals: [], buildings: [], nextBuildingId: 1, visitors: [] });
+    expect(state).toMatchObject({ version: 26, goals: [], buildings: [], nextBuildingId: 1, visitors: [] });
     expect(state.clock.day).toBe(2);
     expect(state.finance).toEqual({ cashCents: 0 });
   });

@@ -1,5 +1,6 @@
 import type { AchievementId } from "./achievements.ts";
 import type { AnimationId } from "./animations.ts";
+import type { BuffId } from "./buffs.ts";
 import type { ModelId } from "./catalog.ts";
 import type { GoalId } from "./goals.ts";
 import type { Closure } from "./places.ts";
@@ -50,6 +51,7 @@ export type GameEvent =
   | { type: "weatherChanged"; kind: WeatherId; days: number }
   | { type: "goalReached"; goal: GoalId; rewardCents: number }
   | { type: "achievementReached"; achievement: AchievementId; tier: number }
+  | { type: "buffStarted" | "buffLost"; buff: BuffId | "modelPark" }
   | { type: "cameBack"; report: AwayReport };
 
 export type Emit = (event: GameEvent) => void;

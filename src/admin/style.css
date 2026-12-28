@@ -171,13 +171,20 @@ section { border-top: 2px solid var(--ink); padding-top: 4px; }
 .debuffs b::before { content: "▼ " / ""; }
 .debuffs .closed { border-color: var(--down); background: var(--down); color: var(--bg); }
 
-#goals-count, #wages, #animation-status { margin: 0; font-weight: 400; }
+#goals-count, #buffs-count, #wages, #animation-status { margin: 0; font-weight: 400; }
 #goals.pending { min-height: 141px; }
 #goals li { display: grid; grid-template-columns: minmax(0, 1fr) 3em 4em; height: 47px; align-content: center; }
 #goals li > :first-child, #goals span { grid-column: span 2; }
 #goals strong + strong { text-align: right; }
 #goals progress { height: 8px; border: 1px solid var(--soft); }
 #goals span { min-height: 1.3em; text-align: right; }
+
+#buffs li { display: grid; grid-template-columns: minmax(0, 1fr) 4em 5.2em; height: 41px; align-content: center; gap: 0 8px; }
+#buffs progress { height: 8px; border: 1px solid var(--soft); }
+#buffs .effect { grid-column: 1 / -1; }
+#buffs .progress { text-align: right; }
+#buffs .active strong, #buffs .active .effect { color: var(--up); }
+#buffs + .tests { margin-top: 6px; }
 
 #achievements-summary { font-size: 16px; font-weight: 700; }
 #panel-achievements { align-items: start; }

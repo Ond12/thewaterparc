@@ -13,11 +13,11 @@ import {
   TRAITS,
   type ModelId,
 } from "../core/catalog.ts";
-import { wagesOf } from "../core/costs.ts";
+import { currentWageOf, wagesOf } from "../core/costs.ts";
 import { debuffsOf } from "../core/debuffs.ts";
 import { latestReportOf } from "../core/places.ts";
 import { busyPercentOf, staffAdviceOf } from "../core/staffing.ts";
-import { JOBS, wageOf, type Job } from "../core/staff.ts";
+import { JOBS, type Job } from "../core/staff.ts";
 import { ANIMATIONS, CHARGE_TICKS, type AnimationId } from "../core/animations.ts";
 import { goalOf, pendingGoalsOf } from "../core/goals.ts";
 import { nextPurchaseOf } from "../core/next.ts";
@@ -59,6 +59,7 @@ import {
   formatSpeed,
   jobs,
   listAchievements,
+  listBuffs,
   models,
   needs,
   parseMoney,
@@ -99,6 +100,7 @@ const HELP = `Commandes :
   salir <n°>        rendre un élément trop sale (test)
   objectifs         voir les objectifs à atteindre et leur récompense
   succes            voir les succès et leurs paliers
+  buffs [jours]     voir les buffs, ou ajouter des jours à leurs séries (test)
   absence <heures>  simuler une absence, jeu fermé (test)
   visiteurs         voir qui est dans le parc
   variables         voir les variables des visiteurs (test)
@@ -199,6 +201,8 @@ export class TestConsole {
       case "succes":
       case "succès":
         return `${summarizeAchievements(this.#session.state)}\n${listAchievements(this.#session.state)}`;
+      case "buffs":
+        return arg === "" ? listBuffs(this.#session.state) : this.#report(this.#session.admin({ type: "addBuffDays", days: Number(arg) }));
       case "absence": {
         const hours = Number(arg.replace(",", "."));
         if (arg === "" || !(hours >= 0 && hours <= MAX_AWAY_HOURS)) return `Indiquez une durée de 0 à ${MAX_AWAY_HOURS} heures.`;
@@ -309,7 +313,7 @@ export class TestConsole {
       ...JOBS.map((job) =>
         [
           `${jobs[job].many} : ${state.staff[job]}`,
-          `${formatMoney(wageOf(job, entryPriceOf(state)))} par jour chacun`,
+          `${formatMoney(currentWageOf(state, job))} par jour chacun`,
           describeWork(busyPercentOf(state, job)),
           ...advice.filter((item) => item.job === job).map(describeAdvice),
         ]

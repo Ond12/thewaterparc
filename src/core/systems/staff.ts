@@ -1,4 +1,5 @@
 import type { Emit } from "../events.ts";
+import { breakStreak } from "./buffs.ts";
 import { MAX_PER_JOB, type Job } from "../staff.ts";
 import type { GameState } from "../state.ts";
 
@@ -15,5 +16,6 @@ export function fire(state: GameState, job: Job, emit: Emit): boolean {
   if (state.staff[job] === 0) return false;
   state.staff[job] -= 1;
   emit({ type: "fired", job, count: state.staff[job] });
+  breakStreak(state, "unitedTeam", emit);
   return true;
 }

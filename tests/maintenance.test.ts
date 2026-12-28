@@ -35,8 +35,10 @@ describe("propreté", () => {
   it("baisse avec les visites, et un agent la remonte", () => {
     const [alone, helped] = [park(["sportsPool"]), park(["sportsPool"], { cleaner: 1 })];
     for (const session of [alone, helped]) {
-      session.dispatch({ type: "startDay" });
-      session.admin({ type: "finishDay" });
+      for (let day = 0; day < 3; day++) {
+        session.dispatch({ type: "startDay" });
+        session.admin({ type: "finishDay" });
+      }
     }
     expect(item(alone).cleanliness).toBeLessThan(85);
     expect(item(helped).cleanliness).toBeGreaterThan(item(alone).cleanliness);

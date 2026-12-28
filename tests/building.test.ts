@@ -64,8 +64,8 @@ describe("achat", () => {
 
   it("garde un premier prix bas pour les vestiaires et le petit bassin, mais pas pour leurs améliorations", () => {
     expect([priceOf("changingRooms"), priceOf("smallPool")]).toEqual([5_400, 20_400]);
-    expect([upgradePriceOf("changingRooms", 0), upgradePriceOf("smallPool", 0)]).toEqual([7_200, 27_200]);
-    expect(resaleValueOf("smallPool", 1)).toBe((20_400 + 27_200) / 2);
+    expect([upgradePriceOf("changingRooms", 0), upgradePriceOf("smallPool", 0)]).toEqual([10_800, 40_800]);
+    expect(resaleValueOf("smallPool", 1)).toBe((20_400 + 40_800) / 2);
   });
 
   it("range les attractions de la moins chère à la plus chère à améliorer, chacune à un prix différent", () => {
@@ -75,7 +75,7 @@ describe("achat", () => {
 });
 
 describe("amélioration", () => {
-  it("coûte 40 %, 60 % puis 80 % du prix de référence, puis 35 % de plus au niveau 4 et 50 % de plus à partir du niveau 5", () => {
+  it("coûte 60 %, 90 % puis 120 % du prix de référence, puis 35 % de plus au niveau 4 et 50 % de plus à partir du niveau 5", () => {
     const { session, build, upgrade } = start();
     session.admin({ type: "setCash", cents: 100_000_000 });
     build("straightSlide");
@@ -84,18 +84,18 @@ describe("amélioration", () => {
       upgrade(1);
       return before - session.state.finance.cashCents;
     });
-    expect(costs).toEqual([99_600, 149_400, 199_200, 268_900, 403_400, 605_100]);
+    expect(costs).toEqual([149_400, 224_100, 298_800, 403_400, 605_100, 907_600]);
     expect(session.state.buildings[0]?.level).toBe(6);
     expect(GameSession.load(session.save()).state.buildings[0]?.level).toBe(6);
   });
 
   it("coûte 15 % de plus à chaque niveau pour le snack, les toilettes et les vestiaires, sans toucher à leur premier prix", () => {
     const prices = (model: ModelId) => [0, 1, 2, 3, 4, 9].map((level) => upgradePriceOf(model, level));
-    expect(prices("snackBar")).toEqual([7_200, 8_280, 9_520, 11_000, 12_600, 25_300]);
+    expect(prices("snackBar")).toEqual([10_800, 12_400, 14_300, 16_400, 18_900, 38_000]);
     expect(prices("changingRooms")).toEqual(prices("snackBar"));
-    expect(prices("toilets")).toEqual([3_600, 4_140, 4_760, 5_480, 6_300, 12_700]);
+    expect(prices("toilets")).toEqual([5_400, 6_210, 7_140, 8_210, 9_440, 19_000]);
     expect([priceOf("snackBar"), priceOf("toilets"), priceOf("changingRooms")]).toEqual([10_800, 5_400, 5_400]);
-    expect(prices("deckchairs")).toEqual([1_200, 1_800, 2_400, 3_240, 4_860, 36_900]);
+    expect(prices("deckchairs")).toEqual([1_800, 2_700, 3_600, 4_860, 7_290, 55_400]);
   });
 
   it("continue après le niveau 3 : chaque élément gagne des places du même pas", () => {
@@ -151,7 +151,7 @@ describe("vente", () => {
     upgrade(1);
     const before = cash();
     expect(sell(1)).toEqual({ ok: true });
-    expect(cash() - before).toBe(124_500);
+    expect(cash() - before).toBe(149_400);
     expect(session.state.buildings).toEqual([]);
     expect(sell(1)).toEqual({ ok: false, reason: "unknownBuilding" });
   });

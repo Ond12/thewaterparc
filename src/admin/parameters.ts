@@ -170,7 +170,7 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
         `${dailyCostPercent} %`,
         `${visitorsPercent} %`,
       ]),
-      `100 % = prix d'une installation de niveau 1, achat et première amélioration compris. Exception : l'achat coûte ${formatMoney(priceOf("changingRooms"))} pour les vestiaires et ${formatMoney(priceOf("smallPool"))} pour le petit bassin, pour un début plus facile. La vente rend ${balance.resalePercent} % de tout ce qui a été dépensé pour l'élément.`,
+      `100 % = prix de référence de l'élément. Exception : l'achat coûte ${formatMoney(priceOf("changingRooms"))} pour les vestiaires et ${formatMoney(priceOf("smallPool"))} pour le petit bassin, pour un début plus facile. La vente rend ${balance.resalePercent} % de tout ce qui a été dépensé pour l'élément.`,
     ),
     table(
       `Après le niveau ${TOP_LEVEL}, sans limite`,

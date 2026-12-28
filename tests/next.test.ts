@@ -35,13 +35,14 @@ it("conseille ensuite une attraction, puis chaque service manquant", () => {
 });
 
 it("vise enfin l'attraction ou l'amélioration d'attraction la moins chère, avec le temps restant", () => {
+  const pools = rich(...SERVICES, "paddlingPool", "smallPool");
+  expect(nextPurchaseOf(pools.state)).toMatchObject({ model: "paddlingPool", building: 5, level: 1, missingCents: 0, days: 0 });
   const session = rich(...SERVICES, "paddlingPool");
-  expect(nextPurchaseOf(session.state)).toMatchObject({ model: "paddlingPool", building: 5, level: 1, missingCents: 0, days: 0 });
   for (let level = 1; level <= 5; level++) session.dispatch({ type: "upgrade", building: 5 });
   session.admin({ type: "setCash", cents: 10_000 });
   const next = nextPurchaseOf(session.state)!;
   // Les améliorations de services, moins chères, n'attirent personne.
-  expect(next).toMatchObject({ model: "smallPool", building: null, level: 0, priceCents: 20_400, missingCents: 10_400, affordable: 4 });
+  expect(next).toMatchObject({ model: "smallPool", building: null, level: 0, priceCents: 20_400, missingCents: 10_400, affordable: 2 });
   expect(next.days).toBeCloseTo(10_400 / forecastOf(session.state).gainCents);
 });
 

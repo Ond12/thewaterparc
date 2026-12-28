@@ -123,7 +123,7 @@ describe("sauvegarde", () => {
     ]);
     // Les deux toboggans en trop sont remboursés en entier : 1 494 € puis 1 494 € + 996 €.
     const rewards = rewardsOf(loaded.goals.filter((id) => !state.goals.includes(id)));
-    expect(loaded.finance.cashCents - state.finance.cashCents - rewards).toBe(149_400 * 2 + 99_600);
+    expect(loaded.finance.cashCents - state.finance.cashCents - rewards).toBe(149_400 * 3);
     expect(loaded.visitors.map(({ activity }) => activity.kind)).toEqual(["idle", "walking"]);
   });
 

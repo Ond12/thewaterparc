@@ -56,7 +56,6 @@ export class Rain {
   readonly #scene: Phaser.Scene;
   readonly #view: Viewpoint;
   readonly #depths: Depths;
-  readonly #still: boolean;
   readonly #puddles: Phaser.GameObjects.Image[] = [];
   readonly #splashes: Phaser.GameObjects.Graphics;
   #drops: Drop[] = [];
@@ -65,12 +64,10 @@ export class Rain {
   #strength = 0;
   #wet = 0;
 
-  /** `still` : sans gouttes en mouvement, pour qui préfère moins d'animations. */
-  constructor(scene: Phaser.Scene, view: Viewpoint, depths: Depths, still: boolean) {
+  constructor(scene: Phaser.Scene, view: Viewpoint, depths: Depths) {
     this.#scene = scene;
     this.#view = view;
     this.#depths = depths;
-    this.#still = still;
     scene.textures.addCanvas("rain-near", streak(true));
     scene.textures.addCanvas("rain-far", streak(false));
     for (let kind = 0; kind < PUDDLES.kinds; kind++) scene.textures.addCanvas(`puddle-${kind}`, puddle(kind));
@@ -88,7 +85,7 @@ export class Rain {
     this.#strength = toward(this.#strength, 1.2, 0.8);
     this.#wet = toward(this.#wet, 4, 9);
     for (const image of this.#puddles) image.setVisible(this.#wet > 0).setAlpha(this.#wet);
-    if (!this.#still) this.#fall(seconds);
+    this.#fall(seconds);
   }
 
   #fall(seconds: number): void {

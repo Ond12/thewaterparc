@@ -45,7 +45,7 @@ const LIGHTS = { sun: [255, 240, 200, 0], clouds: [40, 60, 90, 0.14], heatwave: 
 /** Le billet : durée de sa descente, puis temps entre deux sauts. */
 const FLUTTER_SECONDS = 0.9;
 const HOP_SECONDS = 1.5;
-/** Place de chaque éclat autour du billet, en pixels CSS. */
+/** Place de chaque éclat autour du billet, en pixels de dessin. */
 const TWINKLES = [[-30, -8], [22, -16], [32, 6], [-10, 12]];
 /** Couleur du contour au sol d'un lieu fermé. */
 const ALERT_COLORS = { broken: 0xff3b30, dirty: 0xffc929 };
@@ -89,7 +89,7 @@ export class ParkScene extends Phaser.Scene {
   /** Secondes de feu d'artifice ou d'étincelles encore à jouer, et avant la prochaine gerbe. */
   #party: { kind: "show" | "cleanup"; left: number; wait: number } | null = null;
   /** Le pourboire posé au sol : sa place, et son âge en secondes. */
-  #tip: { x: number; y: number; age: number; /** Hauteur au-dessus du sol, en pixels CSS. */ lift: number } | null = null;
+  #tip: { x: number; y: number; age: number; /** Hauteur au-dessus du sol, en pixels de dessin. */ lift: number } | null = null;
   /** Pied de chaque arbre, en pixels de dessin. */
   readonly #trees: (readonly [number, number])[] = [];
   #tipImage!: Phaser.GameObjects.Image;
@@ -103,7 +103,6 @@ export class ParkScene extends Phaser.Scene {
   #pickedUp: number | null = null;
   /** Ce point de l'écran, en pixels CSS, montre-t-il le parc et non un menu ? À donner avant de lancer le jeu. */
   isFree: (x: number, y: number) => boolean = () => true;
-  readonly #calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   constructor(view: Viewpoint, read: () => DeepReadonly<GameState>, onFrame: (elapsedMs: number) => void) {
     super("park");
@@ -128,7 +127,7 @@ export class ParkScene extends Phaser.Scene {
       this.#icons.set(model, this.add.image(cx, cy, "icons", "buy").setOrigin(0.5, 1).setDepth(ICONS_DEPTH).setVisible(false));
     }
     this.#light = this.add.rectangle(0, 0, 9_000, 9_000, 0).setDepth(SKY_DEPTH + 1).setAlpha(0);
-    this.#rain = new Rain(this, this.#view, { puddles: GROUND + 50, drops: SKY_DEPTH + 2 }, this.#calm);
+    this.#rain = new Rain(this, this.#view, { puddles: GROUND + 50, drops: SKY_DEPTH + 2 });
     this.#tipGlow = this.add.graphics().setDepth(ICONS_DEPTH + 2);
     this.#tipImage = this.add.image(0, 0, "icons", "tip").setDepth(ICONS_DEPTH + 3).setVisible(false);
     this.#twinkles = TWINKLES.map(() => this.add.image(0, 0, "icons", "twinkle").setDepth(ICONS_DEPTH + 4).setVisible(false));
@@ -238,7 +237,7 @@ export class ParkScene extends Phaser.Scene {
   #drawIcons({ buildings, finance }: DeepReadonly<GameState>, time: number): void {
     const { zoom, ratio } = this.#view;
     const pixel = ratio / zoom;
-    const wave = this.#calm ? 1 : (Math.sin(time / 260) + 1) / 2;
+    const wave = (Math.sin(time / 260) + 1) / 2;
     this.#alerts.clear();
     for (const model of PLACES) {
       const image = this.#icons.get(model)!;
@@ -261,7 +260,8 @@ export class ParkScene extends Phaser.Scene {
     const middle = this.#view.toWorld(width / ratio / 2, height / ratio / 2);
     const clear = ([wx, wy]: readonly [number, number]) => {
       const [cx, cy] = [((wx - corner[0]) * zoom) / ratio, ((wy - corner[1]) * zoom) / ratio];
-      return [[0, 0], [-40, 0], [40, 0], [0, -60], [0, 24]].every(([dx = 0, dy = 0]) => this.isFree(cx + dx, cy + dy));
+      const size = Math.min(2, zoom / ratio);
+      return [[0, 0], [-40, 0], [40, 0], [0, -60], [0, 24]].every(([dx = 0, dy = 0]) => this.isFree(cx + dx * size, cy + dy * size));
     };
     const far = ([x, y]: readonly [number, number]) => Math.hypot(x - middle[0], y - middle[1]);
     const walkers = this.crowd.people.filter(({ doing, visible }) => visible && doing.kind === "walk").map(({ x, y }) => project(x, y) as [number, number]).filter(clear);
@@ -273,9 +273,10 @@ export class ParkScene extends Phaser.Scene {
     return tiles.sort((a, b) => far(a) - far(b))[0] ?? null;
   }
 
+  /** Le billet fait partie du décor : il grandit et rétrécit avec le parc. Seul le montant garde une taille minimum. */
   #drawTip({ tips }: DeepReadonly<GameState>, time: number, seconds: number): void {
     const { zoom, ratio } = this.#view;
-    const pixel = ratio / zoom;
+    const letters = Math.max(1 / ratio, 0.7 / zoom);
     const snap = (value: number) => Math.round(value * zoom) / zoom;
     this.#tipGlow.clear();
     for (const star of this.#twinkles) star.setVisible(false);
@@ -283,7 +284,7 @@ export class ParkScene extends Phaser.Scene {
       this.#pickedUp += seconds;
       const gone = this.#pickedUp / 1.1;
       this.#tipImage.setVisible(false);
-      this.#tipText.setPosition(snap(this.#tip.x), snap(this.#tip.y - (30 + 46 * gone) * pixel)).setAlpha(Math.min(1, 2 - 2 * gone)).setScale(1 / zoom);
+      this.#tipText.setPosition(snap(this.#tip.x), snap(this.#tip.y - (30 + 46 * gone))).setAlpha(Math.min(1, 2 - 2 * gone)).setScale(letters);
       if (gone < 1) return;
       this.#pickedUp = this.#tip = null;
     }
@@ -300,10 +301,10 @@ export class ParkScene extends Phaser.Scene {
     const tip = this.#tip;
     tip.age += seconds;
     const last = offered.ticksLeft < TICKS_PER_DAY;
-    const alpha = last && !this.#calm ? 0.7 + 0.3 * Math.sin(time / 200) : 1;
+    const alpha = last ? 0.7 + 0.3 * Math.sin(time / 200) : 1;
     // Il descend en se balançant, comme une feuille, puis saute sur place à intervalles réguliers.
-    const fall = this.#calm ? 1 : Math.min(1, tip.age / FLUTTER_SECONDS);
-    const landed = this.#calm ? 0 : Math.max(0, tip.age - FLUTTER_SECONDS) / HOP_SECONDS;
+    const fall = Math.min(1, tip.age / FLUTTER_SECONDS);
+    const landed = Math.max(0, tip.age - FLUTTER_SECONDS) / HOP_SECONDS;
     const beat = landed % 1;
     const jump = Math.min(1, beat / 0.4);
     const hop = 4 * jump * (1 - jump);
@@ -312,30 +313,30 @@ export class ParkScene extends Phaser.Scene {
     const lift = (1 - fall) * 90 + hop * 20;
     tip.lift = lift;
     const sway = Math.sin(fall * Math.PI * 3) * (1 - fall) * 26;
-    this.#tipGlow.fillStyle(0x23304a, 0.35 * fall * (1 - 0.5 * hop)).fillEllipse(tip.x, tip.y + 4 * pixel, (58 - 14 * hop) * pixel, (28 - 7 * hop) * pixel);
+    this.#tipGlow.fillStyle(0x23304a, 0.35 * fall * (1 - 0.5 * hop)).fillEllipse(tip.x, tip.y + 4, 58 - 14 * hop, 28 - 7 * hop);
     if (fall === 1) {
       // Une onde dorée part à chaque atterrissage.
-      const spread = this.#calm ? 0.4 : (beat + 0.6) % 1;
-      this.#tipGlow.fillStyle(0xffe58a, 0.3 * (1 - spread)).fillEllipse(tip.x, tip.y, (60 + 70 * spread) * pixel, (30 + 35 * spread) * pixel);
-      this.#tipGlow.lineStyle((5 - 3 * spread) * pixel, 0xffc929, 1 - spread).strokeEllipse(tip.x, tip.y, (60 + 70 * spread) * pixel, (30 + 35 * spread) * pixel);
+      const spread = (beat + 0.6) % 1;
+      this.#tipGlow.fillStyle(0xffe58a, 0.3 * (1 - spread)).fillEllipse(tip.x, tip.y, 60 + 70 * spread, 30 + 35 * spread);
+      this.#tipGlow.lineStyle(5 - 3 * spread, 0xffc929, 1 - spread).strokeEllipse(tip.x, tip.y, 60 + 70 * spread, 30 + 35 * spread);
     }
-    const y = tip.y - lift * pixel;
-    this.#tipImage.setPosition(snap(tip.x + sway * pixel), snap(y)).setScale(ICON_SCALE * pixel * (1 + 0.14 * squash), ICON_SCALE * pixel * (1 - 0.2 * squash + 0.08 * hop)).setAlpha(alpha);
-    this.#tipText.setPosition(snap(tip.x), snap(tip.y - (26 + lift * 0.8) * pixel)).setScale((1 + 0.12 * hop) / zoom).setAlpha(fall);
+    const y = tip.y - lift;
+    this.#tipImage.setPosition(snap(tip.x + sway), snap(y)).setScale(ICON_SCALE * (1 + 0.14 * squash), ICON_SCALE * (1 - 0.2 * squash + 0.08 * hop)).setAlpha(alpha);
+    this.#tipText.setPosition(snap(tip.x), snap(tip.y - (26 + lift * 0.8))).setScale((1 + 0.12 * hop) * letters).setAlpha(fall);
     this.#twinkles.forEach((star, i) => {
       // Chaque éclat grandit et disparaît à son tour, autour du billet.
       const turn = time / 1_400 + i / this.#twinkles.length;
       const [dx = 0, dy = 0] = TWINKLES[i]!;
       const shine = Math.max(0, Math.sin((turn % 1) * Math.PI * 2));
-      star.setVisible(fall === 1).setPosition(snap(tip.x + dx * pixel), snap(y + dy * pixel)).setScale(ICON_SCALE * pixel * shine);
+      star.setVisible(fall === 1).setPosition(snap(tip.x + dx), snap(y + dy)).setScale(ICON_SCALE * shine);
     });
   }
 
-  /** Le doigt touche-t-il le billet ? La zone est plus large que le dessin. */
+  /** Le doigt touche-t-il le billet ? De loin, la zone reste assez large pour un doigt. */
   touchesTip(wx: number, wy: number): boolean {
     if (!this.#tip || this.#pickedUp !== null) return false;
-    const pixel = this.#view.ratio / this.#view.zoom;
-    return Math.abs(wx - this.#tip.x) <= 40 * pixel && wy <= this.#tip.y + 22 * pixel && wy >= this.#tip.y - (50 + this.#tip.lift) * pixel;
+    const size = Math.max(1, (0.65 * this.#view.ratio) / this.#view.zoom);
+    return Math.abs(wx - this.#tip.x) <= 40 * size && wy <= this.#tip.y + 22 * size && wy >= this.#tip.y - (50 + this.#tip.lift) * size;
   }
 
   pickUpTip(): void {
@@ -394,7 +395,6 @@ export class ParkScene extends Phaser.Scene {
   }
 
   #burst(x: number, y: number, count: number): void {
-    if (this.#calm) return;
     this.#sparks[Math.floor(Math.random() * this.#sparks.length)]!.explode(count, x, y);
   }
 
@@ -420,7 +420,7 @@ export class ParkScene extends Phaser.Scene {
       for (const part of this.#blimp) part.image.setVisible(this.#flight !== null).setPosition(Math.round(x) + part.x, Math.round(y) + part.y + sway);
     }
     const party = this.#party;
-    const dark = party?.kind === "show" && !this.#calm ? 0.5 : 0;
+    const dark = party?.kind === "show" ? 0.5 : 0;
     this.#dusk.setAlpha(this.#dusk.alpha + (dark - this.#dusk.alpha) * (1 - Math.exp(-seconds * 3)));
     if (!party) return;
     party.left -= seconds;
@@ -437,7 +437,7 @@ export class ParkScene extends Phaser.Scene {
         if (!model) return;
         const { x, y, w, d } = LOTS[model];
         const [px, py] = project(x + Math.random() * w, y + Math.random() * d, 0.4);
-        if (!this.#calm) this.#sparks.at(-1)!.explode(7, px, py);
+        this.#sparks.at(-1)!.explode(7, px, py);
       }
     }
   }

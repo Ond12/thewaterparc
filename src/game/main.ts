@@ -405,3 +405,6 @@ loadPictures().then(
   },
   () => setText("loading", "Les dessins du parc n'ont pas pu s'ouvrir. Rechargez la page."),
 );
+
+// Le code de la console n'entre pas dans la version normale du jeu.
+if (__CHEATS__) import("./cheats.ts").then(({ prepareCheats }) => prepareCheats(() => session, store, () => menu.close()));

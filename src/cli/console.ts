@@ -113,7 +113,7 @@ const HELP = `Commandes :
   variables         voir les variables des visiteurs (test)
   activer <nom>     remettre une variable, par exemple : activer faim
   desactiver <nom>  couper une variable
-  argent <euros>    fixer la trésorerie (test)
+  argent <euros>    fixer la trésorerie, ou en ajouter avec un + : argent +500 (test)
   sauver <nom>      enregistrer la partie dans un fichier
   charger <nom>     reprendre une partie
   nouveau [graine]  recommencer une partie
@@ -127,15 +127,29 @@ export class TestConsole {
   #session: GameSession;
   #log: string[] = [];
   readonly #files: Files;
+  /** Entre deux commandes, une partie branchée continue sans rien noter ici. */
+  #running = false;
 
   constructor(files: Files, seed = 1) {
     this.#files = files;
     this.#session = this.#listen(GameSession.create(seed));
   }
 
+  /** Branche la console sur une partie déjà ouverte. Sans fichiers : l'affichage qui l'utilise a sa propre sauvegarde. */
+  static attach(session: GameSession): TestConsole {
+    const noFiles = () => {
+      throw new Error("Pas de fichiers ici.");
+    };
+    const game = new TestConsole({ read: noFiles, write: noFiles });
+    game.#session = game.#listen(session);
+    return game;
+  }
+
   run(line: string): string {
     const [name = "", ...rest] = line.trim().split(/\s+/);
+    this.#running = true;
     const answer = this.#execute(name.toLowerCase(), rest.join(" "));
+    this.#running = false;
     const lines = [...this.#log, answer];
     this.#log = [];
     return lines.filter(Boolean).join("\n");
@@ -246,8 +260,11 @@ export class TestConsole {
         if (!report) return "Pas encore de chiffres : lancez une journée.";
         return [summarizePlace(report), ...placeRows.map(({ label, value }) => `${label} : ${value(report)}`)].join("\n");
       }
-      case "argent":
-        return this.#report(this.#session.admin({ type: "setCash", cents: parseMoney(arg) ?? NaN }));
+      case "argent": {
+        const added = arg.startsWith("+");
+        const cents = parseMoney(added ? arg.slice(1) : arg) ?? NaN;
+        return this.#report(this.#session.admin({ type: "setCash", cents: cents + (added ? this.#session.state.finance.cashCents : 0) }));
+      }
       case "sauver":
         return this.#save(arg);
       case "charger":
@@ -260,7 +277,9 @@ export class TestConsole {
   }
 
   #listen(session: GameSession): GameSession {
-    session.on((event) => this.#log.push(describeEvent(event)));
+    session.on((event) => {
+      if (this.#running) this.#log.push(describeEvent(event));
+    });
     return session;
   }
 

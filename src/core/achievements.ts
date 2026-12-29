@@ -13,7 +13,7 @@ export type AchievementGroup = (typeof ACHIEVEMENT_GROUPS)[number];
 
 /** Les meilleurs chiffres et les totaux de la partie, pour les succès. Ils ne servent à aucun autre calcul. */
 export type Records = {
-  /** Totaux, absences comprises pour les visiteurs et l'argent. L'argent gagné : résultats des jours et pourboires. */
+  /** Totaux, absences comprises pour les visiteurs et l'argent. L'argent gagné : résultats des jours, pourboires et accueils. */
   visitors: number;
   earnedCents: number;
   tips: number;

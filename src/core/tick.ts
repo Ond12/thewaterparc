@@ -8,6 +8,7 @@ import { updateAnimations } from "./systems/animations.ts";
 import { updateAttractions } from "./systems/attractions.ts";
 import { payDailyCosts } from "./systems/finance.ts";
 import { countBuffDays, watchFaults } from "./systems/buffs.ts";
+import { updateGreeting } from "./systems/greeting.ts";
 import { updateGoals } from "./systems/goals.ts";
 import { updateMaintenance } from "./systems/maintenance.ts";
 import { updateTips } from "./systems/tips.ts";
@@ -24,6 +25,7 @@ export function runTick(state: GameState, emit: Emit): void {
   const ratings = updateVisitors(state);
   updateTips(state, ratings, emit);
   updateAnimations(state, emit);
+  updateGreeting(state);
   if (isClosingTime(state)) endDay(state, emit);
   updateGoals(state, emit);
 }

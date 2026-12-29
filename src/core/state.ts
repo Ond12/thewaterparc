@@ -1,5 +1,6 @@
 import animationSettings from "../catalog/animations.json" with { type: "json" };
 import balance from "../catalog/balance.json" with { type: "json" };
+import greetingSettings from "../catalog/greeting.json" with { type: "json" };
 import { newRecords, type AchievementId, type Records } from "./achievements.ts";
 import type { AnimationId } from "./animations.ts";
 import { newBuffs, type BuffId } from "./buffs.ts";
@@ -10,7 +11,7 @@ import { noStaff, type Staff } from "./staff.ts";
 import { newTraining, type Training } from "./training.ts";
 import { newWeather, type WeatherState } from "./weather.ts";
 
-export const SAVE_VERSION = 27;
+export const SAVE_VERSION = 28;
 /** Durée réelle d'un tour à la vitesse normale : une journée dure 5,6 secondes. */
 export const TICK_MS = 3.125;
 export const TICKS_PER_DAY = balance.ticksPerDay;
@@ -198,6 +199,13 @@ export const newAnimations = (): GameState["animations"] => ({
 /** Pourboires et coup de main, disponibles tout de suite. */
 export const newActions = (): Pick<GameState, "tips" | "help"> => ({ tips: { waitTicks: 0, offered: null }, help: { waitTicks: 0 } });
 
+/** La file de l'entrée est déjà là au début. */
+export const newGreeting = (): GameState["greeting"] => ({
+  waiting: greetingSettings.startWaiting,
+  nextTicks: Math.round(TICKS_PER_DAY / greetingSettings.arrivalsPerDay),
+  streak: 0,
+});
+
 /** Toutes les données d'une partie. Uniquement des données simples : ce bloc est sauvegardé tel quel. */
 export type GameState = {
   version: number;
@@ -252,6 +260,14 @@ export type GameState = {
   };
   /** Temps d'ouverture avant le prochain coup de main du joueur. */
   help: { waitTicks: number };
+  /** L'accueil à l'entrée : chaque clic du joueur fait entrer une personne de la file. */
+  greeting: {
+    waiting: number;
+    /** Temps d'ouverture avant la prochaine arrivée dans la file. */
+    nextTicks: number;
+    /** Accueils depuis la dernière famille. */
+    streak: number;
+  };
   weather: WeatherState;
   training: Training;
   variables: Record<Variable, boolean>;
@@ -283,6 +299,7 @@ export function createState(seed: number): GameState {
     buffs: newBuffs(),
     animations: newAnimations(),
     ...newActions(),
+    greeting: newGreeting(),
     weather: newWeather(seed),
     training: newTraining(),
     variables: allVariablesOn(),

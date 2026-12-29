@@ -123,6 +123,7 @@ export const refusals: Record<RefusalReason, string> = {
   animationNotReady: "La jauge des animations n'est pas encore pleine.",
   noAttraction: "Il faut une attraction pour lancer une animation.",
   noTip: "Il n'y a pas de pourboire à attraper.",
+  nobodyWaiting: "Plus personne à accueillir : la file de l'entrée se reforme.",
   tipAlreadyThere: "Un pourboire attend déjà.",
   nothingToFix: "Rien à nettoyer ni à réparer ici.",
   unknownWeather: "Ce temps n'existe pas : tapez « meteo » pour voir la liste.",
@@ -818,6 +819,8 @@ export function describeEvent(event: GameEvent): string {
       return `Pourboire attrapé : +${formatMoneyShort(event.cents)}.`;
     case "tipLost":
       return "Le pourboire a disparu.";
+    case "greeted":
+      return `${event.family ? "Une famille accueillie" : "Un visiteur accueilli"} : +${formatMoneyShort(event.cents)}.`;
     case "weatherChanged":
       return `Météo : ${weathers[event.kind]} pour ${count(event.days, "jour")}, ${describeWeather(event.kind)}.`;
     case "goalReached":

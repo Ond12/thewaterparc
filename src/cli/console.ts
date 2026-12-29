@@ -19,6 +19,7 @@ import { latestReportOf } from "../core/places.ts";
 import { busyPercentOf, staffAdviceOf } from "../core/staffing.ts";
 import { JOBS, type Job } from "../core/staff.ts";
 import { ANIMATIONS, CHARGE_TICKS, type AnimationId } from "../core/animations.ts";
+import { MAX_WAITING } from "../core/greeting.ts";
 import { goalOf, pendingGoalsOf } from "../core/goals.ts";
 import { nextPurchaseOf } from "../core/next.ts";
 import type { Result } from "../core/commands.ts";
@@ -95,6 +96,7 @@ const HELP = `Commandes :
   animations        voir les animations et leur jauge
   animer <nom>      lancer une animation, par exemple : animer publicité
   attraper          prendre le pourboire laissé par un visiteur
+  accueillir [n]    faire entrer des personnes de la file de l'entrée
   aider <n°>        nettoyer ou réparer un élément soi-même
   meteo [temps]     voir la météo et la prévision, ou la changer (test) : meteo pluie
   recharger         remplir la jauge des animations (test)
@@ -207,6 +209,15 @@ export class TestConsole {
       }
       case "attraper":
         return this.#report(this.#session.dispatch({ type: "catchTip" }));
+      case "accueillir": {
+        const count = arg === "" ? 1 : Number(arg);
+        if (!Number.isInteger(count) || count < 1) return "Indiquez un nombre de personnes, par exemple : accueillir 10.";
+        for (let i = 0; i < Math.min(count, MAX_WAITING); i++) {
+          const result = this.#session.dispatch({ type: "greet" });
+          if (!result.ok) return i === 0 ? refusals[result.reason] : this.#status();
+        }
+        return this.#status();
+      }
       case "aider":
         return this.#report(this.#session.dispatch({ type: "help", building: Number(arg) }));
       case "recharger":

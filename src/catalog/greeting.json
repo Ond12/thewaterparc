@@ -1,0 +1,9 @@
+{
+  "startWaiting": 60,
+  "maxWaiting": 60,
+  "arrivalsPerDay": 24,
+  "incomePercent": 0.3,
+  "minCents": 5,
+  "familyEvery": 20,
+  "familyFactor": 10
+}

@@ -5,6 +5,7 @@ import buffSettings from "../catalog/buffs.json" with { type: "json" };
 import balance from "../catalog/balance.json" with { type: "json" };
 import maintenance from "../catalog/maintenance.json" with { type: "json" };
 import staffing from "../catalog/staff.json" with { type: "json" };
+import greetingSettings from "../catalog/greeting.json" with { type: "json" };
 import tipSettings from "../catalog/tips.json" with { type: "json" };
 import settings from "../catalog/visitors.json" with { type: "json" };
 import attractions from "../catalog/attractions.json" with { type: "json" };
@@ -346,6 +347,16 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
         ["Reste à attraper pendant", `${number(tipSettings.staysDays)} jour d'ouverture`],
       ],
       "Cet argent ne compte pas dans les recettes du jour.",
+    ),
+    table(
+      "Accueil à l'entrée",
+      [],
+      [
+        ["Un accueil", `${number(greetingSettings.incomePercent)} % des recettes d'une journée ordinaire, au moins ${formatMoney(greetingSettings.minCents)}`],
+        ["Une famille", `un accueil sur ${greetingSettings.familyEvery}, payé ${greetingSettings.familyFactor} fois plus`],
+        ["File de l'entrée", `${greetingSettings.maxWaiting} personnes au plus, ${greetingSettings.arrivalsPerDay} de plus par jour d'ouverture`],
+      ],
+      "Un clic par personne. Cet argent ne compte pas dans les recettes du jour, et ces personnes ne s'ajoutent pas à la foule du parc.",
     ),
     table(
       "Coup de main du joueur",

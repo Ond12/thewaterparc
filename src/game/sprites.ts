@@ -16,20 +16,85 @@ export type Piece = { frames: Picture[]; x: number; y: number; row: number | nul
 
 const pictureAt = (image: number): Picture => [`parc-${atlas.images[image]![0]}`, String(image)];
 
-const DOTS: Record<string, number> = { k: 0x23304a, w: 0xffffff, y: 0xffc929, o: 0xe08a1c, g: 0x3c9b3a, r: 0xe2433b, s: 0x8b9bb0, b: 0xb97a45 };
-const bubble = (rows: readonly string[], fill: string) => {
-  const line = (inner: string) => `k${inner.replaceAll(".", fill)}k`;
-  const wide = rows[0]!.length;
-  const flat = fill.repeat(wide);
-  return [`.${"k".repeat(wide)}.`, line(flat), ...rows.map(line), line(flat), `.${"k".repeat(wide)}.`, `${".".repeat(wide / 2 - 1)}k${fill}${fill}k`, `${".".repeat(wide / 2)}kk`];
+const DOTS: Record<string, string> = {
+  k: "#23304a", w: "#ffffff", s: "#c3cddb", b: "#9a5a2c", y: "#ffe58a", o: "#e08a1c",
+  // Fond, clair et foncé de chaque panneau
+  r: "#e2332b", R: "#ff8f7d", d: "#97150f",
+  a: "#ffc929", A: "#fff0ae", c: "#c07c0a",
+  g: "#3c9b3a", G: "#9be08a", e: "#1f6420",
+};
+/** Un panneau carré en relief, avec une pointe vers l'attraction. */
+const sign = (rows: readonly string[], [fill, light, dark]: readonly [string, string, string]) => {
+  const inner = rows[0]!.length + 2;
+  const side = (middle: string) => `k${light}${middle}${dark}k`;
+  const wide = inner + 4;
+  const tail = Array.from({ length: 5 }, (_, i) => {
+    const body = 8 - 2 * i;
+    const pad = ".".repeat((wide - body - 2) / 2);
+    return `${pad}k${fill.repeat(body)}k${pad}`;
+  });
+  return [
+    "k".repeat(wide),
+    `k${light.repeat(inner + 1)}${dark}k`,
+    side(fill.repeat(inner)),
+    ...rows.map((row) => side(fill + row.replaceAll(".", fill) + fill)),
+    side(fill.repeat(inner)),
+    `k${light}${dark.repeat(inner + 1)}k`,
+    "k".repeat(wide),
+    ...tail,
+  ];
 };
 export const ICONS = {
-  /** Panne : une clé. */
-  broken: bubble(["..ss....ss..", "..ss....ss..", "..sss..sss..", "...ssssss...", ".....ss.....", ".....ss.....", ".....ss.....", ".....ss.....", ".....ss....."], "r").map((row) => row.replaceAll("s", "w")),
+  /** Panne : une clé plate. */
+  broken: sign(
+    [
+      "..........kkkk....",
+      ".........kwwk.....",
+      "........kwwk...k..",
+      "........kwwk..kwk.",
+      "........kwwwkkwwk.",
+      "........kwwwwwwwk.",
+      ".......kwwwwwwwsk.",
+      "......kwwwwwwssk..",
+      ".....kwwwwskkkk...",
+      "....kwwwwsk.......",
+      "...kwwwwsk........",
+      "..kwwwwsk.........",
+      ".kwwwwsk..........",
+      ".kwkkwsk..........",
+      ".kwkkwsk..........",
+      ".kwwwsk...........",
+      "..kkkk............",
+      "..................",
+    ],
+    ["r", "R", "d"],
+  ),
   /** Trop sale : un balai. */
-  dirty: bubble(["........bb..", ".......bb...", "......bb....", ".....bb.....", "...kkb......", "..yykk......", ".yyyyk......", ".yyyyy......", ".yy.yy......"], "w"),
+  dirty: sign(
+    [
+      "...............kk.",
+      "..............kbbk",
+      ".............kbbk.",
+      "............kbbk..",
+      "...........kbbk...",
+      "..........kbbk....",
+      ".........kbbk.....",
+      "......kkkbbk......",
+      ".....krrkbk.......",
+      "....kwrrrkk.......",
+      "...kwwwrrrk.......",
+      "..kwwswwrrk.......",
+      ".kwwswwswk........",
+      "kwwswwswwk........",
+      "kwswwswwk...kk....",
+      ".kwwswwk...kwwk.k.",
+      "..kkwwk.....kk....",
+      "....kk............",
+    ],
+    ["a", "A", "c"],
+  ),
   /** Un achat possible. */
-  buy: bubble(["............", ".....ww.....", ".....ww.....", ".....ww.....", "..wwwwwwww..", "..wwwwwwww..", ".....ww.....", ".....ww.....", ".....ww....."], "g"),
+  buy: sign(["...ww...", "...ww...", "...ww...", "wwwwwwww", "wwwwwwww", "...ww...", "...ww...", "...ww..."], ["g", "G", "e"]),
 } as const;
 export type IconId = keyof typeof ICONS;
 
@@ -83,8 +148,8 @@ export class Sprites {
       rows.forEach((row, y) =>
         [...row].forEach((key, x) => {
           const color = DOTS[key];
-          if (color === undefined) return;
-          context.fillStyle = `#${color.toString(16).padStart(6, "0")}`;
+          if (!color) return;
+          context.fillStyle = color;
           context.fillRect(i * 32 + x, y, 1, 1);
         }),
       ),

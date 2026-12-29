@@ -11,15 +11,15 @@ export class Viewpoint {
   zoom: number;
   width = 1;
   height = 1;
-  readonly #ratio: number;
+  /** Pixels d'écran par pixel CSS. */
+  readonly ratio: number;
   readonly #bounds: { left: number; right: number; top: number; bottom: number };
   #goal: { x: number; y: number } | null = null;
   readonly #fingers = new Map<number, { x: number; y: number }>();
   #moved = 0;
 
-  /** `ratio` : pixels d'écran par pixel CSS. */
   constructor(ratio: number, bounds: Viewpoint["bounds"]) {
-    this.#ratio = ratio;
+    this.ratio = ratio;
     this.#bounds = bounds;
     this.zoom = this.#nearest(ratio);
   }
@@ -33,8 +33,8 @@ export class Viewpoint {
   }
 
   resize(width: number, height: number): void {
-    this.width = width * this.#ratio;
-    this.height = height * this.#ratio;
+    this.width = width * this.ratio;
+    this.height = height * this.ratio;
     this.#clamp();
   }
 
@@ -47,12 +47,12 @@ export class Viewpoint {
   /** Point du dessin sous un point de l'écran, en pixels CSS. */
   toWorld(cx: number, cy: number): Flat {
     const [left, top] = this.corner;
-    return [left + (cx * this.#ratio) / this.zoom, top + (cy * this.#ratio) / this.zoom];
+    return [left + (cx * this.ratio) / this.zoom, top + (cy * this.ratio) / this.zoom];
   }
 
   /** Va doucement vers un point. `shift` décale le regard, pour ce que l'interface recouvre (pixels CSS). */
   goTo([x, y]: Flat, shift: Flat = [0, 0], now = false): void {
-    this.#goal = { x: x + (shift[0] * this.#ratio) / this.zoom, y: y + (shift[1] * this.#ratio) / this.zoom };
+    this.#goal = { x: x + (shift[0] * this.ratio) / this.zoom, y: y + (shift[1] * this.ratio) / this.zoom };
     if (!now) return;
     Object.assign(this, this.#goal);
     this.#goal = null;
@@ -68,7 +68,7 @@ export class Viewpoint {
     this.#clamp();
   }
 
-  zoomBy(direction: 1 | -1, cx = this.width / this.#ratio / 2, cy = this.height / this.#ratio / 2): void {
+  zoomBy(direction: 1 | -1, cx = this.width / this.ratio / 2, cy = this.height / this.ratio / 2): void {
     const at = LEVELS.indexOf(this.#nearest(this.zoom));
     this.#zoomTo(LEVELS[Math.min(LEVELS.length - 1, Math.max(this.#lowest(), at + direction))]!, cx, cy);
   }
@@ -121,8 +121,8 @@ export class Viewpoint {
       this.#moved += Math.hypot(after.x - before.x, after.y - before.y);
       if (this.#moved < TAP_DISTANCE) return;
       this.#goal = null;
-      this.x -= ((after.x - before.x) * this.#ratio) / this.zoom;
-      this.y -= ((after.y - before.y) * this.#ratio) / this.zoom;
+      this.x -= ((after.x - before.x) * this.ratio) / this.zoom;
+      this.y -= ((after.y - before.y) * this.ratio) / this.zoom;
       if (before.spread > 0 && after.spread > 0) {
         const zoom = Math.min(LEVELS.at(-1)!, Math.max(LEVELS[this.#lowest()]!, (this.zoom * after.spread) / before.spread));
         this.#zoomTo(zoom, after.x, after.y);
@@ -155,10 +155,10 @@ export class Viewpoint {
     );
     node.addEventListener("keydown", ({ key }) => {
       const step = 90 / this.zoom;
-      if (key === "ArrowLeft") this.x -= step * this.#ratio;
-      else if (key === "ArrowRight") this.x += step * this.#ratio;
-      else if (key === "ArrowUp") this.y -= step * this.#ratio;
-      else if (key === "ArrowDown") this.y += step * this.#ratio;
+      if (key === "ArrowLeft") this.x -= step * this.ratio;
+      else if (key === "ArrowRight") this.x += step * this.ratio;
+      else if (key === "ArrowUp") this.y -= step * this.ratio;
+      else if (key === "ArrowDown") this.y += step * this.ratio;
       else if (key === "+" || key === "=") this.zoomBy(1);
       else if (key === "-") this.zoomBy(-1);
       this.#clamp();

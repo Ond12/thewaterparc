@@ -27,11 +27,22 @@ const BLIMP_SECONDS = 15;
 const BLIMP_HEIGHT = 150;
 const SPARK_COLORS = [0xe2433b, 0xffc929, 0x4fc3f7, 0x6fdc5a, 0xf0569c, 0xffffff];
 
+/** Taille des panneaux, en pixels CSS par pixel de dessin : la même de près comme de loin. */
+const ICON_SCALE = 2;
+/** Couleur du contour au sol d'un lieu fermé. */
+const ALERT_COLORS = { broken: 0xff3b30, dirty: 0xffc929 };
+
 /** Milieu d'un emplacement, en pixels de dessin. */
 export function centerOf(model: ModelId): [number, number] {
   const { x, y, w, d } = LOTS[model];
   const [cx, cy] = project(x + w / 2, y + d / 2);
   return [cx, cy - PLAY_AREAS[model].height * 10];
+}
+
+/** Coins d'un emplacement au sol. */
+function cornersOf(model: ModelId): Phaser.Math.Vector2[] {
+  const { x, y, w, d } = LOTS[model];
+  return [project(x, y), project(x + w, y), project(x + w, y + d), project(x, y + d)].map(([px, py]) => new Phaser.Math.Vector2(px, py));
 }
 
 /** Affiche le parc. Lit l'état du moteur, ne le change jamais. */
@@ -48,6 +59,7 @@ export class ParkScene extends Phaser.Scene {
   readonly #free: Phaser.GameObjects.Image[] = [];
   readonly #icons = new Map<ModelId, Phaser.GameObjects.Image>();
   #marker!: Phaser.GameObjects.Graphics;
+  #alerts!: Phaser.GameObjects.Graphics;
   #selected: ModelId | null = null;
   #dusk!: Phaser.GameObjects.Rectangle;
   #sparks: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
@@ -72,6 +84,7 @@ export class ParkScene extends Phaser.Scene {
     this.add.image(x, y, "ground").setOrigin(0).setDepth(GROUND);
     for (const { id, x: px, y: py } of sceneryPlan()) this.#put(this.#sprites.prop(id), px, py);
     this.#marker = this.add.graphics().setDepth(GROUND + 9_000);
+    this.#alerts = this.add.graphics().setDepth(GROUND + 9_001);
     for (const model of PLACES) {
       const [cx, cy] = centerOf(model);
       this.#icons.set(model, this.add.image(cx, cy, "icons", "buy").setOrigin(0.5, 1).setDepth(ICONS_DEPTH).setVisible(false));
@@ -152,15 +165,24 @@ export class ParkScene extends Phaser.Scene {
     }
   }
 
-  /** Une bulle au-dessus de ce qui demande le joueur : panne, saleté, ou achat possible. */
+  /** Un panneau au-dessus de ce qui demande le joueur : panne, saleté, ou achat possible. Un lieu fermé a aussi un contour qui bat au sol. */
   #drawIcons({ buildings, finance }: DeepReadonly<GameState>, time: number): void {
-    const bob = Math.round(Math.sin(time / 260) * 2);
+    const { zoom, ratio } = this.#view;
+    const pixel = ratio / zoom;
+    const wave = this.#calm ? 1 : (Math.sin(time / 260) + 1) / 2;
+    this.#alerts.clear();
     for (const model of PLACES) {
       const image = this.#icons.get(model)!;
       const building = buildings.find((item) => item.model === model);
       const icon: IconId | null = building ? closureOf(building) : priceOf(model) <= finance.cashCents ? "buy" : null;
       image.setVisible(icon !== null);
-      if (icon) image.setFrame(icon).setY(centerOf(model)[1] - (building ? 14 : 22) + bob);
+      if (!icon) continue;
+      const lift = Math.round(wave * (building ? 8 : 3) * ratio) / zoom;
+      image.setFrame(icon).setScale(ICON_SCALE * pixel).setY(centerOf(model)[1] - lift).setDepth(ICONS_DEPTH + (building ? 1 : 0));
+      if (icon === "buy") continue;
+      this.#alerts.lineStyle(9 * pixel, 0x23304a, 0.9).strokePoints(cornersOf(model), true, true);
+      this.#alerts.lineStyle(5 * pixel, ALERT_COLORS[icon], 1).strokePoints(cornersOf(model), true, true);
+      this.#alerts.fillStyle(ALERT_COLORS[icon], 0.12 + 0.28 * wave).fillPoints(cornersOf(model), true);
     }
   }
 
@@ -256,13 +278,14 @@ export class ParkScene extends Phaser.Scene {
     this.#selected = model;
     this.#marker.clear();
     if (!this.#selected) return;
-    const { x, y, w, d } = LOTS[this.#selected];
-    const corners = [project(x, y), project(x + w, y), project(x + w, y + d), project(x, y + d)].map(([px, py]) => new Phaser.Math.Vector2(px, py));
-    this.#marker.lineStyle(3, 0xffffff, 1).strokePoints(corners, true, true);
+    this.#marker.lineStyle(3, 0xffffff, 1).strokePoints(cornersOf(this.#selected), true, true);
   }
 
-  /** L'emplacement sous un point du dessin : d'abord ce qui dépasse le plus vers l'avant. */
+  /** L'emplacement sous un point du dessin : d'abord son panneau, puis ce qui dépasse le plus vers l'avant. */
   pick(wx: number, wy: number): ModelId | null {
+    const signs = [...this.#icons].filter(([, image]) => image.visible && image.getBounds().contains(wx, wy));
+    const sign = signs.sort(([, a], [, b]) => b.depth - a.depth)[0];
+    if (sign) return sign[0];
     let found: ModelId | null = null;
     let front = -Infinity;
     for (const [model, { tier, pieces }] of this.#shown) {

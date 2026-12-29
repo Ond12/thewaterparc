@@ -21,7 +21,7 @@ const DOTS: Record<string, string> = {
   // Fond, clair et foncé de chaque panneau
   r: "#e2332b", R: "#ff8f7d", d: "#97150f",
   a: "#ffc929", A: "#fff0ae", c: "#c07c0a",
-  n: "#8fdc86", g: "#3c9b3a", G: "#9be08a", e: "#1f6420",
+  n: "#8fdc86", l: "#dcffcf", g: "#3c9b3a", G: "#9be08a", e: "#1f6420",
 };
 /** Une petite liasse de billets posée à plat, dans le sens des allées. */
 const banknote = (length: number, width: number, thick: number) => {
@@ -29,8 +29,8 @@ const banknote = (length: number, width: number, thick: number) => {
     const u = y + (x - width) / 2;
     const v = y - (x - width) / 2;
     if (u < 0 || v < 0 || u >= length || v >= width) return ".";
-    if (u < 1 || v < 1 || u >= length - 1 || v >= width - 1) return "k";
-    if (u < 2 || v < 2 || u >= length - 2 || v >= width - 2) return "w";
+    if (u < 1 || v < 1) return "k";
+    if (u < 2.5 || v < 2.5 || u >= length - 2 || v >= width - 2) return "l";
     const middle = Math.hypot(u - length / 2, (v - width / 2) * 1.3);
     if (middle < 2) return "a";
     if (middle < 4.4) return "e";
@@ -42,7 +42,7 @@ const banknote = (length: number, width: number, thick: number) => {
       const top = at(x, y);
       if (top !== ".") return top;
       // La tranche, sous le bord avant.
-      for (let up = 1; up <= thick; up++) if (at(x, y - up) !== ".") return up === thick ? "k" : "s";
+      for (let up = 1; up <= thick; up++) if (at(x, y - up) !== ".") return up === thick ? "k" : "g";
       return ".";
     }).join(""),
   );
@@ -118,7 +118,9 @@ export const ICONS = {
     ["a", "A", "c"],
   ),
   /** Un pourboire à ramasser. */
-  tip: banknote(22, 12, 3),
+  tip: banknote(24, 13, 4),
+  /** Un éclat, autour du pourboire. */
+  twinkle: ["...w...", "...w...", "..www..", "wwwwwww", "..www..", "...w...", "...w..."],
   /** Un achat possible. */
   buy: sign(["...ww...", "...ww...", "...ww...", "wwwwwwww", "wwwwwwww", "...ww...", "...ww...", "...ww..."], ["g", "G", "e"]),
 } as const;

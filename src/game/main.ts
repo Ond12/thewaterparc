@@ -159,7 +159,6 @@ function render(): void {
   const weather = currentWeatherOf(state);
   setText("weather", weathers[weather]);
   showPicture(el("weather-icon"), weather);
-  if (el("sky").dataset.weather !== weather) el("sky").dataset.weather = weather;
   el<HTMLProgressElement>("clock").value = clock.tick / TICKS_PER_DAY;
   setText("play", running ? "Pause" : clock.phase === "open" ? "Reprendre" : "Ouvrir");
   setText("speed", nameSpeed(speed));

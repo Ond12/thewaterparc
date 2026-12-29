@@ -1,6 +1,7 @@
 import * as Phaser from "phaser";
 import { priceOf, type ModelId } from "../core/catalog.ts";
 import type { AnimationId } from "../core/animations.ts";
+import { currentWeatherOf, type WeatherId } from "../core/weather.ts";
 import { closureOf } from "../core/places.ts";
 import { TICKS_PER_DAY, type DeepReadonly, type GameState } from "../core/state.ts";
 import { formatEuros } from "../text/fr.ts";
@@ -12,6 +13,7 @@ import type { Viewpoint } from "./camera.ts";
 import { Crowd, demandOf, type Person } from "./crowd.ts";
 import { lotAt, LOTS, PATH_TILES, PLACES } from "./layout.ts";
 import { personFrame } from "./looks.ts";
+import { Rain } from "./rain.ts";
 import { Sprites, type IconId, type Piece, type Pictures } from "./sprites.ts";
 
 /** Deux images superposées : la suivante apparaît en fondu sur l'actuelle, pour un mouvement continu à chaque image de l'écran. */
@@ -30,6 +32,13 @@ const SPARK_COLORS = [0xe2433b, 0xffc929, 0x4fc3f7, 0x6fdc5a, 0xf0569c, 0xffffff
 
 /** Taille des panneaux, en pixels CSS par pixel de dessin : la même de près comme de loin. */
 const ICON_SCALE = 2;
+/** Lumière de chaque temps, posée sur le parc : rouge, vert, bleu, opacité. */
+const LIGHTS = { sun: [255, 240, 200, 0], clouds: [40, 60, 90, 0.14], heatwave: [255, 150, 30, 0.16], rain: [24, 44, 84, 0.34] } as const;
+/** Le billet : durée de sa descente, puis temps entre deux sauts. */
+const FLUTTER_SECONDS = 0.9;
+const HOP_SECONDS = 1.5;
+/** Place de chaque éclat autour du billet, en pixels CSS. */
+const TWINKLES = [[-30, -8], [22, -16], [32, 6], [-10, 12]];
 /** Couleur du contour au sol d'un lieu fermé. */
 const ALERT_COLORS = { broken: 0xff3b30, dirty: 0xffc929 };
 
@@ -70,12 +79,16 @@ export class ParkScene extends Phaser.Scene {
   /** Secondes de feu d'artifice ou d'étincelles encore à jouer, et avant la prochaine gerbe. */
   #party: { kind: "show" | "cleanup"; left: number; wait: number } | null = null;
   /** Le pourboire posé au sol : sa place, et son âge en secondes. */
-  #tip: { x: number; y: number; age: number } | null = null;
+  #tip: { x: number; y: number; age: number; /** Hauteur au-dessus du sol, en pixels CSS. */ lift: number } | null = null;
   /** Pied de chaque arbre, en pixels de dessin. */
   readonly #trees: (readonly [number, number])[] = [];
   #tipImage!: Phaser.GameObjects.Image;
   #tipText!: Phaser.GameObjects.Text;
   #tipGlow!: Phaser.GameObjects.Graphics;
+  #rain!: Rain;
+  #light!: Phaser.GameObjects.Rectangle;
+  #tint: number[] = [...LIGHTS.sun];
+  #twinkles: Phaser.GameObjects.Image[] = [];
   /** Secondes depuis le ramassage : le montant s'envole. */
   #pickedUp: number | null = null;
   /** Ce point de l'écran, en pixels CSS, montre-t-il le parc et non un menu ? À donner avant de lancer le jeu. */
@@ -104,8 +117,11 @@ export class ParkScene extends Phaser.Scene {
       const [cx, cy] = centerOf(model);
       this.#icons.set(model, this.add.image(cx, cy, "icons", "buy").setOrigin(0.5, 1).setDepth(ICONS_DEPTH).setVisible(false));
     }
+    this.#light = this.add.rectangle(0, 0, 9_000, 9_000, 0).setDepth(SKY_DEPTH + 1).setAlpha(0);
+    this.#rain = new Rain(this, this.#view, { puddles: GROUND + 50, drops: SKY_DEPTH + 2 }, this.#calm);
     this.#tipGlow = this.add.graphics().setDepth(ICONS_DEPTH + 2);
     this.#tipImage = this.add.image(0, 0, "icons", "tip").setDepth(ICONS_DEPTH + 3).setVisible(false);
+    this.#twinkles = TWINKLES.map(() => this.add.image(0, 0, "icons", "twinkle").setDepth(ICONS_DEPTH + 4).setVisible(false));
     this.#tipText = this.add
       .text(0, 0, "", { fontFamily: '"Jersey 15"', fontSize: 22 * this.#view.ratio, color: "#ffe58a", stroke: "#23304a", strokeThickness: 6 * this.#view.ratio })
       .setOrigin(0.5, 1)
@@ -146,6 +162,7 @@ export class ParkScene extends Phaser.Scene {
     this.#drawIcons(state, time);
     this.#drawTip(state, time, Math.min(delta, 100) / 1000);
     this.#animateWater(time);
+    this.#showWeather(currentWeatherOf(state), Math.min(delta, 100) / 1000);
     this.#animateSky(state, paused ? 0 : seconds);
     this.#view.step(seconds);
     const camera = this.cameras.main;
@@ -232,6 +249,7 @@ export class ParkScene extends Phaser.Scene {
     const pixel = ratio / zoom;
     const snap = (value: number) => Math.round(value * zoom) / zoom;
     this.#tipGlow.clear();
+    for (const star of this.#twinkles) star.setVisible(false);
     if (this.#pickedUp !== null && this.#tip) {
       this.#pickedUp += seconds;
       const gone = this.#pickedUp / 1.1;
@@ -244,7 +262,7 @@ export class ParkScene extends Phaser.Scene {
     if (!offered) this.#tip = null;
     else if (!this.#tip) {
       const spot = this.#dropSpot();
-      if (spot) this.#tip = { x: spot[0], y: spot[1], age: 0 };
+      if (spot) this.#tip = { x: spot[0], y: spot[1], age: 0, lift: 0 };
     }
     this.#tipImage.setVisible(this.#tip !== null);
     this.#tipText.setVisible(this.#tip !== null);
@@ -252,23 +270,43 @@ export class ParkScene extends Phaser.Scene {
     this.#tipText.setText(`+${formatEuros(offered.cents)}`);
     const tip = this.#tip;
     tip.age += seconds;
-    // Le billet tombe de la main, puis se soulève doucement. Il pâlit un peu avant de disparaître.
-    const fall = this.#calm ? 1 : Math.min(1, tip.age / 0.45);
-    const wave = this.#calm ? 0.5 : (Math.sin(time / 300) + 1) / 2;
-    const lift = (1 - fall * fall) * 46 + fall * wave * 6;
-    const alpha = offered.ticksLeft < TICKS_PER_DAY ? 0.55 + 0.45 * wave : 1;
-    const [w, h] = [(66 + 14 * wave) * pixel, (33 + 7 * wave) * pixel];
-    this.#tipGlow.fillStyle(0xffe58a, 0.45 * fall * alpha).fillEllipse(tip.x, tip.y, w, h);
-    this.#tipGlow.lineStyle(3 * pixel, 0xffc929, fall * alpha).strokeEllipse(tip.x, tip.y, w, h);
-    this.#tipImage.setPosition(snap(tip.x), snap(tip.y - lift * pixel)).setScale(ICON_SCALE * pixel).setAlpha(alpha);
-    this.#tipText.setPosition(snap(tip.x), snap(tip.y - (24 + lift) * pixel)).setScale(1 / zoom).setAlpha(alpha);
+    const last = offered.ticksLeft < TICKS_PER_DAY;
+    const alpha = last && !this.#calm ? 0.7 + 0.3 * Math.sin(time / 200) : 1;
+    // Il descend en se balançant, comme une feuille, puis saute sur place à intervalles réguliers.
+    const fall = this.#calm ? 1 : Math.min(1, tip.age / FLUTTER_SECONDS);
+    const landed = this.#calm ? 0 : Math.max(0, tip.age - FLUTTER_SECONDS) / HOP_SECONDS;
+    const beat = landed % 1;
+    const jump = Math.min(1, beat / 0.4);
+    const hop = 4 * jump * (1 - jump);
+    // Écrasé juste après chaque chute, puis de retour à sa forme.
+    const squash = beat > 0.4 && landed > 0 ? Math.exp(-(beat - 0.4) * 14) * Math.cos((beat - 0.4) * 34) : 0;
+    const lift = (1 - fall) * 90 + hop * 20;
+    tip.lift = lift;
+    const sway = Math.sin(fall * Math.PI * 3) * (1 - fall) * 26;
+    this.#tipGlow.fillStyle(0x23304a, 0.35 * fall * (1 - 0.5 * hop)).fillEllipse(tip.x, tip.y + 4 * pixel, (58 - 14 * hop) * pixel, (28 - 7 * hop) * pixel);
+    if (fall === 1) {
+      // Une onde dorée part à chaque atterrissage.
+      const spread = this.#calm ? 0.4 : (beat + 0.6) % 1;
+      this.#tipGlow.fillStyle(0xffe58a, 0.3 * (1 - spread)).fillEllipse(tip.x, tip.y, (60 + 70 * spread) * pixel, (30 + 35 * spread) * pixel);
+      this.#tipGlow.lineStyle((5 - 3 * spread) * pixel, 0xffc929, 1 - spread).strokeEllipse(tip.x, tip.y, (60 + 70 * spread) * pixel, (30 + 35 * spread) * pixel);
+    }
+    const y = tip.y - lift * pixel;
+    this.#tipImage.setPosition(snap(tip.x + sway * pixel), snap(y)).setScale(ICON_SCALE * pixel * (1 + 0.14 * squash), ICON_SCALE * pixel * (1 - 0.2 * squash + 0.08 * hop)).setAlpha(alpha);
+    this.#tipText.setPosition(snap(tip.x), snap(tip.y - (26 + lift * 0.8) * pixel)).setScale((1 + 0.12 * hop) / zoom).setAlpha(fall);
+    this.#twinkles.forEach((star, i) => {
+      // Chaque éclat grandit et disparaît à son tour, autour du billet.
+      const turn = time / 1_400 + i / this.#twinkles.length;
+      const [dx = 0, dy = 0] = TWINKLES[i]!;
+      const shine = Math.max(0, Math.sin((turn % 1) * Math.PI * 2));
+      star.setVisible(fall === 1).setPosition(snap(tip.x + dx * pixel), snap(y + dy * pixel)).setScale(ICON_SCALE * pixel * shine);
+    });
   }
 
   /** Le doigt touche-t-il le billet ? La zone est plus large que le dessin. */
   touchesTip(wx: number, wy: number): boolean {
     if (!this.#tip || this.#pickedUp !== null) return false;
     const pixel = this.#view.ratio / this.#view.zoom;
-    return Math.abs(wx - this.#tip.x) <= 40 * pixel && Math.abs(wy - this.#tip.y + 14 * pixel) <= 36 * pixel;
+    return Math.abs(wx - this.#tip.x) <= 40 * pixel && wy <= this.#tip.y + 22 * pixel && wy >= this.#tip.y - (50 + this.#tip.lift) * pixel;
   }
 
   pickUpTip(): void {
@@ -291,6 +329,16 @@ export class ParkScene extends Phaser.Scene {
         item.next.setAlpha(place % 1);
       }
     }
+  }
+
+  /** La lumière change doucement, sous les panneaux et le pourboire qui restent bien visibles. */
+  #showWeather(weather: WeatherId, seconds: number): void {
+    const share = 1 - Math.exp(-seconds * 2.5);
+    const goal = LIGHTS[weather];
+    this.#tint = this.#tint.map((value, i) => value + (goal[i]! - value) * share);
+    const [r = 0, g = 0, b = 0, alpha = 0] = this.#tint;
+    this.#light.setFillStyle(Phaser.Display.Color.GetColor(r, g, b)).setAlpha(alpha);
+    this.#rain.step(seconds, weather === "rain");
   }
 
   #prepareSky(): void {

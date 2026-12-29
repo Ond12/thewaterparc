@@ -21,6 +21,7 @@ Si PowerShell refuse d'exécuter `npm`, utiliser « Invite de commandes » à la
 | `npm run typecheck` | Vérifie les types |
 | `npm run build` | Construit le panneau en un seul fichier, `dist/index.html` |
 | `npm run build:jeu` | Construit le jeu en un seul fichier, `dist-jeu/index.html` |
+| `npm run build:jeu:triche` | Pareil, avec la console de triche (touche `²` ou `F2`), dans `dist-triche/index.html` |
 | `npm run dessins` | Refabrique toutes les images du jeu (une à deux minutes), à relancer après un changement dans `src/game/art`, `layout.ts`, `fun.ts` ou `plan.ts` |
 
 ## Organisation
@@ -32,6 +33,7 @@ Si PowerShell refuse d'exécuter `npm`, utiliser « Invite de commandes » à la
   - `layout.ts` : le plan (emplacements fixes, allées, files). Déplacer une attraction se fait ici.
   - `art/` : les dessins, fabriqués au démarrage par un petit moteur de formes 3D (`baker.ts`). De vrais dessins pourront les remplacer dans `sprites.ts`.
   - `art/levels.ts` : les décorations gagnées aux niveaux 1, 3, 6, 10 et 20.
+  - `gesture.ts` : le geste d'adresse au retour d'une formation.
   - `menu.ts` : les onglets du menu. Les succès, les buffs et le bilan partagent leur code avec le panneau admin.
   - `crowd.ts` : les personnages. Leur nombre suit le moteur, mais ils marchent à leur propre allure.
 - `src/admin` : le panneau admin. `src/cli` : la console.
@@ -45,5 +47,6 @@ Les commandes du joueur passent par `dispatch`, celles réservées aux tests par
 - [x] 3. Visiteurs : arrivées, temps de marche, files, besoins, notes (sans plan du parc)
 - [x] 4. Gestion : personnel, propreté, pannes
 - [x] Actions du joueur : animations, pourboires, coup de main
+- [x] Formations des chefs d'équipe, en temps réel (`src/core/training.ts`, chiffres dans `src/catalog/training.json`)
 - [ ] 5. Partie complète
 - [ ] 6. Équilibrage

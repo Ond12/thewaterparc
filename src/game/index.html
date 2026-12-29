@@ -87,6 +87,8 @@
         </section>
         <section id="page-staff" role="tabpanel" aria-labelledby="tab-staff" hidden>
           <ul id="staff"></ul>
+          <h3>Formations</h3>
+          <div id="training"></div>
         </section>
         <section id="page-goals" role="tabpanel" aria-labelledby="tab-goals" hidden>
           <p id="goals-count"></p>
@@ -130,6 +132,17 @@
         </section>
       </div>
       <p id="menu-message" role="status"></p>
+    </dialog>
+    <dialog id="gesture" class="window" aria-labelledby="gesture-title">
+      <h2><span id="gesture-title">Geste d'adresse</span><button id="gesture-close" aria-label="Fermer">×</button></h2>
+      <div class="body">
+        <p id="gesture-gain"></p>
+        <div id="gesture-track"><i id="gesture-zone"></i><b id="gesture-cursor"></b></div>
+        <p id="gesture-text" role="status"></p>
+        <div id="gesture-pips" aria-hidden="true"></div>
+        <button id="gesture-stop" class="main"></button>
+        <button id="gesture-skip">Passer, sans bonus</button>
+      </div>
     </dialog>
     <p id="loading">Construction du parc…</p>
     <script type="module" src="./main.ts"></script>

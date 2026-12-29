@@ -6,6 +6,7 @@ import type { GoalId } from "./goals.ts";
 import type { Closure } from "./places.ts";
 import type { Job } from "./staff.ts";
 import type { Complaint } from "./state.ts";
+import type { StatId, TrainingKind } from "./training.ts";
 import type { WeatherId } from "./weather.ts";
 
 export type DayReport = {
@@ -52,6 +53,10 @@ export type GameEvent =
   | { type: "goalReached"; goal: GoalId; rewardCents: number }
   | { type: "achievementReached"; achievement: AchievementId; tier: number }
   | { type: "buffStarted" | "buffLost"; buff: BuffId | "modelPark" }
+  | { type: "trainingStarted"; stat: StatId; kind: TrainingKind }
+  | { type: "trainingEnded"; stat: StatId; kind: TrainingKind; points: number }
+  | { type: "gestureDone"; stat: StatId; hits: number; points: number }
+  | { type: "statRaised"; stat: StatId; level: number }
   | { type: "cameBack"; report: AwayReport };
 
 export type Emit = (event: GameEvent) => void;

@@ -31,6 +31,7 @@ import { SPEEDS, TICK_MS, TICKS_PER_DAY, VARIABLES, type Speed, type Variable } 
 import { overallRatingOf } from "../core/reputation.ts";
 import { occupancyOf, summarizeVisitors } from "../core/stats.ts";
 import { entryPriceOf, expectedVisitors, snackPriceOf } from "../core/systems/visitors.ts";
+import { GESTURE_TRIES, TRAINING_KINDS, trainingOf, type StatId, type TrainingKind } from "../core/training.ts";
 import {
   animations,
   describeAdvice,
@@ -60,6 +61,8 @@ import {
   jobs,
   listAchievements,
   listBuffs,
+  findStat,
+  listTraining,
   models,
   needs,
   parseMoney,
@@ -101,12 +104,16 @@ const HELP = `Commandes :
   objectifs         voir les objectifs à atteindre et leur récompense
   succes            voir les succès et leurs paliers
   buffs [jours]     voir les buffs, ou ajouter des jours à leurs séries (test)
+  formations        voir les chefs d'équipe et leurs stats
+  former <stat> <${TRAINING_KINDS.map((kind) => trainingOf(kind).hours).join("|")}> envoyer un chef en formation, par exemple : former soin 5
+  geste <0-${GESTURE_TRIES}>       jouer le geste d'adresse au retour, avec ce nombre d'essais réussis
+  terminer          finir la formation en cours et reposer les chefs (test)
   absence <heures>  simuler une absence, jeu fermé (test)
   visiteurs         voir qui est dans le parc
   variables         voir les variables des visiteurs (test)
   activer <nom>     remettre une variable, par exemple : activer faim
   desactiver <nom>  couper une variable
-  argent <euros>    fixer la trésorerie (test)
+  argent <euros>    fixer la trésorerie, ou en ajouter avec un + : argent +500 (test)
   sauver <nom>      enregistrer la partie dans un fichier
   charger <nom>     reprendre une partie
   nouveau [graine]  recommencer une partie
@@ -120,15 +127,29 @@ export class TestConsole {
   #session: GameSession;
   #log: string[] = [];
   readonly #files: Files;
+  /** Entre deux commandes, une partie branchée continue sans rien noter ici. */
+  #running = false;
 
   constructor(files: Files, seed = 1) {
     this.#files = files;
     this.#session = this.#listen(GameSession.create(seed));
   }
 
+  /** Branche la console sur une partie déjà ouverte. Sans fichiers : l'affichage qui l'utilise a sa propre sauvegarde. */
+  static attach(session: GameSession): TestConsole {
+    const noFiles = () => {
+      throw new Error("Pas de fichiers ici.");
+    };
+    const game = new TestConsole({ read: noFiles, write: noFiles });
+    game.#session = game.#listen(session);
+    return game;
+  }
+
   run(line: string): string {
     const [name = "", ...rest] = line.trim().split(/\s+/);
+    this.#running = true;
     const answer = this.#execute(name.toLowerCase(), rest.join(" "));
+    this.#running = false;
     const lines = [...this.#log, answer];
     this.#log = [];
     return lines.filter(Boolean).join("\n");
@@ -203,9 +224,21 @@ export class TestConsole {
         return `${summarizeAchievements(this.#session.state)}\n${listAchievements(this.#session.state)}`;
       case "buffs":
         return arg === "" ? listBuffs(this.#session.state) : this.#report(this.#session.admin({ type: "addBuffDays", days: Number(arg) }));
+      case "formations":
+        return listTraining(this.#session.state);
+      case "former": {
+        const [, stat = "", hours = ""] = /^(.*?)\s*(\d*)$/.exec(arg)!;
+        const kind = TRAINING_KINDS.find((item) => trainingOf(item).hours === Number(hours));
+        return this.#train(this.#session.dispatch({ type: "startTraining", stat: findStat(stat) as StatId, kind: kind as TrainingKind }));
+      }
+      case "geste":
+        return this.#train(this.#session.dispatch({ type: "finishGesture", hits: arg === "" ? NaN : Number(arg) }));
+      case "terminer":
+        return this.#train(this.#session.admin({ type: "skipTraining" }));
       case "absence": {
         const hours = Number(arg.replace(",", "."));
         if (arg === "" || !(hours >= 0 && hours <= MAX_AWAY_HOURS)) return `Indiquez une durée de 0 à ${MAX_AWAY_HOURS} heures.`;
+        this.#session.passTime(hours * 3_600_000);
         return this.#session.comeBack(hours * 3_600_000) ? this.#status() : "Cette absence n'a rien rapporté.";
       }
       case "visiteurs":
@@ -227,8 +260,11 @@ export class TestConsole {
         if (!report) return "Pas encore de chiffres : lancez une journée.";
         return [summarizePlace(report), ...placeRows.map(({ label, value }) => `${label} : ${value(report)}`)].join("\n");
       }
-      case "argent":
-        return this.#report(this.#session.admin({ type: "setCash", cents: parseMoney(arg) ?? NaN }));
+      case "argent": {
+        const added = arg.startsWith("+");
+        const cents = parseMoney(added ? arg.slice(1) : arg) ?? NaN;
+        return this.#report(this.#session.admin({ type: "setCash", cents: cents + (added ? this.#session.state.finance.cashCents : 0) }));
+      }
       case "sauver":
         return this.#save(arg);
       case "charger":
@@ -241,12 +277,18 @@ export class TestConsole {
   }
 
   #listen(session: GameSession): GameSession {
-    session.on((event) => this.#log.push(describeEvent(event)));
+    session.on((event) => {
+      if (this.#running) this.#log.push(describeEvent(event));
+    });
     return session;
   }
 
   #report(result: Result): string {
     return result.ok ? this.#status() : refusals[result.reason];
+  }
+
+  #train(result: Result): string {
+    return result.ok ? listTraining(this.#session.state) : refusals[result.reason];
   }
 
   #status(): string {

@@ -15,6 +15,7 @@ import type { Job } from "../core/staff.ts";
 import type { NextPurchase } from "../core/next.ts";
 import type { Closure, PlaceReport, PlaceStatus } from "../core/places.ts";
 import type { SaveProblem } from "../core/save.ts";
+import { GESTURE_TRIES, jobOf, MAX_STAT_LEVEL, pointsForLevel, statLevelOf, STATS, statStrengthAt, trainingOf, type StatId, type TrainingKind } from "../core/training.ts";
 import { weatherOf, type WeatherId } from "../core/weather.ts";
 import { type Activity, type Complaint, type DeepReadonly, type GameState, type Phase, type Variable } from "../core/state.ts";
 
@@ -125,6 +126,14 @@ export const refusals: Record<RefusalReason, string> = {
   tipAlreadyThere: "Un pourboire attend déjà.",
   nothingToFix: "Rien à nettoyer ni à réparer ici.",
   unknownWeather: "Ce temps n'existe pas : tapez « meteo » pour voir la liste.",
+  unknownTraining: "Cette formation n'existe pas : tapez « formations » pour voir la liste.",
+  noChief: "Embauchez d'abord quelqu'un dans ce métier : son chef d'équipe pourra se former.",
+  bonusWaiting: "Le geste d'adresse du chef de retour attend encore.",
+  trainingRunning: "Un chef est déjà en formation.",
+  chiefResting: "Ce chef se repose encore de sa dernière formation.",
+  maxStat: "Cette stat est déjà au maximum.",
+  noGesture: "Aucun chef n'attend de geste d'adresse.",
+  invalidHits: `Indiquez un nombre d'essais réussis, de 0 à ${GESTURE_TRIES}.`,
   helpNotReady: "Reprenez votre souffle avant le prochain coup de main.",
 };
 
@@ -207,6 +216,7 @@ export const variables: Record<Variable, { name: string; whenOff: string }> = {
   effects: { name: "Effets uniques", whenOff: "Chaque attraction perd son effet unique, sauf le coût par jour réduit." },
   weather: { name: "Météo", whenOff: "Il fait toujours soleil." },
   buffs: { name: "Buffs", whenOff: "Aucun buff n'agit, et les séries de jours attendent." },
+  training: { name: "Formations", whenOff: "Les stats des équipes n'agissent plus, et les formations attendent." },
 };
 
 /** Ce que fait un visiteur, avec le nom du lieu quand il y en a un. */
@@ -564,6 +574,85 @@ export const listBuffs = (state: DeepReadonly<GameState>): string =>
     })
     .join("\n");
 
+export const statNames: Record<StatId, string> = {
+  vigilance: "Vigilance",
+  welcome: "Accueil",
+  speed: "Rapidité",
+  care: "Soin",
+  repair: "Réparation",
+  prevention: "Prévention",
+};
+export const trainingNames: Record<TrainingKind, string> = { course: "Stage", longCourse: "Grande formation", seminar: "Séminaire" };
+export const chiefs: Record<Job, string> = { lifeguard: "Chef des maîtres-nageurs", cleaner: "Chef de l'entretien", technician: "Chef des techniciens" };
+
+export function describeStat(stat: StatId, level: number): string {
+  const value = decimal(statStrengthAt(stat, level));
+  switch (stat) {
+    case "vigilance":
+      return `+${value} % de visiteurs`;
+    case "welcome":
+      return `+${value} de satisfaction`;
+    case "speed":
+      return `nettoyage +${value} %`;
+    case "care":
+      return `saleté −${value} %`;
+    case "repair":
+      return `réparation +${value} %`;
+    case "prevention":
+      return `usure −${value} %`;
+  }
+}
+
+/** « 4 h 12 min », jamais « 0 min » tant qu'il reste du temps. */
+export const formatLeft = (ms: number): string => formatDuration(Math.ceil(ms / 60_000) * 60_000);
+
+export type StatView = { name: string; level: string; effect: string; progress: string; ratio: number };
+/** Une stat, ce qu'elle fait maintenant (ou au niveau 1), et le chemin jusqu'au niveau suivant. */
+export function viewStat(state: DeepReadonly<GameState>, stat: StatId): StatView {
+  const points = state.training.points[stat];
+  const level = statLevelOf(state, stat);
+  const from = pointsForLevel(level);
+  const top = level === MAX_STAT_LEVEL;
+  const size = top ? 1 : pointsForLevel(level + 1) - from;
+  return {
+    name: statNames[stat],
+    level: `niv. ${level}`,
+    effect: level === 0 ? `Niv. 1 : ${describeStat(stat, 1)}` : capitalize(describeStat(stat, level)),
+    progress: top ? "max." : `${points - from}/${size}`,
+    ratio: top ? 1 : (points - from) / size,
+  };
+}
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Où en est un chef d'équipe. */
+export function describeChief({ staff, training }: DeepReadonly<GameState>, job: Job): string {
+  const { running, returned, restMs } = training;
+  if (running && jobOf(running.stat) === job) return "en formation";
+  if (returned && jobOf(returned.stat) === job) return "de retour";
+  if (staff[job] === 0) return "à embaucher";
+  return restMs[job] > 0 ? `repos ${formatLeft(restMs[job])}` : "disponible";
+}
+
+export function describeTraining({ training: { running, returned } }: DeepReadonly<GameState>): string {
+  if (running) return `${trainingNames[running.kind]}, ${statNames[running.stat]} : encore ${formatLeft(running.leftMs)}`;
+  if (returned) return `De retour ! Un geste pour gagner jusqu'à +${trainingOf(returned.kind).bonus} en ${statNames[returned.stat]}`;
+  return "Aucune formation en cours";
+}
+
+export const describeTrainingKind = (kind: TrainingKind): string => `${trainingOf(kind).hours} h, +${trainingOf(kind).points}`;
+
+export const findStat = (name: string): StatId | null => STATS.find((stat) => plain(statNames[stat]) === plain(name)) ?? null;
+
+/** Pour la console : une ligne par stat. */
+export const listTraining = (state: DeepReadonly<GameState>): string =>
+  [
+    describeTraining(state),
+    ...STATS.map((stat) => {
+      const { name, level, effect, progress } = viewStat(state, stat);
+      return `${chiefs[jobOf(stat)]} (${describeChief(state, jobOf(stat))}) · ${name} · ${level} · ${effect} · ${progress}`;
+    }),
+  ].join("\n");
+
 /** Ce qui manque ou ce qui est de trop dans l'équipe, en une phrase. */
 export function describeAdvice({ reason, count: number }: StaffAdvice): string {
   const places = (unit: string) => count(number, unit);
@@ -739,6 +828,14 @@ export function describeEvent(event: GameEvent): string {
       return `Buff actif : ${buffNames[event.buff]}, ${event.buff === "modelPark" ? describeStrength(MODEL_PARK.effect, MODEL_PARK.strength) : describeStrength(buffOf(event.buff).effect, buffOf(event.buff).start)}.`;
     case "buffLost":
       return `Buff perdu : ${buffNames[event.buff]}.`;
+    case "trainingStarted":
+      return `${chiefs[jobOf(event.stat)]} : départ en formation, ${statNames[event.stat]}, ${trainingOf(event.kind).hours} h.`;
+    case "trainingEnded":
+      return `${chiefs[jobOf(event.stat)]} de retour : +${event.points} en ${statNames[event.stat]}.`;
+    case "gestureDone":
+      return `Geste d'adresse : ${event.hits} sur ${GESTURE_TRIES}, +${event.points} en ${statNames[event.stat]}.`;
+    case "statRaised":
+      return `${statNames[event.stat]} niveau ${event.level} : ${describeStat(event.stat, event.level)}.`;
     case "cameBack":
       return describeAbsence(event.report);
   }

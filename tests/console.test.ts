@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { TestConsole } from "../src/cli/console.ts";
+import { GameSession } from "../src/core/session.ts";
 import { parseMoney } from "../src/text/fr.ts";
 
 function openConsole() {
@@ -122,4 +123,15 @@ it("montre les objectifs, le prochain achat, et simule une absence", () => {
   game.run("acheter pataugeoire");
   expect(game.run("absence 8")).toContain("Pendant votre absence de 8 h, le parc a tourné 32 jours");
   for (const wrong of ["absence", "absence -1", "absence demain", "absence 99999"]) expect(game.run(wrong)).toContain("Indiquez une durée");
+});
+
+it("se branche sur une partie ouverte, sans noter ce qui s'y passe entre deux commandes", () => {
+  const session = GameSession.create(1);
+  const game = TestConsole.attach(session);
+  expect(game.run("argent +50,50")).toContain("350,50");
+  expect(session.state.finance.cashCents).toBe(35_050);
+  expect(game.run("argent +rien")).toBe("Montant invalide.");
+  session.dispatch({ type: "build", model: "changingRooms" });
+  expect(game.run("parc")).not.toContain("Achat");
+  expect(game.run("acheter toilettes")).toContain("Achat : Toilettes");
 });

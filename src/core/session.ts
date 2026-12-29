@@ -11,6 +11,7 @@ import { createState, TICK_MS, type DeepReadonly, type GameState } from "./state
 import { payAbsence } from "./systems/absence.ts";
 import { updateAchievements } from "./systems/achievements.ts";
 import { updateGoals } from "./systems/goals.ts";
+import { passTraining } from "./systems/training.ts";
 import { runTick } from "./tick.ts";
 
 type Listener = (event: GameEvent) => void;
@@ -82,6 +83,13 @@ export class GameSession {
     const report = payAbsence(this.#state, awayMs, this.#queue);
     this.#publish();
     return report;
+  }
+
+  /** À appeler avec tout le temps réel écoulé, absences comprises : les formations avancent aussi en pause et jeu fermé. */
+  passTime(realMs: number): void {
+    checkDuration(realMs);
+    passTraining(this.#state, realMs, this.#queue);
+    this.#publish();
   }
 
   /** Renvoie la fonction qui arrête l'écoute. */

@@ -51,6 +51,7 @@ import {
   describeCharge,
   describeCondition,
   describeDebuff,
+  describeTraining,
   describeEffect,
   describeNextWeather,
   describeWeather,
@@ -82,7 +83,9 @@ import {
   variables,
 } from "../text/fr.ts";
 import { prepareAchievements, renderAchievements } from "./achievements.ts";
+import { GESTURE_TRIES } from "../core/training.ts";
 import { prepareBuffs, renderBuffs } from "./buffs.ts";
+import { prepareTraining, renderTraining } from "./training.ts";
 import { prepareHistory, renderHistory } from "./history.ts";
 import { parameterSections } from "./parameters.ts";
 
@@ -187,6 +190,7 @@ function render(): void {
   setText("achievements-line", `Succès : ${summarizeAchievements(session.state)}`);
   if (!el("panel-achievements").hidden) renderAchievements(session.state, el("achievements-summary"));
   renderStaff();
+  renderTraining(session.state);
   renderWeather();
   renderActions();
   renderBuffs(session.state, el("buffs-count"));
@@ -463,7 +467,7 @@ function renderParameters(): void {
   const { animations, buildings, goals, history, staff, variables: switches } = session.state;
   const panel = el("panel-parameters");
   if (panel.hidden) return;
-  const signature = JSON.stringify([buildings.map(({ id, level }) => [id, level]), staff, switches.reputation, switches.lifeguards, currentWeatherOf(session.state), history.length, goals.length, tiersReachedOf(session.state), session.state.buffs.days, switches.buffs, animations.running?.kind, gameNumber]);
+  const signature = JSON.stringify([buildings.map(({ id, level }) => [id, level]), staff, switches.reputation, switches.lifeguards, currentWeatherOf(session.state), history.length, goals.length, tiersReachedOf(session.state), session.state.buffs.days, switches.buffs, session.state.training.points, switches.training, animations.running?.kind, gameNumber]);
   if (signature === shownParameters) return;
   shownParameters = signature;
   panel.replaceChildren(...parameterSections(session.state));
@@ -790,6 +794,7 @@ function renderVariables(): void {
     effects: `${state.buildings.filter(({ model }) => describeEffect(model)).length} en action`,
     weather: weathers[currentWeatherOf(state)],
     buffs: `${activeBuffsOf(state).length} actifs`,
+    training: describeTraining(state),
     breakdowns: `${state.buildings.filter(({ repairTicks }) => repairTicks !== null).length} en panne`,
   };
   for (const key of VARIABLES) {
@@ -975,6 +980,7 @@ el("away-form").addEventListener("submit", (event) => {
   const field = el<HTMLInputElement>("away-input");
   const hours = Number(field.value.replace(",", ".") || field.placeholder);
   if (!(hours > 0 && hours <= 8_760)) return say("Entrez un nombre d'heures, par exemple 8 ou 0,5.");
+  session.passTime(hours * 3_600_000);
   const report = session.comeBack(hours * 3_600_000);
   say(report ? `Absence simulée. ${cashLeft()}` : "Absence simulée : le parc n'a rien gagné. Il lui faut des vestiaires et une attraction.");
   store();
@@ -1028,6 +1034,17 @@ fillShop("shop-services", SERVICES);
 prepareVisitors();
 prepareStaff();
 prepareBuffs(el("buffs"));
+prepareTraining(
+  el("training"),
+  (command) => {
+    const result = session.dispatch(command);
+    report(result, "Le chef part en formation.");
+    return result;
+  },
+  // Le geste se joue dans le jeu. Ici, il est toujours réussi.
+  () => report(session.dispatch({ type: "finishGesture", hits: GESTURE_TRIES }), "Geste réussi (test)."),
+);
+el("skip-training").addEventListener("click", () => report(session.admin({ type: "skipTraining" }), "Formation finie, chefs reposés."));
 el("add-buff-days").addEventListener("click", () => report(session.admin({ type: "addBuffDays", days: 5 }), "5 jours ajoutés à chaque série."));
 prepareAchievements(el("panel-achievements"));
 prepareWeather();
@@ -1045,6 +1062,8 @@ requestAnimationFrame(function frame(now) {
     session.comeBack(awayMs);
     store();
   }
+  // L'horloge de l'appareil peut reculer.
+  session.passTime(Math.max(0, awayMs));
   const elapsedMs = Math.min(Math.max(now - last, 0), MAX_FRAME_MS);
   session.advance(elapsedMs);
   runAuto(elapsedMs);

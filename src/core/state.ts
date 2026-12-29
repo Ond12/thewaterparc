@@ -7,9 +7,10 @@ import { NEEDS, type ModelId, type Need } from "./catalog.ts";
 import type { GoalId } from "./goals.ts";
 import { isSeed } from "./lib/random.ts";
 import { noStaff, type Staff } from "./staff.ts";
+import { newTraining, type Training } from "./training.ts";
 import { newWeather, type WeatherState } from "./weather.ts";
 
-export const SAVE_VERSION = 26;
+export const SAVE_VERSION = 27;
 /** Durée réelle d'un tour à la vitesse normale : une journée dure 5,6 secondes. */
 export const TICK_MS = 3.125;
 export const TICKS_PER_DAY = balance.ticksPerDay;
@@ -74,7 +75,7 @@ export type Visitor = {
 };
 
 /** Ce que le panneau admin peut couper chez les visiteurs, pour tester chaque variable séparément. */
-export const VARIABLES = ["satisfaction", ...NEEDS, "queues", "walking", "reputation", "lifeguards", "cleanliness", "breakdowns", "effects", "weather", "buffs"] as const;
+export const VARIABLES = ["satisfaction", ...NEEDS, "queues", "walking", "reputation", "lifeguards", "cleanliness", "breakdowns", "effects", "weather", "buffs", "training"] as const;
 export type Variable = (typeof VARIABLES)[number];
 
 export const allVariablesOn = (): Record<Variable, boolean> => ({
@@ -92,6 +93,7 @@ export const allVariablesOn = (): Record<Variable, boolean> => ({
   effects: true,
   weather: true,
   buffs: true,
+  training: true,
 });
 
 /** Ce qui s'est passé dans un élément du parc pendant une journée. Les durées sont en tours. */
@@ -251,6 +253,7 @@ export type GameState = {
   /** Temps d'ouverture avant le prochain coup de main du joueur. */
   help: { waitTicks: number };
   weather: WeatherState;
+  training: Training;
   variables: Record<Variable, boolean>;
 };
 
@@ -281,6 +284,7 @@ export function createState(seed: number): GameState {
     animations: newAnimations(),
     ...newActions(),
     weather: newWeather(seed),
+    training: newTraining(),
     variables: allVariablesOn(),
   };
 }

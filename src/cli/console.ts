@@ -31,6 +31,7 @@ import { SPEEDS, TICK_MS, TICKS_PER_DAY, VARIABLES, type Speed, type Variable } 
 import { overallRatingOf } from "../core/reputation.ts";
 import { occupancyOf, summarizeVisitors } from "../core/stats.ts";
 import { entryPriceOf, expectedVisitors, snackPriceOf } from "../core/systems/visitors.ts";
+import { GESTURE_TRIES, TRAINING_KINDS, trainingOf, type StatId, type TrainingKind } from "../core/training.ts";
 import {
   animations,
   describeAdvice,
@@ -60,6 +61,8 @@ import {
   jobs,
   listAchievements,
   listBuffs,
+  findStat,
+  listTraining,
   models,
   needs,
   parseMoney,
@@ -101,6 +104,10 @@ const HELP = `Commandes :
   objectifs         voir les objectifs à atteindre et leur récompense
   succes            voir les succès et leurs paliers
   buffs [jours]     voir les buffs, ou ajouter des jours à leurs séries (test)
+  formations        voir les chefs d'équipe et leurs stats
+  former <stat> <${TRAINING_KINDS.map((kind) => trainingOf(kind).hours).join("|")}> envoyer un chef en formation, par exemple : former soin 5
+  geste <0-${GESTURE_TRIES}>       jouer le geste d'adresse au retour, avec ce nombre d'essais réussis
+  terminer          finir la formation en cours et reposer les chefs (test)
   absence <heures>  simuler une absence, jeu fermé (test)
   visiteurs         voir qui est dans le parc
   variables         voir les variables des visiteurs (test)
@@ -203,9 +210,21 @@ export class TestConsole {
         return `${summarizeAchievements(this.#session.state)}\n${listAchievements(this.#session.state)}`;
       case "buffs":
         return arg === "" ? listBuffs(this.#session.state) : this.#report(this.#session.admin({ type: "addBuffDays", days: Number(arg) }));
+      case "formations":
+        return listTraining(this.#session.state);
+      case "former": {
+        const [, stat = "", hours = ""] = /^(.*?)\s*(\d*)$/.exec(arg)!;
+        const kind = TRAINING_KINDS.find((item) => trainingOf(item).hours === Number(hours));
+        return this.#train(this.#session.dispatch({ type: "startTraining", stat: findStat(stat) as StatId, kind: kind as TrainingKind }));
+      }
+      case "geste":
+        return this.#train(this.#session.dispatch({ type: "finishGesture", hits: arg === "" ? NaN : Number(arg) }));
+      case "terminer":
+        return this.#train(this.#session.admin({ type: "skipTraining" }));
       case "absence": {
         const hours = Number(arg.replace(",", "."));
         if (arg === "" || !(hours >= 0 && hours <= MAX_AWAY_HOURS)) return `Indiquez une durée de 0 à ${MAX_AWAY_HOURS} heures.`;
+        this.#session.passTime(hours * 3_600_000);
         return this.#session.comeBack(hours * 3_600_000) ? this.#status() : "Cette absence n'a rien rapporté.";
       }
       case "visiteurs":
@@ -247,6 +266,10 @@ export class TestConsole {
 
   #report(result: Result): string {
     return result.ok ? this.#status() : refusals[result.reason];
+  }
+
+  #train(result: Result): string {
+    return result.ok ? listTraining(this.#session.state) : refusals[result.reason];
   }
 
   #status(): string {

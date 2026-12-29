@@ -4,6 +4,7 @@ import { effectsOf } from "../effects.ts";
 import type { Emit } from "../events.ts";
 import { nextRandom } from "../lib/random.ts";
 import { closureOf, placeOf } from "../places.ts";
+import { statEffectOf } from "../training.ts";
 import type { Building, DeepReadonly, GameState, Visitor } from "../state.ts";
 import { evacuate, suffer } from "./visitors.ts";
 
@@ -45,15 +46,16 @@ export function breakDown(state: GameState, building: Building, emit: Emit): voi
 /** Un technicien par panne, la plus avancée d'abord. Les autres entretiennent les attractions les plus usées. */
 function sendTechnicians(state: GameState): void {
   let free = state.staff.technician;
+  const speed = 1 + statEffectOf(state, "repair") / 100;
   const broken = state.buildings.filter((building) => building.repairTicks !== null);
   broken.sort((a, b) => a.repairTicks! - b.repairTicks! || a.id - b.id);
   for (const building of broken.slice(0, free)) {
-    advanceRepair(building, 1);
+    advanceRepair(building, speed);
   }
   free -= Math.min(free, broken.length);
   const worn = state.buildings.filter(({ repairTicks, wear }) => repairTicks === null && wear > settings.upkeepAboveWear);
   worn.sort((a, b) => b.wear - a.wear || a.id - b.id);
-  for (const building of worn.slice(0, free)) building.wear = Math.max(0, building.wear - settings.upkeepPerTick);
+  for (const building of worn.slice(0, free)) building.wear = Math.max(0, building.wear - settings.upkeepPerTick * speed);
   state.today.work.technician += Math.min(state.staff.technician, broken.length + worn.length);
 }
 
@@ -71,8 +73,9 @@ function repair(building: Building): void {
 function sendCleaners(state: GameState): void {
   const dirty = state.buildings.filter(({ cleanliness }) => cleanliness < settings.cleanBelow);
   dirty.sort((a, b) => a.cleanliness - b.cleanliness || a.id - b.id);
+  const speed = 1 + statEffectOf(state, "speed") / 100;
   for (const building of dirty.slice(0, state.staff.cleaner)) {
-    clean(building, settings.cleaningPerTick);
+    clean(building, settings.cleaningPerTick * speed);
   }
   state.today.work.cleaner += Math.min(state.staff.cleaner, dirty.length);
 }
@@ -102,9 +105,9 @@ export function wearOut(state: GameState, building: Building, emit: Emit): void 
   const { capacity } = statsOf(building.model, building.level);
   const { wearPercent, dirtPercent } = effectsOf(state, building.model);
   if (state.variables.breakdowns && isAttraction(building.model)) {
-    building.wear = Math.min(100, building.wear + (settings.wearPerUse * wearPercent) / 100 / capacity);
+    building.wear = Math.min(100, building.wear + (settings.wearPerUse * wearPercent * (100 - statEffectOf(state, "prevention"))) / 10_000 / capacity);
   }
-  if (state.variables.cleanliness) soil(state, building, (settings.dirtPerUse * dirtPercent) / 100 / capacity, emit);
+  if (state.variables.cleanliness) soil(state, building, (settings.dirtPerUse * dirtPercent * (100 - statEffectOf(state, "care"))) / 10_000 / capacity, emit);
 }
 
 export function soil(state: GameState, building: Building, dirt: number, emit: Emit): void {

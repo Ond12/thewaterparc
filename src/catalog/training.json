@@ -1,0 +1,18 @@
+{
+  "kinds": {
+    "course": { "hours": 5, "points": 100, "bonus": 25 },
+    "longCourse": { "hours": 10, "points": 180, "bonus": 45 },
+    "seminar": { "hours": 24, "points": 360, "bonus": 90 }
+  },
+  "stats": {
+    "vigilance": { "job": "lifeguard", "perLevel": 0.5 },
+    "welcome": { "job": "lifeguard", "perLevel": 0.2 },
+    "speed": { "job": "cleaner", "perLevel": 5 },
+    "care": { "job": "cleaner", "perLevel": 2 },
+    "repair": { "job": "technician", "perLevel": 5 },
+    "prevention": { "job": "technician", "perLevel": 2 }
+  },
+  "maxLevel": 10,
+  "pointsPerLevel": 40,
+  "tries": 3
+}

@@ -19,13 +19,14 @@ import { reputationFactorOf } from "../core/reputation.ts";
 import { TICK_MS, type DeepReadonly, type GameState } from "../core/state.ts";
 import { buildingCostsOf, currentWageOf, wagesOf } from "../core/costs.ts";
 import { JOBS } from "../core/staff.ts";
+import { GESTURE_TRIES, jobOf, MAX_STAT_LEVEL, pointsForLevel, STATS, statLevelOf, TRAINING_KINDS, trainingOf } from "../core/training.ts";
 import { cappedCostsOf } from "../core/systems/finance.ts";
 import { breakdownRiskOf } from "../core/systems/maintenance.ts";
 import { tipValueOf } from "../core/tips.ts";
 import weatherSettings from "../catalog/weather.json" with { type: "json" };
 import { currentWeatherOf, frequencyOf, weatherOf, WEATHERS } from "../core/weather.ts";
 import { attendanceOf, snackPriceOf } from "../core/systems/visitors.ts";
-import { animations, buffNames, describeBuffFault, describeBuffRule, describeStrength, describeEffect, describeGoal, formatClock, formatEuros, formatFactor, formatMoneyShort as formatMoney, formatWait, jobs, models, needs, placeStatuses, traits, weathers } from "../text/fr.ts";
+import { animations, buffNames, describeBuffFault, describeBuffRule, describeStrength, describeEffect, describeGoal, formatClock, formatEuros, formatFactor, formatMoneyShort as formatMoney, formatWait, jobs, models, needs, chiefs, describeStat, statNames, trainingNames, placeStatuses, traits, weathers } from "../text/fr.ts";
 
 type Row = [label: string, ...values: string[]];
 
@@ -62,7 +63,7 @@ function table(title: string, head: string[], rows: Row[], note?: string): HTMLE
 }
 
 function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
-  const { attracted, base, prestige, entryPriceCents, rating, reputationFactor, animationFactor, weatherFactor, buffFactor, expected } = attendanceOf(state);
+  const { attracted, base, prestige, entryPriceCents, rating, reputationFactor, animationFactor, weatherFactor, buffFactor, trainingFactor, expected } = attendanceOf(state);
   const bonus = incomeBonusOf(state);
   const income = Math.round(expected * entryPriceCents * (1 + bonus / 100));
   const factor = (1 + bonus / 100).toLocaleString("fr-FR", { maximumFractionDigits: 3 });
@@ -83,7 +84,8 @@ function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
       ["Effet de l'animation", runningAnimationOf(state) ? animations[state.animations.running!.kind] : "aucune en cours", `× ${number(animationFactor)}`],
       ["Effet de la météo", weathers[currentWeatherOf(state)], `× ${number(weatherFactor)}`],
       ["Effet des buffs", "sur les visiteurs", `× ${number(buffFactor)}`],
-      ["Visiteurs attendus", `${number(base)} × ${number(reputationFactor)} × ${number(animationFactor)} × ${number(weatherFactor)} × ${number(buffFactor)}`, number(expected)],
+      ["Effet de la vigilance", "formation des maîtres-nageurs, attractions surveillées", `× ${number(trainingFactor)}`],
+      ["Visiteurs attendus", `${number(base)} × ${number(reputationFactor)} × ${number(animationFactor)} × ${number(weatherFactor)} × ${number(buffFactor)} × ${number(trainingFactor)}`, number(expected)],
       ["Prix d'entrée", `${formatMoney(balance.entryPriceCents)} × prestige ${formatFactor(prestige)}`, formatMoney(entryPriceCents)],
       ["Bonus de recettes", `succès : ${number(achievementSettings.bonusPercent)} % × ${tiersReachedOf(state)} paliers, plus les buffs`, `× ${factor}`],
       ["Entrées prévues", `${number(expected)} × ${formatMoney(entryPriceCents)} × ${factor}`, formatMoney(income)],
@@ -263,6 +265,21 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
         formatMoney(currentWageOf(state, job)),
       ]),
       `${JOBS.map((job) => `${jobs[job].one} : ${jobs[job].role}.`).join(" ")} Sans maître-nageur, une attraction attire ${100 - staffing.unguardedVisitorsPercent} % de visiteurs en moins. Embaucher ne coûte rien, mais une journée commencée est due. Les salaires comptent dans les coûts du jour, donc dans leur limite. Au plus ${staffing.maxPerJob} employés par métier.`,
+    ),
+    table(
+      "Formations",
+      ["Formation", "Durée réelle", "Points", "Geste réussi"],
+      TRAINING_KINDS.map((kind) => {
+        const { hours, points, bonus } = trainingOf(kind);
+        return [trainingNames[kind], `${hours} h`, `+${points}`, `+${bonus} au plus`];
+      }),
+      `Une seule formation à la fois. Elle avance aussi en pause et jeu fermé. Au retour, le geste d'adresse se joue en ${GESTURE_TRIES} essais, et le chef se repose aussi longtemps que sa formation a duré.`,
+    ),
+    table(
+      "Stats des équipes",
+      ["Stat", "Chef", "Par niveau", `Niveau ${MAX_STAT_LEVEL}`, "Votre niveau"],
+      STATS.map((stat) => [statNames[stat], chiefs[jobOf(stat)], describeStat(stat, 1), describeStat(stat, MAX_STAT_LEVEL), String(statLevelOf(state, stat))]),
+      `Le premier niveau demande ${pointsForLevel(1)} points, et chaque niveau suivant ${pointsForLevel(1)} de plus que le précédent. La Vigilance ne joue que sur les attractions surveillées, l'Accueil à l'arrivée de chaque visiteur. Sans employé du métier, l'effet s'arrête mais le niveau reste.`,
     ),
     table(
       "Propreté, de 0 à 100",

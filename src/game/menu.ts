@@ -1,6 +1,7 @@
 import { prepareAchievements, renderAchievements } from "../admin/achievements.ts";
 import { prepareBuffs, renderBuffs } from "../admin/buffs.ts";
 import { prepareHistory, renderHistory } from "../admin/history.ts";
+import { prepareTraining, renderTraining } from "../admin/training.ts";
 import { ANIMATIONS, CHARGE_TICKS, animationOf, isAnimationReady } from "../core/animations.ts";
 import { isAttraction } from "../core/catalog.ts";
 import type { Command, Result } from "../core/commands.ts";
@@ -57,7 +58,7 @@ function showTab(tab: Tab): void {
 }
 
 /** `act` envoie une commande au moteur et sauvegarde. */
-export function prepareMenu(act: (command: Command) => Result): void {
+export function prepareMenu(act: (command: Command) => Result, playGesture: () => void): void {
   TABS.forEach((tab, i) => {
     const button = el(`tab-${tab}`);
     button.addEventListener("click", () => {
@@ -123,6 +124,16 @@ export function prepareMenu(act: (command: Command) => Result): void {
     el("staff").append(row);
   }
 
+  prepareTraining(
+    el("training"),
+    (command) => {
+      const result = act(command);
+      setText("menu-message", result.ok ? "" : refusals[result.reason]);
+      return result;
+    },
+    playGesture,
+  );
+
   for (const id of GOALS) {
     const row = node("li", `goal-${id}`);
     const bar = node("progress", `goal-bar-${id}`);
@@ -133,6 +144,12 @@ export function prepareMenu(act: (command: Command) => Result): void {
   prepareBuffs(el("buffs"));
   prepareAchievements(el("achievements"));
   prepareHistory();
+}
+
+/** Un chef de retour attend son geste d'adresse : le chemin jusqu'à lui est en jaune. */
+export function renderAlert(state: ReadState): void {
+  const waiting = state.training.returned !== null && state.variables.training;
+  for (const id of ["manage-open", "manage-staff", "tab-staff"]) el(id).classList.toggle("main", waiting);
 }
 
 /** Appelé à chaque image quand le menu est ouvert. `game` change à chaque nouvelle partie. */
@@ -163,6 +180,7 @@ function renderStaff(state: ReadState): void {
     setText(`wage-${job}`, `${formatEuros(currentWageOf(state, job))}/j. ${found ? describeAdvice(found) : "Rien à signaler"}`);
     el<HTMLButtonElement>(`fire-${job}`).disabled = state.staff[job] === 0;
   }
+  renderTraining(state);
 }
 
 /** Ceux qui restent d'abord, dans l'ordre, puis ceux déjà atteints. */

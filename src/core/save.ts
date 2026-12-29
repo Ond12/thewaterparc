@@ -8,6 +8,7 @@ import { isSeed } from "./lib/random.ts";
 import { JOBS, MAX_PER_JOB, noStaff } from "./staff.ts";
 import { resultOf } from "./stats.ts";
 import { allVariablesOn, COMPLAINTS, emptyDay, emptyPlace, newActions, newAnimations, PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type Building, type DayRecord, type DayStats, type GameState, type Visitor, VARIABLES } from "./state.ts";
+import { isStatId, isTrainingKind, MAX_STAT_POINTS, newTraining, STATS, trainingOf, type TrainingKind } from "./training.ts";
 import { isWeatherId, newWeather } from "./weather.ts";
 
 export type SaveProblem = "unreadable" | "newerVersion" | "invalid";
@@ -102,6 +103,11 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
   if (current.version === 24) current = { ...withAchievements(current), version: 25 };
   // La version 26 ajoute les buffs. Les séries déjà comptées pour les succès continuent.
   if (current.version === 25) current = { ...withBuffs(current), version: 26 };
+  // La version 27 ajoute les formations des chefs d'équipe.
+  if (current.version === 26) {
+    const { variables } = current;
+    current = { ...current, version: 27, training: newTraining(), variables: isRecord(variables) ? { ...variables, training: true } : variables };
+  }
   return current;
 }
 
@@ -307,6 +313,7 @@ function isGameState(data: Record<string, unknown>): data is GameState {
     areAnimations(data.animations) &&
     areTips(data.tips) &&
     isWeather(data.weather) &&
+    isTraining(data.training) &&
     hasAll(data.help, ["waitTicks"], isCount) &&
     hasAll(data.staff, JOBS, (count) => isCount(count) && (count as number) <= MAX_PER_JOB) &&
     hasAll(variables, VARIABLES, (value) => typeof value === "boolean")
@@ -342,6 +349,16 @@ const isWeather = (value: unknown) =>
   isPeriod(value.kind, value.daysLeft) &&
   isRecord(value.next) &&
   isPeriod(value.next.kind, value.next.days);
+
+const isCourse = (value: unknown): value is Record<string, unknown> => isRecord(value) && isStatId(value.stat) && isTrainingKind(value.kind);
+
+const isTraining = (value: unknown) =>
+  isRecord(value) &&
+  hasAll(value.points, STATS, (points) => isCount(points) && (points as number) <= MAX_STAT_POINTS) &&
+  hasAll(value.restMs, JOBS, isPositive) &&
+  (value.returned === null || isCourse(value.returned)) &&
+  (value.running === null ||
+    (isCourse(value.running) && isPositive(value.running.leftMs) && value.running.leftMs !== 0 && (value.running.leftMs as number) <= trainingOf(value.running.kind as TrainingKind).durationMs));
 
 const isPeriod = (kind: unknown, days: unknown) => isWeatherId(kind) && isCount(days) && days !== 0;
 
@@ -414,7 +431,7 @@ function areBuildings(list: unknown, nextId: number): list is Building[] {
     if (!Number.isSafeInteger(id) || id <= previous) return false;
     if (!Number.isInteger(level) || level < MIN_LEVEL || level > maxLevelOf(item.model)) return false;
     if (!isLevel(item.cleanliness) || !isLevel(item.wear) || typeof item.tooDirty !== "boolean") return false;
-    if (item.repairTicks !== null && !(isCount(item.repairTicks) && isAttraction(item.model))) return false;
+    if (item.repairTicks !== null && !(isPositive(item.repairTicks) && isAttraction(item.model))) return false;
     previous = id;
   }
   return nextId > previous;

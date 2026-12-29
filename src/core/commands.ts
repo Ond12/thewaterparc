@@ -14,8 +14,10 @@ import { breakDown, canBreakDown, clearMaintenance, giveHelp, helpNeededBy, soil
 import { fire, hire } from "./systems/staff.ts";
 import { catchTip, offerTip } from "./systems/tips.ts";
 import { startDay } from "./systems/time.ts";
+import { finishGesture, skipTraining, startTraining } from "./systems/training.ts";
 import { setVariable } from "./systems/visitors.ts";
 import { setWeather } from "./systems/weather.ts";
+import { GESTURE_TRIES, isStatId, isTrainingKind, trainingBlockOf, type StatId, type TrainingBlock, type TrainingKind } from "./training.ts";
 import { isWeatherId, type WeatherId } from "./weather.ts";
 
 /** Ce que le joueur peut faire. */
@@ -29,7 +31,10 @@ export type Command =
   | { type: "fire"; job: Job }
   | { type: "launchAnimation"; kind: AnimationId }
   | { type: "catchTip" }
-  | { type: "help"; building: number };
+  | { type: "help"; building: number }
+  | { type: "startTraining"; stat: StatId; kind: TrainingKind }
+  /** Essais réussis du geste d'adresse, 0 pour s'en passer. */
+  | { type: "finishGesture"; hits: number };
 
 /** Réservé aux tests : le jeu final n'appelle jamais ces commandes. */
 export type AdminCommand =
@@ -37,6 +42,7 @@ export type AdminCommand =
   | { type: "finishDay" }
   | { type: "chargeAnimations" }
   | { type: "offerTip" }
+  | { type: "skipTraining" }
   | { type: "addBuffDays"; days: number }
   | { type: "setWeather"; kind: WeatherId }
   | { type: "breakDown"; building: number }
@@ -69,7 +75,11 @@ export type RefusalReason =
   | "tipAlreadyThere"
   | "nothingToFix"
   | "helpNotReady"
-  | "unknownWeather";
+  | "unknownWeather"
+  | "unknownTraining"
+  | "noGesture"
+  | "invalidHits"
+  | TrainingBlock;
 export type Result = { ok: true } | { ok: false; reason: RefusalReason };
 
 const OK: Result = { ok: true };
@@ -125,6 +135,18 @@ function execute(state: GameState, command: Command, emit: Emit): Result {
       giveHelp(state, building, emit);
       return OK;
     }
+    case "startTraining": {
+      if (!isStatId(command.stat) || !isTrainingKind(command.kind)) return result(false, "unknownTraining");
+      const block = trainingBlockOf(state, command.stat);
+      if (block) return result(false, block);
+      startTraining(state, command.stat, command.kind, emit);
+      return OK;
+    }
+    case "finishGesture":
+      if (!Number.isInteger(command.hits) || command.hits < 0 || command.hits > GESTURE_TRIES) return result(false, "invalidHits");
+      if (!state.training.returned) return result(false, "noGesture");
+      finishGesture(state, command.hits, emit);
+      return OK;
   }
 }
 
@@ -143,6 +165,10 @@ export function applyAdminCommand(state: GameState, command: AdminCommand, tick:
     case "offerTip":
       if (state.tips.offered) return result(false, "tipAlreadyThere");
       offerTip(state, emit);
+      return OK;
+    case "skipTraining":
+      if (!state.variables.training) return result(false, "variableOff");
+      skipTraining(state, emit);
       return OK;
     case "addBuffDays":
       if (!Number.isSafeInteger(command.days) || command.days < 1 || command.days > 1_000) return result(false, "invalidDays");

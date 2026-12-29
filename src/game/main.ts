@@ -1,7 +1,7 @@
 import * as Phaser from "phaser";
 import "./style.css";
 import { isAttraction, MAX_POINTS, MIN_LEVEL, pointsOf, priceOf, resaleValueOf, statsOf, TRAITS, upgradePriceOf, visitorsOf, type ModelId } from "../core/catalog.ts";
-import type { Result } from "../core/commands.ts";
+import type { Command, Result } from "../core/commands.ts";
 import { debuffsOf } from "../core/debuffs.ts";
 import { nextPurchaseOf } from "../core/next.ts";
 import { closureOf } from "../core/places.ts";
@@ -17,8 +17,9 @@ import { currentWeatherOf } from "../core/weather.ts";
 import { closures, describeEffect, describeEvent, describeNextPurchase, formatEuros, formatMoneyShort, formatSpeed, models, nameDebuff, refusals, saveProblems, traits, weathers } from "../text/fr.ts";
 import { project } from "./art/geometry.ts";
 import { Viewpoint } from "./camera.ts";
+import { prepareGesture } from "./gesture.ts";
 import { MAP } from "./layout.ts";
-import { canLaunch, isMenuOpen, openMenu, prepareMenu, renderMenu } from "./menu.ts";
+import { canLaunch, isMenuOpen, openMenu, prepareMenu, renderAlert, renderMenu } from "./menu.ts";
 import { fillPictures, showPicture } from "./pictures.ts";
 import { centerOf, ParkScene } from "./scene.ts";
 import { prepareShop, renderShop, showCategory } from "./shop.ts";
@@ -50,6 +51,7 @@ let messageUntil = 0;
 let sellAsked = false;
 /** Change à chaque partie commencée ou chargée. */
 let gameNumber = 0;
+let justCameBack = false;
 
 function say(text: string): void {
   setText("message", text);
@@ -68,7 +70,9 @@ function use(next: GameSession): void {
     if (event.type === "built" || event.type === "upgraded") scene.celebrate(event.model);
     if (event.type === "tipCaught") scene.pickUpTip();
     if (event.type === "animationStarted") scene.startAnimation(event.kind);
-    if (event.type === "dayEnded") store();
+    // Au retour d'une absence, ses gains sont annoncés juste avant.
+    if (event.type === "trainingEnded") say([justCameBack ? el("message").textContent : "", describeEvent(event)].filter(Boolean).join(" "));
+    if (event.type === "dayEnded" || event.type === "trainingEnded") store();
   });
 }
 
@@ -124,9 +128,12 @@ function advance(elapsedMs: number): void {
   const awayMs = Date.now() - lastSeen;
   lastSeen = Date.now();
   if (awayMs >= MIN_AWAY_MS) {
-    session.comeBack(awayMs);
+    justCameBack = session.comeBack(awayMs) !== null;
     store();
   }
+  // L'horloge de l'appareil peut reculer.
+  session.passTime(Math.max(0, awayMs));
+  justCameBack = false;
   const ms = Math.min(elapsedMs, MAX_FRAME_MS);
   session.advance(ms);
   if (running && session.state.clock.phase !== "open") {
@@ -178,6 +185,7 @@ function render(): void {
   if (selected) renderCard(selected);
   el("animate").classList.toggle("main", canLaunch(state));
   renderShop(state);
+  renderAlert(state);
   if (isMenuOpen()) renderMenu(state, gameNumber);
 }
 
@@ -305,11 +313,12 @@ function askRestart(on: boolean): void {
 }
 menu.addEventListener("close", () => askRestart(false));
 el("animate").addEventListener("click", () => openMenu("show"));
-prepareMenu((command) => {
+const act = (command: Command): Result => {
   const result = session.dispatch(command);
   if (result.ok) store();
   return result;
-});
+};
+prepareMenu(act, prepareGesture(() => session.state, act));
 function replaceGame(next: GameSession, message: string): void {
   use(next);
   scene.settle();

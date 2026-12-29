@@ -271,3 +271,18 @@ th:nth-child(-n+2), td:nth-child(-n+2) { text-align: left; }
   .variable input { min-height: 0; }
   .place summary { display: list-item; padding-block: 11px; }
 }
+
+#training { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; margin-bottom: 6px; }
+#training > progress, #training .why, #training .kinds, #training .chiefs { grid-column: 1 / -1; }
+#training > progress, #training .stat progress { border: 1px solid var(--soft); }
+#training .why { color: var(--soft); font-size: 13px; }
+#training .kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+#training .kinds button { display: grid; justify-items: center; padding-inline: 2px; line-height: 1.25; }
+#training .kinds span, #training .stat span, #training .state { font-size: 13px; font-weight: 400; }
+#training ul { margin: 0; padding: 0; list-style: none; }
+#training li { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 6px; padding-block: 4px; border-bottom: 1px solid var(--line); }
+#training .chief { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+#training .state { flex: none; color: var(--soft); }
+#training .stat { display: grid; grid-template-columns: minmax(0, 1fr) 4.2em; gap: 0 6px; align-items: center; padding: 3px 6px; text-align: left; line-height: 1.3; }
+#training .stat .effect { grid-column: 1 / -1; }
+#training .level, #training .points { text-align: right; }

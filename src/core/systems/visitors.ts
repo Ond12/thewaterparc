@@ -17,6 +17,7 @@ import {
   type Variable,
   type Visitor,
 } from "../state.ts";
+import { statEffectOf } from "../training.ts";
 import { currentWeatherOf, weatherOf } from "../weather.ts";
 import { mainComplaintOf, occupancyOf, type Occupancy } from "../stats.ts";
 import { sellEntry } from "./finance.ts";
@@ -38,6 +39,8 @@ export type Attendance = {
   weatherFactor: number;
   /** Effet des buffs du parc : 1 sans buff. */
   buffFactor: number;
+  /** Effet de la vigilance des maîtres-nageurs, sur la part du public venue pour une attraction surveillée. */
+  trainingFactor: number;
   expected: number;
 };
 
@@ -94,8 +97,10 @@ export function attendanceOf(state: DeepReadonly<GameState>): Attendance {
   const animationFactor = 1 + (runningAnimationOf(state)?.visitorsPercent ?? 0) / 100;
   const weatherFactor = weatherFactorOf(state, attracted, base);
   const buffFactor = 1 + buffEffectOf(state, "visitors") / 100;
-  const expected = Math.round(base * reputationFactor * animationFactor * weatherFactor * buffFactor);
-  return { attracted, base, prestige, entryPriceCents, rating, reputationFactor, animationFactor, weatherFactor, buffFactor, expected };
+  const watched = attracted.reduce((sum, { model, visitors, guarded }) => sum + (guarded && effectsOf(state, model).needsLifeguard ? visitors : 0), 0);
+  const trainingFactor = base === 0 ? 1 : 1 + ((statEffectOf(state, "vigilance") / 100) * watched) / base;
+  const expected = Math.round(base * reputationFactor * animationFactor * weatherFactor * buffFactor * trainingFactor);
+  return { attracted, base, prestige, entryPriceCents, rating, reputationFactor, animationFactor, weatherFactor, buffFactor, trainingFactor, expected };
 }
 
 export const entryPriceOf = (state: DeepReadonly<GameState>): number => attendanceOf(state).entryPriceCents;
@@ -136,7 +141,7 @@ function welcome(state: GameState): void {
   const rooms = state.buildings.filter(({ model }) => model === "changingRooms").filter((building) => !closureOf(building));
   const first = best(rooms, (room) => -waitAt(state, room, occupancy.get(room.id)));
   if (first) walkTo(state, visitor, first);
-  changeSatisfaction(state, visitor, (runningAnimationOf(state)?.satisfaction ?? 0) + buffEffectOf(state, "satisfaction"));
+  changeSatisfaction(state, visitor, (runningAnimationOf(state)?.satisfaction ?? 0) + buffEffectOf(state, "satisfaction") + statEffectOf(state, "welcome"));
   state.visitors.push(visitor);
 }
 

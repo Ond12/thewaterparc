@@ -260,3 +260,41 @@ h3 { margin: 0; font-size: 21px; font-weight: 400; color: var(--title); }
 #history-bars > :nth-child(n + 28) span { left: auto; right: 0; transform: none; }
 #history-rows { margin: 0; padding: 0; list-style: none; font-size: 17px; }
 summary { min-height: 44px; padding-top: 10px; cursor: pointer; }
+
+/* Formations : l'état et les durées en haut, puis les trois chefs et leurs stats */
+#training { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 6px 8px; align-items: center; }
+#training .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#training .status { height: 44px; font-size: 20px; line-height: 21px; white-space: normal; display: flex; align-items: center; }
+#training > progress, #training .why, #training .kinds, #training .chiefs { grid-column: 1 / -1; }
+#training .why { font-size: 17px; color: var(--soft); }
+#training .kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+#training .kinds button { display: grid; justify-items: center; padding: 3px 4px 5px; line-height: 1; }
+#menu-pages .kinds button:disabled span { color: inherit; }
+#training li { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 6px; }
+#training .chief { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+#training .state { flex: none; }
+#training .stat { display: grid; grid-template-columns: minmax(0, 1fr) 64px; column-gap: 6px; align-items: center; padding: 4px 8px 6px; text-align: left; line-height: 18px; }
+#training .stat .effect { grid-column: 1 / -1; }
+#training .level, #training .points { text-align: right; }
+#menu-pages .stat[aria-pressed="true"] span { color: #fff; }
+#manage-open.main, #manage button.main, #tabs button.main { background: var(--sun); }
+
+#gesture { width: min(420px, calc(100vw - 16px)); height: max-content; }
+#gesture[open] { display: block; }
+#gesture .body { gap: 10px; padding: 14px; text-align: center; }
+#gesture-gain { font-size: 22px; }
+#gesture-text { height: 44px; display: grid; place-items: center; line-height: 20px; }
+#gesture-track { position: relative; height: 48px; border: 2px solid var(--ink); background: #e9a08c; box-shadow: inset 2px 2px 0 #c97863; }
+#gesture-zone { position: absolute; top: 0; bottom: 0; background: #4fb84a; box-shadow: inset 2px 2px 0 #8fe08a, inset -2px -2px 0 #2b7f33; }
+#gesture-cursor { position: absolute; top: -7px; bottom: -7px; width: 8px; margin-left: -4px; border: 2px solid var(--ink); background: #fff; }
+#gesture-pips { display: flex; justify-content: center; gap: 8px; }
+#gesture-pips i { width: 18px; height: 18px; border: 2px solid var(--ink); background: #e2d5b4; }
+#gesture-pips .won { background: #4fb84a; } #gesture-pips .lost { background: #d8553f; }
+#gesture-stop { height: 60px; font-size: 26px; touch-action: none; }
+@media (max-width: 480px) {
+  #training { grid-template-columns: minmax(0, 1fr) 118px; }
+  #training .stat { grid-template-columns: minmax(0, 1fr) 46px; column-gap: 2px; padding-inline: 5px; }
+  #menu-pages .stat strong { font-size: 18px; }
+  #training .stat .effect { height: 36px; white-space: normal; }
+  #menu-pages .chief strong { font-size: 18px; }
+}

@@ -6,6 +6,8 @@ export type BakedPiece = {
   y: number;
   /** Null : le sol. */
   row: number | null;
+  /** L'eau des bassins, plus lente que le reste. */
+  calm?: boolean;
 };
 export type Atlas = {
   /** Planche, x, y, largeur, hauteur. */

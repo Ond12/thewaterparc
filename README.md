@@ -21,7 +21,7 @@ Si PowerShell refuse d'exécuter `npm`, utiliser « Invite de commandes » à la
 | `npm run typecheck` | Vérifie les types |
 | `npm run build` | Construit le panneau en un seul fichier, `dist/index.html` |
 | `npm run build:jeu` | Construit le jeu en un seul fichier, `dist-jeu/index.html` |
-| `npm run dessins` | Refabrique toutes les images du jeu (environ une minute), à relancer après un changement dans `src/game/art`, `layout.ts`, `fun.ts` ou `plan.ts` |
+| `npm run dessins` | Refabrique toutes les images du jeu (une à deux minutes), à relancer après un changement dans `src/game/art`, `layout.ts`, `fun.ts` ou `plan.ts` |
 
 ## Organisation
 

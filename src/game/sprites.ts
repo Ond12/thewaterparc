@@ -12,7 +12,7 @@ const sheetUrls = import.meta.glob<string>("./assets/parc-*.png", { eager: true,
 /** Un morceau de dessin, avec sa position. `frames` a une image, ou une par temps de l'animation. */
 /** Planche et image. */
 type Picture = [texture: string, frame: string];
-export type Piece = { frames: Picture[]; x: number; y: number; row: number | null };
+export type Piece = { frames: Picture[]; x: number; y: number; row: number | null; calm: boolean };
 
 const pictureAt = (image: number): Picture => [`parc-${atlas.images[image]![0]}`, String(image)];
 
@@ -59,7 +59,7 @@ export class Sprites {
   }
 
   #pieces(key: string): Piece[] {
-    return (atlas.sprites[key] ?? []).map(({ frames, x, y, row }) => ({ frames: frames.map(pictureAt), x, y, row }));
+    return (atlas.sprites[key] ?? []).map(({ frames, x, y, row, calm = false }) => ({ frames: frames.map(pictureAt), x, y, row, calm }));
   }
 
   /** `tier` : décorations gagnées avec le niveau, posées par-dessus. */

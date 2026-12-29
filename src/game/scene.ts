@@ -13,13 +13,15 @@ import { lotAt, LOTS, PLACES } from "./layout.ts";
 import { personFrame } from "./looks.ts";
 import { Sprites, type IconId, type Piece, type Pictures } from "./sprites.ts";
 
-type Shown = { /** Null : emplacement libre. */ tier: number | null; pieces: readonly Piece[]; images: Phaser.GameObjects.Image[]; animated: { image: Phaser.GameObjects.Image; frames: Piece["frames"] }[] };
+/** Deux images superposées : la suivante apparaît en fondu sur l'actuelle, pour un mouvement continu à chaque image de l'écran. */
+type Animated = { image: Phaser.GameObjects.Image; next: Phaser.GameObjects.Image; frames: Piece["frames"]; calm: boolean; at: number };
+type Shown = { /** Null : emplacement libre. */ tier: number | null; pieces: readonly Piece[]; images: Phaser.GameObjects.Image[]; animated: Animated[] };
 
 const GROUND = -100_000;
 const ICONS_DEPTH = 100_000;
-/** Durée d'une image : l'eau des bassins, en 8 images, est calme ; les jets et les drapeaux, en 4 images, sont vifs. */
-const CALM_MS = 420;
-const QUICK_MS = 210;
+/** Durée d'une boucle : calme pour l'eau des bassins, vive pour les toboggans et les drapeaux. */
+const CALM_LOOP_MS = 4_200;
+const QUICK_LOOP_MS = 1_000;
 const SKY_DEPTH = 90_000;
 const BLIMP_SECONDS = 15;
 const BLIMP_HEIGHT = 150;
@@ -47,7 +49,6 @@ export class ParkScene extends Phaser.Scene {
   readonly #icons = new Map<ModelId, Phaser.GameObjects.Image>();
   #marker!: Phaser.GameObjects.Graphics;
   #selected: ModelId | null = null;
-  #waterStep = 0;
   #dusk!: Phaser.GameObjects.Rectangle;
   #sparks: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
   #blimp: { image: Phaser.GameObjects.Image; x: number; y: number }[] = [];
@@ -88,11 +89,13 @@ export class ParkScene extends Phaser.Scene {
   #put(pieces: readonly Piece[], x: number, y: number): Omit<Shown, "tier" | "pieces"> {
     const [ox, oy] = project(x, y);
     const animated: Shown["animated"] = [];
-    const images = pieces.map((piece, i) => {
+    const images = pieces.flatMap((piece, i) => {
       const image = this.add.image(ox + piece.x, oy + piece.y, ...piece.frames[0]!).setOrigin(0);
       image.setDepth(piece.row === null ? GROUND + 100 + x + y + i * 0.001 : x + y + piece.row + 0.5 + i * 0.001);
-      if (piece.frames.length > 1) animated.push({ image, frames: piece.frames });
-      return image;
+      if (piece.frames.length === 1) return [image];
+      const next = this.add.image(image.x, image.y, ...piece.frames[1]!).setOrigin(0).setDepth(image.depth + 0.0005).setAlpha(0);
+      animated.push({ image, next, frames: piece.frames, calm: piece.calm, at: 0 });
+      return [image, next];
     });
     return { images, animated };
   }
@@ -128,6 +131,9 @@ export class ParkScene extends Phaser.Scene {
 
   #drawPeople(): void {
     const present = new Set<number>();
+    // Au pixel d'écran près, et non au pixel de dessin : les nageurs lents avancent sans à-coups.
+    const { zoom } = this.#view;
+    const snap = (value: number) => Math.round(value * zoom) / zoom;
     for (const person of this.crowd.people) {
       if (!person.visible) continue;
       present.add(person.id);
@@ -137,7 +143,7 @@ export class ParkScene extends Phaser.Scene {
         this.#people.set(person.id, image);
       }
       const [x, y] = project(person.x, person.y, person.z);
-      image.setPosition(Math.round(x), Math.round(y) + 1).setTexture(...this.#sprites.personAt(personFrame(person.look, person.pose))).setFlipX(person.dx < 0).setDepth(depthOf(person));
+      image.setPosition(snap(x), snap(y) + 1).setTexture(...this.#sprites.personAt(personFrame(person.look, person.pose))).setFlipX(person.dx < 0).setDepth(depthOf(person));
     }
     for (const [id, image] of this.#people) {
       if (present.has(id)) continue;
@@ -159,11 +165,18 @@ export class ParkScene extends Phaser.Scene {
   }
 
   #animateWater(time: number): void {
-    const step = Math.floor(time / QUICK_MS);
-    if (step === this.#waterStep) return;
-    this.#waterStep = step;
     for (const { animated } of this.#shown.values()) {
-      for (const { image, frames } of animated) image.setTexture(...frames[Math.floor(time / (frames.length > 4 ? CALM_MS : QUICK_MS)) % frames.length]!);
+      for (const item of animated) {
+        const { frames } = item;
+        const place = (time / (item.calm ? CALM_LOOP_MS : QUICK_LOOP_MS)) * frames.length;
+        const at = Math.floor(place) % frames.length;
+        if (at !== item.at) {
+          item.at = at;
+          item.image.setTexture(...frames[at]!);
+          item.next.setTexture(...frames[(at + 1) % frames.length]!);
+        }
+        item.next.setAlpha(place % 1);
+      }
     }
   }
 

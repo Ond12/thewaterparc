@@ -21,9 +21,9 @@ import { LOOKS, personFrame, POSES } from "../src/game/looks.ts";
 import { TIER_LEVELS } from "../src/game/tiers.ts";
 
 const OUT = new URL("../src/game/assets/", import.meta.url);
-const FRAMES = 4;
-/** L'eau des bassins bouge lentement : il lui faut plus d'images pour rester fluide. */
-const CALM_FRAMES = 8;
+const FRAMES = 8;
+/** La houle avance loin d'une image à l'autre : il lui en faut plus pour que le fondu soit propre. */
+const WAVE_FRAMES = 24;
 /** Leur eau est au-dessus du sol. */
 const RAISED_WATER = ["jacuzzi"];
 const SHEET = 2048;
@@ -39,7 +39,7 @@ const log = (text: string) => console.log(`${((performance.now() - started) / 10
 type Raw = { key: string; frames: Slice[][] };
 type Job = { key: string; w: number; d: number; height: number; draw: (b: Baker, t: number) => void; frames?: number; scale?: number };
 const models = Object.entries(DRAWINGS) as [ModelId, (typeof DRAWINGS)[ModelId]][];
-const jobs: Job[] = models.map(([model, draw]) => ({ key: model, ...LOTS[model], height: PLAY_AREAS[model].height, draw, frames: CALM_FRAMES }));
+const jobs: Job[] = models.map(([model, draw]) => ({ key: model, ...LOTS[model], height: PLAY_AREAS[model].height, draw, frames: model === "wavePool" ? WAVE_FRAMES : FRAMES }));
 for (const size of new Set(models.map(([model]) => `${LOTS[model].w}-${LOTS[model].d}`))) {
   const [w = 0, d = 0] = size.split("-").map(Number);
   jobs.push({ key: `lot-${size}`, w, d, height: 1.6, draw: (b) => drawEmptyLot(b, w, d) });
@@ -255,9 +255,8 @@ const sprites: Record<string, BakedPiece[]> = {};
 for (const { key, frames } of raws) {
   const pieces: BakedPiece[] = [];
   for (const row of new Set(frames.flatMap((slices) => slices.map((slice) => slice.row)))) {
-    // Jets, chutes et drapeaux gardent leur allure : une image sur deux suffit.
-    const quick = frames.length === CALM_FRAMES && row !== null && !RAISED_WATER.includes(key);
-    const slices = (quick ? frames.filter((_, i) => i % 2 === 0) : frames).map((all) => all.find((slice) => slice.row === row));
+    const calm = row === null || RAISED_WATER.includes(key);
+    const slices = (calm ? frames : frames.filter((_, i) => i % (frames.length / FRAMES || 1) === 0)).map((all) => all.find((slice) => slice.row === row));
     const present = slices.filter((slice): slice is Slice => slice !== undefined);
     const [left, top] = [Math.min(...present.map(({ x }) => x)), Math.min(...present.map(({ y }) => y))];
     const [width, height] = [Math.max(...present.map(({ x, image }) => x + image.width)) - left, Math.max(...present.map(({ y, image }) => y + image.height)) - top];
@@ -269,12 +268,12 @@ for (const { key, frames } of raws) {
       return data;
     });
     // L'eau et ce qui passe devant n'avancent pas à la même allure : on complète ce qu'un jet cachait avec l'image la plus proche.
-    if (row === null && frames.length === CALM_FRAMES) {
+    if (row === null && frames.length > 1) {
       const seen = whole.map((data) => data.slice());
       whole.forEach((data, f) => {
         for (let i = 0; i < data.length; i++) {
-          for (let gap = 1; data[i] === 0 && gap <= CALM_FRAMES / 2; gap++) {
-            const other = seen[(f + gap) % CALM_FRAMES]![i]! || seen[(f - gap + CALM_FRAMES) % CALM_FRAMES]![i]!;
+          for (let gap = 1; data[i] === 0 && gap <= frames.length / 2; gap++) {
+            const other = seen[(f + gap) % frames.length]![i]! || seen[(f - gap + frames.length) % frames.length]![i]!;
             if (other > 1) data[i] = other;
           }
         }
@@ -295,7 +294,7 @@ for (const { key, frames } of raws) {
       }
       return store({ width: area.width, height: area.height, data: part });
     });
-    pieces.push({ frames: steps, x: left + mx, y: top + my, row });
+    pieces.push({ frames: steps, x: left + mx, y: top + my, row, calm });
   }
   sprites[key] = pieces;
 }

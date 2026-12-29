@@ -38,7 +38,7 @@ Si PowerShell refuse d'exécuter `npm`, utiliser « Invite de commandes » à la
   - `gesture.ts` : le geste d'adresse au retour d'une formation.
   - `menu.ts` : les onglets du menu. Les succès, les buffs et le bilan partagent leur code avec le panneau admin.
   - `crowd.ts` : les personnages. Leur nombre suit le moteur, mais ils marchent à leur propre allure.
-- `src/showroom` : la page qui montre les dessins des attractions et des services, niveau par niveau. Elle lit les images et les chiffres du jeu, sans partie.
+- `src/showroom` : la page qui montre les dessins des attractions et des services, niveau par niveau. Elle lit les images et les chiffres du jeu, sans partie. Les commentaires (`notes.ts`, `comments.ts`) sont gardés par claude.ai avec la page en ligne : ils ne marchent pas en local.
 - `src/admin` : le panneau admin. `src/cli` : la console.
 
 Les commandes du joueur passent par `dispatch`, celles réservées aux tests par `admin`.

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <title>Showroom des bâtiments</title>
-  <meta name="claude:search" content="Showroom des 17 bâtiments d'un jeu de parc aquatique en pixel art isométrique : 13 attractions et 4 services. On choisit un bâtiment, on fait varier son niveau et on voit ses décorations et ses chiffres changer. Une vue compare tous les bâtiments à toutes les étapes d'amélioration.">
+  <meta name="claude:search" content="Showroom des 17 bâtiments d'un jeu de parc aquatique en pixel art isométrique : 13 attractions et 4 services. On choisit un bâtiment, on fait varier son niveau et on voit ses décorations et ses chiffres changer. On peut laisser des commentaires sur un dessin, avec un repère. Une vue compare tous les bâtiments à toutes les étapes d'amélioration.">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="./style.css">
 </head>
@@ -13,6 +13,7 @@
     <nav aria-label="Vues">
       <button id="view-one" aria-pressed="true">Un par un</button>
       <button id="view-all" aria-pressed="false">Tout comparer</button>
+      <button id="view-notes" aria-pressed="false">Commentaires (0)</button>
     </nav>
     <button id="pause" aria-pressed="false">Figer</button>
   </header>
@@ -20,7 +21,7 @@
   <main id="one">
     <div id="shelf" role="group" aria-label="Bâtiments"></div>
     <section id="show" aria-labelledby="name">
-      <div id="stage"><canvas id="big"></canvas>
+      <div id="stage"><canvas id="big"></canvas><div id="pins"></div>
         <div id="zoom"><button id="zoom-in" aria-label="Zoomer">+</button><button id="zoom-out" aria-label="Dézoomer">−</button></div>
       </div>
       <div id="steps" role="group" aria-label="Étapes d'amélioration"></div>
@@ -35,13 +36,35 @@
         <input id="slider" type="range" min="-1" value="0" aria-label="Niveau">
       </div>
       <p id="look"></p>
-      <dl id="figures"></dl>
-      <p id="next-look"></p>
+      <div id="tabs">
+        <button id="tab-figures" aria-pressed="false">Chiffres</button>
+        <button id="tab-notes" aria-pressed="true">Commentaires (0)</button>
+      </div>
+      <div id="figures-page" hidden>
+        <dl id="figures"></dl>
+        <p id="next-look"></p>
+      </div>
+      <div id="notes-page">
+        <form id="note-form">
+          <textarea id="note-text" rows="3" maxlength="2000" aria-label="Commentaire sur le dessin" placeholder="Ce qu'il faut changer…" disabled></textarea>
+          <select id="note-scope" aria-label="Étapes concernées" disabled>
+            <option value="stage" id="note-stage">Cette étape</option>
+            <option value="all">Toutes les étapes</option>
+          </select>
+          <button id="note-save" disabled>Ajouter</button>
+          <button id="note-cancel" type="button" disabled>Annuler</button>
+          <p id="note-message" role="status"></p>
+        </form>
+        <ul id="note-list"></ul>
+      </div>
     </aside>
   </main>
 
   <main id="all" hidden>
     <table><thead><tr id="heads"></tr></thead><tbody id="rows"></tbody></table>
+  </main>
+  <main id="notes" hidden>
+    <ul id="all-notes"></ul>
   </main>
   <p id="loading">Ouverture des dessins…</p>
   <script type="module" src="./main.ts"></script>

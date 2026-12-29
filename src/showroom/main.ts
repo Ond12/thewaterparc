@@ -5,7 +5,8 @@ import { CATEGORIES } from "../game/shop.ts";
 import { loadPictures } from "../game/sprites.ts";
 import { describeEffect, formatEuros, models, serviceRoles } from "../text/fr.ts";
 import { frameOf, Painter } from "./painter.ts";
-import { FREE, LOOKS_ADDED, nameLevel, stageOf, STAGES } from "./stages.ts";
+import { Comments } from "./comments.ts";
+import { FREE, LOOKS_ADDED, nameLevel, shortStage, stageOf, STAGES } from "./stages.ts";
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", className = ""): HTMLElementTagNameMap[K] {
@@ -21,7 +22,8 @@ const ORDER = Object.values(CATEGORIES).flatMap((category) => [...category.model
 
 let model: ModelId = ORDER[0]!;
 let level = 0;
-let comparing = false;
+type View = "one" | "all" | "notes";
+let view: View = "one";
 let painter: Painter | null = null;
 
 // 1. Vignettes : une étape d'un bâtiment, réduite à la taille de sa case
@@ -43,19 +45,25 @@ function thumbOf(of: ModelId, stage: number): HTMLCanvasElement {
   return canvas;
 }
 
-function drawFitted(canvas: HTMLCanvasElement, of: ModelId, stage: number, time: number, zoom: number | null, pan: readonly [number, number] = [0, 0]): void {
+/** Où tombe le dessin dans sa case, en pixels d'écran. */
+function placeIn(canvas: HTMLCanvasElement, of: ModelId, zoom: number | null, [panX, panY]: readonly [number, number] = [0, 0]) {
   const ratio = devicePixelRatio || 1;
   const [width, height] = [Math.round(canvas.clientWidth * ratio), Math.round(canvas.clientHeight * ratio)];
-  if (!width || !height) return;
-  if (canvas.width !== width || canvas.height !== height) [canvas.width, canvas.height] = [width, height];
   const frame = frameOf(of);
   const scale = zoom ?? Math.min(width / frame.width, height / frame.height);
+  const x = Math.round((width - frame.width * scale) / 2 + panX * ratio);
+  const y = Math.round((height - frame.height * scale) / 2 + panY * ratio);
+  return { width, height, frame, scale, x, y, ratio };
+}
+function drawFitted(canvas: HTMLCanvasElement, of: ModelId, stage: number, time: number, zoom: number | null, pan?: readonly [number, number]): void {
+  const { width, height, frame, scale, x, y } = placeIn(canvas, of, zoom, pan);
+  if (!width || !height) return;
+  if (canvas.width !== width || canvas.height !== height) [canvas.width, canvas.height] = [width, height];
   const context = canvas.getContext("2d")!;
   context.clearRect(0, 0, width, height);
   context.imageSmoothingEnabled = scale % 1 !== 0;
   context.imageSmoothingQuality = "high";
-  const [w, h] = [frame.width * scale, frame.height * scale];
-  context.drawImage(painter!.paint(of, stage, time), Math.round((width - w) / 2 + pan[0] * ratio), Math.round((height - h) / 2 + pan[1] * ratio), w, h);
+  context.drawImage(painter!.paint(of, stage, time), x, y, frame.width * scale, frame.height * scale);
 }
 
 // 2. Le grand dessin
@@ -96,13 +104,27 @@ function showZoom(): void {
   el<HTMLButtonElement>("zoom-in").disabled = steps === 6;
   big.classList.toggle("zoomed", steps > 0);
 }
+/** Un doigt qui bouge moins que ça, en pixels CSS, touche le dessin au lieu de le déplacer. */
+const TAP = 6;
+let pressed: [number, number] | null = null;
 big.addEventListener("pointerdown", (event) => {
+  pressed = event.isPrimary && event.button === 0 ? [event.clientX, event.clientY] : null;
   if (steps > 0) big.setPointerCapture(event.pointerId);
 });
 big.addEventListener("pointermove", (event) => {
-  if (!big.hasPointerCapture(event.pointerId)) return;
+  if (pressed && Math.hypot(event.clientX - pressed[0], event.clientY - pressed[1]) > TAP) pressed = null;
+  if (pressed || !big.hasPointerCapture(event.pointerId)) return;
   pan = [pan[0] + event.movementX, pan[1] + event.movementY];
   holdPan();
+});
+big.addEventListener("click", (event) => {
+  if (!pressed) return;
+  pressed = null;
+  const { x, y, scale, frame, ratio } = placeIn(big, model, bigScale(), pan);
+  const box = big.getBoundingClientRect();
+  const spot = { x: Math.round(((event.clientX - box.left) * ratio - x) / scale), y: Math.round(((event.clientY - box.top) * ratio - y) / scale) };
+  if (spot.x < 0 || spot.y < 0 || spot.x > frame.width || spot.y > frame.height) return;
+  comments.point({ x: spot.x + frame.left, y: spot.y + frame.top });
 });
 el("zoom-in").addEventListener("click", () => zoomBy(1));
 el("zoom-out").addEventListener("click", () => zoomBy(-1));
@@ -124,7 +146,6 @@ for (const { name, models: list } of Object.values(CATEGORIES)) {
 }
 
 let stepButtons: HTMLButtonElement[] = [];
-const shortStage = (at: number) => (at === FREE ? "Libre" : `Niv. ${at}`);
 function fillSteps(): void {
   for (const button of stepButtons) forget(button);
   stepButtons = STAGES.map((at, stage) => {
@@ -212,25 +233,28 @@ for (const id of ORDER) {
   el("rows").append(row);
 }
 
+const comments = new Comments(() => ({ model, level }), (id, to) => go(id, to));
+
 // 5. Navigation : l'adresse garde le bâtiment et le niveau, par exemple #snackBar-10
 
-const hashOf = () => (comparing ? "tout" : `${model}-${level === FREE ? "libre" : level}`);
-function go(id: ModelId, to: number, compare = false): void {
+const hashOf = () => (view === "all" ? "tout" : view === "notes" ? "commentaires" : `${model}-${level === FREE ? "libre" : level}`);
+function go(id: ModelId, to: number, next: View = "one"): void {
   const changed = id !== model || stepButtons.length === 0;
   model = id;
   level = Math.min(maxLevelOf(id), Math.max(FREE, to));
-  const moved = compare !== comparing;
-  comparing = compare;
+  const moved = next !== view;
+  view = next;
   if (changed) {
     [steps, pan] = [0, [0, 0]];
     showZoom();
     fillSteps();
   }
   show();
-  el("one").hidden = comparing;
-  el("all").hidden = !comparing;
-  el("view-one").setAttribute("aria-pressed", String(!comparing));
-  el("view-all").setAttribute("aria-pressed", String(comparing));
+  comments.show();
+  for (const name of ["one", "all", "notes"] as const) {
+    el(name).hidden = name !== view;
+    el(`view-${name}`).setAttribute("aria-pressed", String(name === view));
+  }
   if (moved) scrollTo(0, 0);
   if (changed || moved) {
     // Garde le bâtiment choisi visible dans la liste, sans faire bouger la page.
@@ -247,13 +271,15 @@ function follow(): void {
   const hash = location.hash.slice(1);
   const [id, at = "0"] = hash.split("-");
   const found = PLACES.find((place) => place === id);
-  if (hash === "tout") return go(model, level, true);
+  if (hash === "tout") return go(model, level, "all");
+  if (hash === "commentaires") return go(model, level, "notes");
   const wanted = at === "libre" ? FREE : Number(at);
   go(found ?? model, found ? (Number.isInteger(wanted) ? wanted : 0) : level);
 }
 addEventListener("hashchange", follow);
 el("view-one").addEventListener("click", () => go(model, level));
-el("view-all").addEventListener("click", () => go(model, level, true));
+el("view-all").addEventListener("click", () => go(model, level, "all"));
+el("view-notes").addEventListener("click", () => go(model, level, "notes"));
 el("less").addEventListener("click", () => go(model, level - 1));
 el("more").addEventListener("click", () => go(model, level + 1));
 el<HTMLInputElement>("slider").addEventListener("input", (event) => go(model, Number((event.target as HTMLInputElement).value)));
@@ -272,9 +298,11 @@ function draw(now: number): void {
   requestAnimationFrame(draw);
   if (!frozen) clock += Math.min(100, now - last);
   last = now;
-  if (!comparing) {
+  if (view === "one") {
     const scale = bigScale();
     drawFitted(big, model, stageOf(level), clock, scale, pan);
+    const { x, y, frame, ratio } = placeIn(big, model, scale, pan);
+    comments.movePins((spot) => [(x + (spot.x - frame.left) * scale) / ratio, (y + (spot.y - frame.top) * scale) / ratio]);
   }
   const visible = [...thumbs.values()].filter((thumb) => thumb.visible);
   const started = performance.now();

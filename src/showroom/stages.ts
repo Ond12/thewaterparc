@@ -17,4 +17,5 @@ export const LOOKS_ADDED = [
 ] as const;
 
 export const stageOf = (level: number): number => (level === FREE ? 0 : 1 + tierOf(level));
+export const shortStage = (from: number): string => (from === FREE ? "Libre" : `Niv. ${from}`);
 export const nameLevel = (level: number): string => (level === FREE ? "Avant l'achat" : level === 0 ? "Niveau 0, à l'achat" : `Niveau ${level}`);

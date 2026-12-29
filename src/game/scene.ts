@@ -11,13 +11,15 @@ import type { Viewpoint } from "./camera.ts";
 import { Crowd, demandOf, type Person } from "./crowd.ts";
 import { lotAt, LOTS, PLACES } from "./layout.ts";
 import { personFrame } from "./looks.ts";
-import { Sprites, WATER_FRAMES, type IconId, type Piece, type Pictures } from "./sprites.ts";
+import { Sprites, type IconId, type Piece, type Pictures } from "./sprites.ts";
 
 type Shown = { /** Null : emplacement libre. */ tier: number | null; pieces: readonly Piece[]; images: Phaser.GameObjects.Image[]; animated: { image: Phaser.GameObjects.Image; frames: Piece["frames"] }[] };
 
 const GROUND = -100_000;
 const ICONS_DEPTH = 100_000;
-const WATER_MS = 210;
+/** Durée d'une image : l'eau des bassins, en 8 images, est calme ; les jets et les drapeaux, en 4 images, sont vifs. */
+const CALM_MS = 420;
+const QUICK_MS = 210;
 const SKY_DEPTH = 90_000;
 const BLIMP_SECONDS = 15;
 const BLIMP_HEIGHT = 150;
@@ -45,7 +47,7 @@ export class ParkScene extends Phaser.Scene {
   readonly #icons = new Map<ModelId, Phaser.GameObjects.Image>();
   #marker!: Phaser.GameObjects.Graphics;
   #selected: ModelId | null = null;
-  #waterFrame = 0;
+  #waterStep = 0;
   #dusk!: Phaser.GameObjects.Rectangle;
   #sparks: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
   #blimp: { image: Phaser.GameObjects.Image; x: number; y: number }[] = [];
@@ -157,10 +159,12 @@ export class ParkScene extends Phaser.Scene {
   }
 
   #animateWater(time: number): void {
-    const frame = Math.floor(time / WATER_MS) % WATER_FRAMES;
-    if (frame === this.#waterFrame) return;
-    this.#waterFrame = frame;
-    for (const { animated } of this.#shown.values()) for (const { image, frames } of animated) image.setTexture(...frames[frame]!);
+    const step = Math.floor(time / QUICK_MS);
+    if (step === this.#waterStep) return;
+    this.#waterStep = step;
+    for (const { animated } of this.#shown.values()) {
+      for (const { image, frames } of animated) image.setTexture(...frames[Math.floor(time / (frames.length > 4 ? CALM_MS : QUICK_MS)) % frames.length]!);
+    }
   }
 
   #prepareSky(): void {

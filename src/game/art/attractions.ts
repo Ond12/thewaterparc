@@ -414,7 +414,7 @@ export const DRAWINGS: Record<ModelId, Draw> = {
     b.gloss = 0;
     ring(b, 2.35 + tilt * 0.4, 2.35 + tilt * 0.4, 3.1, 0.52, YELLOW, 0.045);
     if (tilt > 0) {
-      b.glow = 0.3;
+      b.glow = 0.75;
       for (let i = 0; i < 18; i++) b.line([2.8 + (i % 6) * 0.04, 2.65 + Math.floor(i / 6) * 0.07, 2.7], [2.88 + (i % 6) * 0.06, 2.74 + Math.floor(i / 6) * 0.1, -0.1], i % 3 ? 0xffffff : 0xa5e9f8, 1.8);
       splash(b, 3.05, 2.9, t, 0.5);
       b.glow = 0;
@@ -485,7 +485,8 @@ export const DRAWINGS: Record<ModelId, Draw> = {
       if (edge < 0.05) return 0xe6ffff;
       const turn = (Math.atan2((y - 3) * 1.4, x - 4) / TAU) * 28 - t;
       const lane = Math.floor(edge * 9);
-      return ((turn + noise(lane, 2)) % 1 + 1) % 1 < 0.22 && noise(Math.floor(turn + noise(lane, 2)), lane) > 0.72 ? 0xd8fbfb : flow(x, y, z);
+      // Le motif se répète d'une case à l'autre : l'animation boucle sans saut.
+      return ((turn + noise(lane, 2)) % 1 + 1) % 1 < 0.2 && noise(lane, 5) > 0.45 ? 0xd8fbfb : flow(x, y, z);
     }, (_x, _y, z) => (z > -0.05 ? 0xfaf0d6 : 0xc79c62));
     const grass = lawn(0x74c044) as At;
     b.floor(1.5, 1.5, 5, 3, (x, y, z) => (!contains(RIVER_IN, x, y) ? null : edgeDistance(RIVER_IN, x, y) < 0.22 ? (sand as At)(x, y, z) : grass(x, y, z)));

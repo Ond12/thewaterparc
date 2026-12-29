@@ -9,9 +9,6 @@ import type { PropId } from "./plan.ts";
 const atlas = data as unknown as Atlas;
 const sheetUrls = import.meta.glob<string>("./assets/parc-*.png", { eager: true, import: "default", query: "?url" });
 
-/** Images de l'eau qui bouge. */
-export const WATER_FRAMES = 4;
-
 /** Un morceau de dessin, avec sa position. `frames` a une image, ou une par temps de l'animation. */
 /** Planche et image. */
 type Picture = [texture: string, frame: string];

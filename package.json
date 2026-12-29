@@ -12,10 +12,15 @@
     "console": "node src/cli/main.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "build": "vite build"
+    "build": "vite build",
+    "jeu": "vite --config vite.game.config.ts --open",
+    "build:jeu": "vite build --config vite.game.config.ts",
+    "dessins": "node scripts/dessins.ts"
   },
   "devDependencies": {
+    "@fontsource/jersey-15": "^6.0.0",
     "@types/node": "^22.20.8",
+    "phaser": "^4.3.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vite-plugin-singlefile": "^2.3.4",

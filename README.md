@@ -1,6 +1,6 @@
 # The Water Parc
 
-Jeu de gestion de parc aquatique. Le dépôt contient pour l'instant le moteur du jeu, sans aucun graphisme, une console de test et un panneau admin.
+Jeu de gestion de parc aquatique. Le dépôt contient le moteur du jeu, une première vue du parc, une console de test et un panneau admin.
 
 ## Installer (Windows, macOS, Linux)
 
@@ -14,17 +14,26 @@ Si PowerShell refuse d'exécuter `npm`, utiliser « Invite de commandes » à la
 
 | Commande | Effet |
 | --- | --- |
+| `npm run jeu` | Ouvre le jeu, avec la vue du parc |
 | `npm run admin` | Ouvre le panneau admin dans le navigateur |
 | `npm run console` | Ouvre la console de test (taper `aide`) |
 | `npm test` | Lance les tests |
 | `npm run typecheck` | Vérifie les types |
 | `npm run build` | Construit le panneau en un seul fichier, `dist/index.html` |
+| `npm run build:jeu` | Construit le jeu en un seul fichier, `dist-jeu/index.html` |
+| `npm run dessins` | Refabrique toutes les images du jeu (une à deux minutes), à relancer après un changement dans `src/game/art`, `layout.ts`, `fun.ts` ou `plan.ts` |
 
 ## Organisation
 
 - `src/core` : le moteur. Il ne dépend ni d'une bibliothèque, ni de l'affichage. Tout passe par `GameSession` (`session.ts`).
 - `src/catalog` : les chiffres d'équilibrage.
 - `src/text` : les textes français.
+- `src/game` : la vue du parc, avec Phaser. Elle lit l'état du moteur et ne le change que par `dispatch`.
+  - `layout.ts` : le plan (emplacements fixes, allées, files). Déplacer une attraction se fait ici.
+  - `art/` : les dessins, fabriqués au démarrage par un petit moteur de formes 3D (`baker.ts`). De vrais dessins pourront les remplacer dans `sprites.ts`.
+  - `art/levels.ts` : les décorations gagnées aux niveaux 1, 3, 6, 10 et 20.
+  - `menu.ts` : les onglets du menu. Les succès, les buffs et le bilan partagent leur code avec le panneau admin.
+  - `crowd.ts` : les personnages. Leur nombre suit le moteur, mais ils marchent à leur propre allure.
 - `src/admin` : le panneau admin. `src/cli` : la console.
 
 Les commandes du joueur passent par `dispatch`, celles réservées aux tests par `admin`.

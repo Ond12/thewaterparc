@@ -125,6 +125,8 @@ describe("pourboires", () => {
     session.admin({ type: "offerTip" });
     expect(session.admin({ type: "offerTip" })).toEqual({ ok: false, reason: "tipAlreadyThere" });
     const events = eventsOf(session);
+    for (let day = 1; day < tipSettings.staysDays; day++) playDay(session);
+    expect(events).not.toContainEqual({ type: "tipLost" });
     playDay(session);
     expect(events).toContainEqual({ type: "tipLost" });
     expect(session.state.tips).toEqual({ waitTicks: tipSettings.waitDays * TICKS_PER_DAY, offered: null });

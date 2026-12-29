@@ -57,20 +57,18 @@ function posts(b: Baker, path: readonly Vec[], every: number, color: number = ST
   }
 }
 
-/** Écume et gouttes à l'arrivée. */
+/** Écume à plat, à l'arrivée d'un toboggan. */
 function splash(b: Baker, x: number, y: number, t: number, size = 0.42): void {
-  b.glow = 0.35;
-  for (let i = 0; i < 26; i++) {
-    const a = i * 2.399;
-    const life = (t + noise(i, 3)) % 1;
-    const r = size * (0.25 + life * 0.8);
-    b.ball(x + Math.cos(a) * r, y + Math.sin(a) * r, -0.13 + Math.sin(life * Math.PI) * 0.3 * noise(i, 8), 0.05 * (1.2 - life), i % 3 ? 0xffffff : 0xc9f6fb);
-  }
-  for (let i = 0; i < 22; i++) {
-    const a = (i / 22) * TAU;
-    const r = size * (1 + 0.12 * Math.sin(a * 5 + t * TAU));
-    b.ball(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.8, -0.15, 0.045, 0xeafdff, 0.5);
-  }
+  const reach = size * 1.4;
+  b.glow = 0.3;
+  b.floor(x - reach, y - reach, reach * 2, reach * 2, (px, py) => {
+    const a = Math.atan2(py - y, px - x);
+    const far = Math.hypot(px - x, (py - y) * 1.15) / size;
+    const edge = 1.1 + 0.13 * Math.sin(a * 5 + t * TAU) + 0.08 * Math.sin(a * 9 - t * TAU);
+    if (far > edge) return null;
+    const foam = Math.sin(px * 27 + Math.sin(py * 19 + t * TAU) * 1.3) + Math.sin(py * 31 - px * 11);
+    return far > edge - 0.16 || foam > far * 1.5 - 0.5 ? 0xf6ffff : null;
+  }, -0.15);
   b.glow = 0;
 }
 
@@ -134,17 +132,6 @@ export function pennant(b: Baker, x: number, y: number, z: number, color: number
   }
 }
 
-/** Jet d'eau en cloche. */
-function jet(b: Baker, from: Vec, to: Vec, high: number, t: number, drops = 12): void {
-  b.glow = 0.3;
-  for (let i = 0; i < drops; i++) {
-    const s = (i + t) / drops;
-    const at: Vec = [from[0] + (to[0] - from[0]) * s, from[1] + (to[1] - from[1]) * s, from[2] + (to[2] - from[2]) * s + Math.sin(s * Math.PI) * high];
-    b.ball(...at, 0.035 + s * 0.015, i % 2 ? 0xffffff : 0xb5effa);
-  }
-  b.glow = 0;
-}
-
 function duck(b: Baker, x: number, y: number, r = 0.15): void {
   b.gloss = 0.6;
   b.ball(x, y, -0.07, r, YELLOW, 0.7, 1.2);
@@ -202,14 +189,13 @@ export const DRAWINGS: Record<ModelId, Draw> = {
     b.glow = 0;
     duck(b, 0.95, 2.95);
     duck(b, 3.05, 1.3, 0.12);
-    // Baleine cracheuse
+    // Baleine
     b.gloss = 0.5;
     b.ball(2.75, 2.85, -0.05, 0.3, (_x, _y, z) => (z < 0 ? 0xdff2fa : 0x3f93da), 0.75, 1.25);
     b.quad([2.42, 2.85, 0.05], [2.2, 2.72, 0.24], [2.14, 2.85, 0.16], [2.3, 2.9, 0.02], 0x3f93da);
     b.quad([2.42, 2.85, 0.05], [2.2, 2.98, 0.24], [2.14, 2.87, 0.16], [2.3, 2.84, 0.02], 0x3f93da);
     b.gloss = 0;
     b.ball(3.0, 3.02, 0.06, 0.03, 0x201830);
-    for (const s of [-0.25, 0, 0.25]) jet(b, [2.75, 2.85, 0.17], [2.75 + s, 2.85 - s, -0.1], 0.38, t, 7);
     beachBall(b, 3.6, 3.55, 0.13, 0.13);
     parasol(b, 3.55, 0.5, PINK, 0.9);
     // Jouets de plage
@@ -249,11 +235,10 @@ export const DRAWINGS: Record<ModelId, Draw> = {
     }
     for (let z = 0.12; z < 0.72; z += 0.13) b.line([0.3, 2.25, z], [0.3, 2.78, z], 0xc3ced9, 1.2);
     b.box(0.2, 2.3, 0.72, 1.45, 0.42, 0.06, BLUE, (x) => (x > 1.5 ? RED : Math.floor(x * 11) % 2 ? 0xf6fafc : 0xdfe9f0));
-    // Île fleurie et cascade
+    // Île fleurie
     rock(b, 4.7, 1.95, 0.34, 2);
     rock(b, 4.35, 2.2, 0.2, 5);
     flowers(b, 4.85, 2.2, 0.02, 0.17, [PINK, WHITE], 3);
-    for (let i = 0; i < 3; i++) jet(b, [4.65, 2, 0.26], [4.35 + i * 0.3, 2.62, -0.14], 0.2, (t + i / 3) % 1, 8);
     // Ligne de flotteurs
     for (let i = 0; i < 13; i++) b.ball(2.55 + Math.sin(i * 0.5 + t * TAU) * 0.03, 1.02 + i * 0.255, -0.12, 0.05, i % 2 ? RED : WHITE);
     ladder(b, 6.3, 2.35);
@@ -336,7 +321,7 @@ export const DRAWINGS: Record<ModelId, Draw> = {
       b.glow = 0.2;
       for (let i = 0; i < 16; i++) {
         const [r, a] = [0.5 * Math.sqrt(noise(i, k)), i * 2.4];
-        if ((i + Math.round(t * 4)) % 3) b.ball(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.23, 0.045, 0xffffff);
+        if (i % 3) b.ball(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.23, 0.045, 0xffffff);
       }
       b.glow = 0;
       for (let i = 0; i < 2; i++) b.box(x + 0.05, y + 0.8 + i * 0.13, 0, 0.42, 0.13, 0.18 - i * 0.09, planks(0xd9a468));
@@ -405,27 +390,17 @@ export const DRAWINGS: Record<ModelId, Draw> = {
     const long = curve([[3.55, 1.35, 1], [3.95, 1.4, 0.8], [4.15, 1.9, 0.45], [4.05, 2.6, 0.05], [3.95, 3, -0.08]], 6);
     slide(b, long, 0.24, YELLOW, t, 6);
     slide(b, curve([[1.35, 3.5, 0.9], [1.4, 3.85, 0.7], [1.75, 4.1, 0.35], [2.4, 4.1, -0.06]], 6), 0.24, GREEN, t, 6);
-    // Le seau géant, qui se renverse
+    // Le seau géant
     b.line([2.35, 2.35, -0.1], [2.35, 2.35, 2.5], RED, 4.6);
     for (let z = 0.2; z < 2.4; z += 0.45) b.cone(2.35, 2.35, z, 0.1, 0.1, 0.09, WHITE);
-    const tilt = Math.max(0, Math.sin(t * TAU)) * 0.35;
     b.gloss = 0.6;
-    b.cone(2.35 + tilt * 0.4, 2.35 + tilt * 0.4, 2.4, 0.34, 0.52, 0.7, (x, y, z) => (z > 2.98 || z < 2.48 ? WHITE : Math.sin(Math.atan2(y - 2.35, x - 2.35) * 6) * 0.08 + 2.72 > z ? BLUE : 0x4fb4ec), 0x7fe0f2);
+    b.cone(2.35, 2.35, 2.4, 0.34, 0.52, 0.7, (x, y, z) => (z > 2.98 || z < 2.48 ? WHITE : Math.sin(Math.atan2(y - 2.35, x - 2.35) * 6) * 0.08 + 2.72 > z ? BLUE : 0x4fb4ec), 0x7fe0f2);
     b.gloss = 0;
-    ring(b, 2.35 + tilt * 0.4, 2.35 + tilt * 0.4, 3.1, 0.52, YELLOW, 0.045);
-    if (tilt > 0) {
-      b.glow = 0.75;
-      for (let i = 0; i < 18; i++) b.line([2.8 + (i % 6) * 0.04, 2.65 + Math.floor(i / 6) * 0.07, 2.7], [2.88 + (i % 6) * 0.06, 2.74 + Math.floor(i / 6) * 0.1, -0.1], i % 3 ? 0xffffff : 0xa5e9f8, 1.8);
-      splash(b, 3.05, 2.9, t, 0.5);
-      b.glow = 0;
-    }
+    ring(b, 2.35, 2.35, 3.1, 0.52, YELLOW, 0.045);
     // Tuyaux, volants et canons à eau
     b.line([3.6, 1.95, 0], [3.6, 1.95, 0.7], TEAL, 3);
     ring(b, 3.6, 2.02, 0.5, 0.12, RED, 0.03, true);
-    jet(b, [3.6, 1.95, 0.72], [4.3, 3.5, -0.1], 0.5, t, 13);
     b.line([1.2, 4.2, -0.1], [1.2, 4.2, 0.42], ORANGE, 3);
-    jet(b, [1.2, 4.2, 0.45], [2.9, 4.5, -0.1], 0.42, t, 13);
-    for (const [x, y] of [[3.3, 4.2], [4.35, 3.95]] as Flat[]) jet(b, [x, y, -0.1], [x + 0.05, y + 0.05, -0.1], 0.6, t, 9);
     duck(b, 3.4, 3.4, 0.13);
     beachBall(b, 4.75, 4.75, 0.12, 0.12);
     towel(b, 0.15, 4.66, BLUE, true);

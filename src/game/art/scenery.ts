@@ -157,9 +157,9 @@ export const PROPS: Record<PropId, Prop> = {
       b.cone(0.5, 0.5, 0.1, 0.06, 0.05, 0.4, WHITE);
       b.cone(0.5, 0.5, 0.48, 0.05, 0.23, 0.1, WHITE, 0x8ce6f2);
       b.glow = 0.3;
-      for (let i = 0; i < 10; i++) for (let k = 0; k < 5; k++) {
-        const [a, s] = [(i / 10) * TAU, (k + (i % 2) / 2) / 5];
-        b.ball(0.5 + Math.cos(a) * s * 0.34, 0.5 + Math.sin(a) * s * 0.34, 0.62 + Math.sin(s * 2.6) * 0.22 - s * s * 0.5, 0.027, k % 2 ? WHITE : 0xb5effa);
+      for (let i = 0; i < 12; i++) for (let k = 0; k < 6; k++) {
+        const at = (s: number) => [0.5 + Math.cos((i / 12) * TAU) * s * 0.34, 0.5 + Math.sin((i / 12) * TAU) * s * 0.34, 0.6 + Math.sin(s * 2.6) * 0.22 - s * s * 0.5] as const;
+        b.line(at(k / 6), at((k + 1) / 6), i % 2 ? WHITE : 0xb5effa, 1);
       }
       b.glow = 0;
     },

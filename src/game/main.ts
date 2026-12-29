@@ -66,6 +66,7 @@ function use(next: GameSession): void {
   session.on((event) => {
     if (["goalReached", "achievementReached", "buffStarted", "buffLost", "closed", "cameBack", "animationReady", "animationStarted"].includes(event.type)) say(describeEvent(event));
     if (event.type === "built" || event.type === "upgraded") scene.celebrate(event.model);
+    if (event.type === "tipCaught") scene.pickUpTip();
     if (event.type === "animationStarted") scene.startAnimation(event.kind);
     if (event.type === "dayEnded") store();
   });
@@ -144,7 +145,7 @@ function advance(elapsedMs: number): void {
 
 function render(): void {
   const { state } = session;
-  const { clock, finance, tips } = state;
+  const { clock, finance } = state;
   setText("cash", formatEuros(finance.cashCents));
   const lastDay = clock.phase === "report" ? state.today : state.yesterday;
   const gain = lastDay && resultOf(lastDay);
@@ -174,9 +175,6 @@ function render(): void {
     setText("next-delay", delay);
     el("next-bar").style.width = `${Math.round(100 * (1 - next.missingCents / next.priceCents))}%`;
   }
-  // La place du bouton reste réservée.
-  el("tip").style.visibility = tips.offered ? "visible" : "hidden";
-  if (tips.offered) setText("tip", `Pourboire +${formatEuros(tips.offered.cents)}`);
   if (messageUntil < performance.now()) el("message").classList.add("gone");
   if (selected) renderCard(selected);
   el("animate").classList.toggle("main", canLaunch(state));
@@ -277,7 +275,6 @@ el("next").addEventListener("click", () => {
   const next = nextPurchaseOf(session.state);
   if (next) select(next.model, true);
 });
-el("tip").addEventListener("click", () => report(session.dispatch({ type: "catchTip" }), "Pourboire attrapé !"));
 el("help").addEventListener("click", () => {
   const building = session.state.buildings.find(({ model }) => model === selected);
   if (building) report(session.dispatch({ type: "help", building: building.id }), `Coup de main : ${models[building.model]}.`);
@@ -364,6 +361,7 @@ const view = new Viewpoint(ratio, { left, right, top: 0, bottom });
 use(restore());
 const scene = new ParkScene(view, () => session.state, advance);
 const stage = el("stage");
+scene.isFree = (x, y) => stage.contains(document.elementFromPoint(x, y));
 
 loadPictures().then(
   (pictures) => {
@@ -388,7 +386,9 @@ loadPictures().then(
     view.resize(innerWidth, innerHeight);
     view.goTo(project(20, 23), [0, 0], true);
     view.listen(stage, (x, y) => {
-      const model = scene.pick(...(view.toWorld(x, y) as [number, number]));
+      const [wx, wy] = view.toWorld(x, y);
+      if (scene.touchesTip(wx, wy)) return report(session.dispatch({ type: "catchTip" }), "");
+      const model = scene.pick(wx, wy);
       select(model === selected ? null : model);
     });
     game.events.once(Phaser.Core.Events.READY, resize);

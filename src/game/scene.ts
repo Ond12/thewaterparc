@@ -2,14 +2,15 @@ import * as Phaser from "phaser";
 import { priceOf, type ModelId } from "../core/catalog.ts";
 import type { AnimationId } from "../core/animations.ts";
 import { closureOf } from "../core/places.ts";
-import type { DeepReadonly, GameState } from "../core/state.ts";
+import { TICKS_PER_DAY, type DeepReadonly, type GameState } from "../core/state.ts";
+import { formatEuros } from "../text/fr.ts";
 import { project, unproject } from "./art/geometry.ts";
 import { tierOf } from "./tiers.ts";
 import { PLAY_AREAS } from "./fun.ts";
 import { sceneryPlan } from "./plan.ts";
 import type { Viewpoint } from "./camera.ts";
 import { Crowd, demandOf, type Person } from "./crowd.ts";
-import { lotAt, LOTS, PLACES } from "./layout.ts";
+import { lotAt, LOTS, PATH_TILES, PLACES } from "./layout.ts";
 import { personFrame } from "./looks.ts";
 import { Sprites, type IconId, type Piece, type Pictures } from "./sprites.ts";
 
@@ -68,6 +69,17 @@ export class ParkScene extends Phaser.Scene {
   #flight: number | null = null;
   /** Secondes de feu d'artifice ou d'étincelles encore à jouer, et avant la prochaine gerbe. */
   #party: { kind: "show" | "cleanup"; left: number; wait: number } | null = null;
+  /** Le pourboire posé au sol : sa place, et son âge en secondes. */
+  #tip: { x: number; y: number; age: number } | null = null;
+  /** Pied de chaque arbre, en pixels de dessin. */
+  readonly #trees: (readonly [number, number])[] = [];
+  #tipImage!: Phaser.GameObjects.Image;
+  #tipText!: Phaser.GameObjects.Text;
+  #tipGlow!: Phaser.GameObjects.Graphics;
+  /** Secondes depuis le ramassage : le montant s'envole. */
+  #pickedUp: number | null = null;
+  /** Ce point de l'écran, en pixels CSS, montre-t-il le parc et non un menu ? À donner avant de lancer le jeu. */
+  isFree: (x: number, y: number) => boolean = () => true;
   readonly #calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   constructor(view: Viewpoint, read: () => DeepReadonly<GameState>, onFrame: (elapsedMs: number) => void) {
@@ -82,13 +94,23 @@ export class ParkScene extends Phaser.Scene {
     const { x, y } = this.#sprites.ground();
     this.#sprites.icons();
     this.add.image(x, y, "ground").setOrigin(0).setDepth(GROUND);
-    for (const { id, x: px, y: py } of sceneryPlan()) this.#put(this.#sprites.prop(id), px, py);
+    for (const { id, x: px, y: py } of sceneryPlan()) {
+      this.#put(this.#sprites.prop(id), px, py);
+      if (/palm|tree|pine|birch|oak/i.test(id)) this.#trees.push(project(px + 0.5, py + 0.5));
+    }
     this.#marker = this.add.graphics().setDepth(GROUND + 9_000);
     this.#alerts = this.add.graphics().setDepth(GROUND + 9_001);
     for (const model of PLACES) {
       const [cx, cy] = centerOf(model);
       this.#icons.set(model, this.add.image(cx, cy, "icons", "buy").setOrigin(0.5, 1).setDepth(ICONS_DEPTH).setVisible(false));
     }
+    this.#tipGlow = this.add.graphics().setDepth(ICONS_DEPTH + 2);
+    this.#tipImage = this.add.image(0, 0, "icons", "tip").setDepth(ICONS_DEPTH + 3).setVisible(false);
+    this.#tipText = this.add
+      .text(0, 0, "", { fontFamily: '"Jersey 15"', fontSize: 22 * this.#view.ratio, color: "#ffe58a", stroke: "#23304a", strokeThickness: 6 * this.#view.ratio })
+      .setOrigin(0.5, 1)
+      .setDepth(ICONS_DEPTH + 4)
+      .setVisible(false);
     this.#prepareSky();
     this.#syncPlaces();
     this.settle();
@@ -122,6 +144,7 @@ export class ParkScene extends Phaser.Scene {
     if (!paused) this.crowd.step(seconds, demandOf(state));
     this.#drawPeople();
     this.#drawIcons(state, time);
+    this.#drawTip(state, time, Math.min(delta, 100) / 1000);
     this.#animateWater(time);
     this.#animateSky(state, paused ? 0 : seconds);
     this.#view.step(seconds);
@@ -184,6 +207,74 @@ export class ParkScene extends Phaser.Scene {
       this.#alerts.lineStyle(5 * pixel, ALERT_COLORS[icon], 1).strokePoints(cornersOf(model), true, true);
       this.#alerts.fillStyle(ALERT_COLORS[icon], 0.12 + 0.28 * wave).fillPoints(cornersOf(model), true);
     }
+  }
+
+  /** Un visiteur pose le pourboire à ses pieds, là où le joueur regarde. Null si aucune allée n'est en vue : il attend. */
+  #dropSpot(): [number, number] | null {
+    const { zoom, ratio, corner, width, height } = this.#view;
+    const middle = this.#view.toWorld(width / ratio / 2, height / ratio / 2);
+    const clear = ([wx, wy]: readonly [number, number]) => {
+      const [cx, cy] = [((wx - corner[0]) * zoom) / ratio, ((wy - corner[1]) * zoom) / ratio];
+      return [[0, 0], [-40, 0], [40, 0], [0, -60], [0, 24]].every(([dx = 0, dy = 0]) => this.isFree(cx + dx, cy + dy));
+    };
+    const far = ([x, y]: readonly [number, number]) => Math.hypot(x - middle[0], y - middle[1]);
+    const walkers = this.crowd.people.filter(({ doing, visible }) => visible && doing.kind === "walk").map(({ x, y }) => project(x, y) as [number, number]).filter(clear);
+    // De préférence un visiteur qui n'est caché ni par une attraction, ni par un arbre.
+    const some = Phaser.Utils.Array.Shuffle(walkers).slice(0, 20);
+    const giver = some.find(([x, y]) => this.pick(x, y) === null && !this.#trees.some(([left, top]) => Math.abs(left - x) < 34 && top > y && top - y < 80)) ?? some[0];
+    if (giver) return giver;
+    const tiles = PATH_TILES.map(({ x, y }) => project(x + 0.5, y + 0.5) as [number, number]).filter(clear);
+    return tiles.sort((a, b) => far(a) - far(b))[0] ?? null;
+  }
+
+  #drawTip({ tips }: DeepReadonly<GameState>, time: number, seconds: number): void {
+    const { zoom, ratio } = this.#view;
+    const pixel = ratio / zoom;
+    const snap = (value: number) => Math.round(value * zoom) / zoom;
+    this.#tipGlow.clear();
+    if (this.#pickedUp !== null && this.#tip) {
+      this.#pickedUp += seconds;
+      const gone = this.#pickedUp / 1.1;
+      this.#tipImage.setVisible(false);
+      this.#tipText.setPosition(snap(this.#tip.x), snap(this.#tip.y - (30 + 46 * gone) * pixel)).setAlpha(Math.min(1, 2 - 2 * gone)).setScale(1 / zoom);
+      if (gone < 1) return;
+      this.#pickedUp = this.#tip = null;
+    }
+    const { offered } = tips;
+    if (!offered) this.#tip = null;
+    else if (!this.#tip) {
+      const spot = this.#dropSpot();
+      if (spot) this.#tip = { x: spot[0], y: spot[1], age: 0 };
+    }
+    this.#tipImage.setVisible(this.#tip !== null);
+    this.#tipText.setVisible(this.#tip !== null);
+    if (!offered || !this.#tip) return;
+    this.#tipText.setText(`+${formatEuros(offered.cents)}`);
+    const tip = this.#tip;
+    tip.age += seconds;
+    // Le billet tombe de la main, puis se soulève doucement. Il pâlit un peu avant de disparaître.
+    const fall = this.#calm ? 1 : Math.min(1, tip.age / 0.45);
+    const wave = this.#calm ? 0.5 : (Math.sin(time / 300) + 1) / 2;
+    const lift = (1 - fall * fall) * 46 + fall * wave * 6;
+    const alpha = offered.ticksLeft < TICKS_PER_DAY ? 0.55 + 0.45 * wave : 1;
+    const [w, h] = [(66 + 14 * wave) * pixel, (33 + 7 * wave) * pixel];
+    this.#tipGlow.fillStyle(0xffe58a, 0.45 * fall * alpha).fillEllipse(tip.x, tip.y, w, h);
+    this.#tipGlow.lineStyle(3 * pixel, 0xffc929, fall * alpha).strokeEllipse(tip.x, tip.y, w, h);
+    this.#tipImage.setPosition(snap(tip.x), snap(tip.y - lift * pixel)).setScale(ICON_SCALE * pixel).setAlpha(alpha);
+    this.#tipText.setPosition(snap(tip.x), snap(tip.y - (24 + lift) * pixel)).setScale(1 / zoom).setAlpha(alpha);
+  }
+
+  /** Le doigt touche-t-il le billet ? La zone est plus large que le dessin. */
+  touchesTip(wx: number, wy: number): boolean {
+    if (!this.#tip || this.#pickedUp !== null) return false;
+    const pixel = this.#view.ratio / this.#view.zoom;
+    return Math.abs(wx - this.#tip.x) <= 40 * pixel && Math.abs(wy - this.#tip.y + 14 * pixel) <= 36 * pixel;
+  }
+
+  pickUpTip(): void {
+    if (!this.#tip) return;
+    this.#pickedUp = 0;
+    for (let i = 0; i < 2; i++) this.#burst(this.#tip.x, this.#tip.y - 6, 14);
   }
 
   #animateWater(time: number): void {

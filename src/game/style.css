@@ -75,7 +75,7 @@ button:disabled { background: #e2d5b4; box-shadow: inset 2px 2px 0 #efe5c9, inse
 #speed { width: 52px; padding-inline: 0; }
 #play { width: 92px; padding-inline: 4px; }
 
-/* Le prochain achat et le pourboire */
+/* Le prochain achat */
 #hints { position: fixed; left: var(--left); top: calc(60px + var(--gap) + env(safe-area-inset-top)); display: flex; align-items: flex-start; gap: 6px; pointer-events: none; }
 #hints button { pointer-events: auto; }
 #next { display: grid; grid-template-columns: 88px 1fr; column-gap: 6px; width: 268px; padding: 3px 10px 6px 4px; background: var(--sand); text-align: left; line-height: 1; }
@@ -85,7 +85,6 @@ button:disabled { background: #e2d5b4; box-shadow: inset 2px 2px 0 #efe5c9, inse
 #next #next-delay { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #next b { align-self: end; height: 7px; border: 1px solid var(--ink); background: #e8e3d4; overflow: hidden; }
 #next-bar { display: block; height: 100%; background: var(--sun); }
-#tip { width: 128px; line-height: 1; }
 
 #zoom { position: fixed; left: var(--left); bottom: calc(var(--bottom) + 72px); display: grid; gap: 4px; }
 #zoom button { width: 44px; padding: 0; font-size: 26px; line-height: 1; }
@@ -203,7 +202,6 @@ textarea { width: 100%; padding: 6px; border: 2px solid; border-color: var(--san
   #hints { top: calc(112px + var(--gap) + env(safe-area-inset-top)); }
   #hints { right: var(--right); }
   #next { flex: 0 1 238px; padding-right: 6px; }
-  #tip { flex: none; width: 126px; padding-inline: 4px; }
   #bottom { left: var(--left); }
   #dock { margin-left: 72px; padding: 5px 3px; gap: 1px; }
   #dock button { width: 55px; font-size: 15px; }

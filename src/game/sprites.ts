@@ -21,7 +21,31 @@ const DOTS: Record<string, string> = {
   // Fond, clair et foncé de chaque panneau
   r: "#e2332b", R: "#ff8f7d", d: "#97150f",
   a: "#ffc929", A: "#fff0ae", c: "#c07c0a",
-  g: "#3c9b3a", G: "#9be08a", e: "#1f6420",
+  n: "#8fdc86", g: "#3c9b3a", G: "#9be08a", e: "#1f6420",
+};
+/** Une petite liasse de billets posée à plat, dans le sens des allées. */
+const banknote = (length: number, width: number, thick: number) => {
+  const at = (x: number, y: number): string => {
+    const u = y + (x - width) / 2;
+    const v = y - (x - width) / 2;
+    if (u < 0 || v < 0 || u >= length || v >= width) return ".";
+    if (u < 1 || v < 1 || u >= length - 1 || v >= width - 1) return "k";
+    if (u < 2 || v < 2 || u >= length - 2 || v >= width - 2) return "w";
+    const middle = Math.hypot(u - length / 2, (v - width / 2) * 1.3);
+    if (middle < 2) return "a";
+    if (middle < 4.4) return "e";
+    return Math.abs(u - length / 2) > length / 2 - 4.5 ? "g" : "n";
+  };
+  const rows = Math.ceil((length + width) / 2) + thick;
+  return Array.from({ length: rows }, (_, y) =>
+    Array.from({ length: length + width }, (_, x) => {
+      const top = at(x, y);
+      if (top !== ".") return top;
+      // La tranche, sous le bord avant.
+      for (let up = 1; up <= thick; up++) if (at(x, y - up) !== ".") return up === thick ? "k" : "s";
+      return ".";
+    }).join(""),
+  );
 };
 /** Un panneau carré en relief, avec une pointe vers l'attraction. */
 const sign = (rows: readonly string[], [fill, light, dark]: readonly [string, string, string]) => {
@@ -93,6 +117,8 @@ export const ICONS = {
     ],
     ["a", "A", "c"],
   ),
+  /** Un pourboire à ramasser. */
+  tip: banknote(22, 12, 3),
   /** Un achat possible. */
   buy: sign(["...ww...", "...ww...", "...ww...", "wwwwwwww", "wwwwwwww", "...ww...", "...ww...", "...ww..."], ["g", "G", "e"]),
 } as const;
@@ -142,7 +168,7 @@ export class Sprites {
   icons(): void {
     const canvas = document.createElement("canvas");
     const entries = Object.entries(ICONS);
-    [canvas.width, canvas.height] = [32 * entries.length, 32];
+    [canvas.width, canvas.height] = [40 * entries.length, 40];
     const context = canvas.getContext("2d")!;
     entries.forEach(([, rows], i) =>
       rows.forEach((row, y) =>
@@ -150,11 +176,11 @@ export class Sprites {
           const color = DOTS[key];
           if (!color) return;
           context.fillStyle = color;
-          context.fillRect(i * 32 + x, y, 1, 1);
+          context.fillRect(i * 40 + x, y, 1, 1);
         }),
       ),
     );
     const texture = this.#textures.addCanvas("icons", canvas)!;
-    entries.forEach(([name, rows], i) => texture.add(name, 0, i * 32, 0, rows[0]!.length, rows.length));
+    entries.forEach(([name, rows], i) => texture.add(name, 0, i * 40, 0, rows[0]!.length, rows.length));
   }
 }

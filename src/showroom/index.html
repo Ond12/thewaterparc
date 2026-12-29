@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Showroom des bâtiments</title>
+  <meta name="claude:search" content="Showroom des 17 bâtiments d'un jeu de parc aquatique en pixel art isométrique : 13 attractions et 4 services. On choisit un bâtiment, on fait varier son niveau et on voit ses décorations et ses chiffres changer. Une vue compare tous les bâtiments à toutes les étapes d'amélioration.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header>
+    <h1>Showroom des bâtiments</h1>
+    <nav aria-label="Vues">
+      <button id="view-one" aria-pressed="true">Un par un</button>
+      <button id="view-all" aria-pressed="false">Tout comparer</button>
+    </nav>
+    <button id="pause" aria-pressed="false">Figer</button>
+  </header>
+
+  <main id="one">
+    <div id="shelf" role="group" aria-label="Bâtiments"></div>
+    <section id="show" aria-labelledby="name">
+      <div id="stage"><canvas id="big"></canvas>
+        <div id="zoom"><button id="zoom-in" aria-label="Zoomer">+</button><button id="zoom-out" aria-label="Dézoomer">−</button></div>
+      </div>
+      <div id="steps" role="group" aria-label="Étapes d'amélioration"></div>
+    </section>
+    <aside>
+      <h2 id="name"></h2>
+      <p id="effect"></p>
+      <div id="level">
+        <button id="less" aria-label="Niveau précédent">−</button>
+        <output id="level-name" for="slider"></output>
+        <button id="more" aria-label="Niveau suivant">+</button>
+        <input id="slider" type="range" min="-1" value="0" aria-label="Niveau">
+      </div>
+      <p id="look"></p>
+      <dl id="figures"></dl>
+      <p id="next-look"></p>
+    </aside>
+  </main>
+
+  <main id="all" hidden>
+    <table><thead><tr id="heads"></tr></thead><tbody id="rows"></tbody></table>
+  </main>
+  <p id="loading">Ouverture des dessins…</p>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

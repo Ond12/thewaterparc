@@ -14,7 +14,7 @@ import { MIN_AWAY_MS } from "../core/systems/absence.ts";
 import { helpNeededBy } from "../core/systems/maintenance.ts";
 import { entryPriceOf } from "../core/systems/visitors.ts";
 import { currentWeatherOf } from "../core/weather.ts";
-import { closures, describeEffect, describeEvent, describeNextPurchase, formatEuros, formatMoneyShort, formatSpeed, models, nameDebuff, refusals, saveProblems, traits, weathers } from "../text/fr.ts";
+import { closures, describeEffect, describeEvent, describeNextPurchase, formatEuros, formatMoneyShort, formatSpeed, models, nameDebuff, refusals, saveProblems, serviceRoles, traits, weathers } from "../text/fr.ts";
 import { project } from "./art/geometry.ts";
 import { Viewpoint } from "./camera.ts";
 import { prepareGesture } from "./gesture.ts";
@@ -255,17 +255,10 @@ function select(model: ModelId | null, focus = false): void {
   );
   showPicture(el("card-picture"), model);
   showCategory(null);
-  setText("card-effect", describeEffect(model) || SERVICE_ROLES[model] || "");
+  setText("card-effect", describeEffect(model) || serviceRoles[model] || "");
   if (focus) view.goTo(centerOf(model), cardShift());
   renderCard(model);
 }
-
-const SERVICE_ROLES: Partial<Record<ModelId, string>> = {
-  changingRooms: "Chaque visite commence ici. Sans eux, le parc reste fermé.",
-  toilets: "Répond au besoin d'hygiène des visiteurs.",
-  snackBar: "Nourrit les visiteurs et rapporte un peu.",
-  deckchairs: "Repose les visiteurs, sans coût par jour.",
-};
 
 /** La fiche couvre la droite de l'écran, la barre couvre le haut. À la verticale, la fiche est en bas. */
 const cardShift = (): [number, number] => (innerWidth > 700 ? [140, -26] : [0, 130]);

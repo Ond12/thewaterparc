@@ -16,6 +16,8 @@
     "jeu": "vite --config vite.game.config.ts --open",
     "build:jeu": "vite build --config vite.game.config.ts",
     "build:jeu:triche": "vite build --config vite.game.config.ts --mode triche",
+    "showroom": "vite --config vite.showroom.config.ts --open",
+    "build:showroom": "vite build --config vite.showroom.config.ts",
     "dessins": "node scripts/dessins.ts"
   },
   "devDependencies": {

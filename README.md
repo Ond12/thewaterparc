@@ -22,6 +22,8 @@ Si PowerShell refuse d'exécuter `npm`, utiliser « Invite de commandes » à la
 | `npm run build` | Construit le panneau en un seul fichier, `dist/index.html` |
 | `npm run build:jeu` | Construit le jeu en un seul fichier, `dist-jeu/index.html` |
 | `npm run build:jeu:triche` | Pareil, avec la console de triche (touche `²` ou `F2`), dans `dist-triche/index.html` |
+| `npm run showroom` | Ouvre le showroom : chaque attraction et chaque service, à chaque niveau |
+| `npm run build:showroom` | Construit le showroom en un seul fichier, `dist-showroom/index.html` |
 | `npm run dessins` | Refabrique toutes les images du jeu (une à deux minutes), à relancer après un changement dans `src/game/art`, `layout.ts`, `fun.ts` ou `plan.ts` |
 
 ## Organisation
@@ -36,6 +38,7 @@ Si PowerShell refuse d'exécuter `npm`, utiliser « Invite de commandes » à la
   - `gesture.ts` : le geste d'adresse au retour d'une formation.
   - `menu.ts` : les onglets du menu. Les succès, les buffs et le bilan partagent leur code avec le panneau admin.
   - `crowd.ts` : les personnages. Leur nombre suit le moteur, mais ils marchent à leur propre allure.
+- `src/showroom` : la page qui montre les dessins des attractions et des services, niveau par niveau. Elle lit les images et les chiffres du jeu, sans partie.
 - `src/admin` : le panneau admin. `src/cli` : la console.
 
 Les commandes du joueur passent par `dispatch`, celles réservées aux tests par `admin`.

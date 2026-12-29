@@ -1,5 +1,5 @@
 import { ATTRACTIONS, SERVICES, type ModelId } from "../core/catalog.ts";
-import type { Flat } from "./art/baker.ts";
+import type { Flat } from "./art/geometry.ts";
 
 /** Plan du parc, en cases. x descend vers la droite de l'écran, y vers la gauche. L'entrée est en bas, le relief au fond. */
 export const MAP = { w: 33, d: 33 } as const;

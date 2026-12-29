@@ -11,6 +11,8 @@ import { staffAdviceOf } from "../core/staffing.ts";
 import { TICKS_PER_DAY, type DeepReadonly, type GameState } from "../core/state.ts";
 import { animations, describeAdvice, describeAnimation, describeCharge, describeGoal, describeGoalProgress, formatEuros, formatMoneyShort, jobs, refusals } from "../text/fr.ts";
 
+import { picture, showPicture } from "./pictures.ts";
+
 type ReadState = DeepReadonly<GameState>;
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 function setText(id: string, text: string): void {
@@ -28,6 +30,11 @@ export const TABS = ["show", "staff", "goals", "buffs", "achievements", "history
 export type Tab = (typeof TABS)[number];
 let open: Tab = "show";
 
+function showList(on: boolean): void {
+  el("manage").hidden = !on;
+  el("manage-open").setAttribute("aria-expanded", String(on));
+}
+
 export const isMenuOpen = (): boolean => el<HTMLDialogElement>("menu").open;
 
 export function openMenu(tab: Tab = open): void {
@@ -38,6 +45,8 @@ export function openMenu(tab: Tab = open): void {
 
 function showTab(tab: Tab): void {
   open = tab;
+  setText("menu-title", el(`tab-${tab}`).title);
+  showPicture(el("menu-icon"), tab);
   for (const other of TABS) {
     const button = el(`tab-${other}`);
     button.setAttribute("aria-selected", String(other === tab));
@@ -63,6 +72,25 @@ export function prepareMenu(act: (command: Command) => Result): void {
       el(`tab-${next}`).focus();
     });
   });
+  // La liste du bouton « Gérer »
+  for (const tab of TABS) {
+    const row = node("li");
+    const button = node("button", `manage-${tab}`);
+    button.append(picture(tab), node("span", "", el(`tab-${tab}`).title));
+    button.addEventListener("click", () => {
+      showList(false);
+      openMenu(tab);
+    });
+    row.append(button);
+    el("manage").append(row);
+  }
+  el("manage-open").addEventListener("click", () => showList(el("manage").hidden !== false));
+  document.addEventListener("pointerdown", ({ target }) => {
+    if (!el("manage-corner").contains(target as Node)) showList(false);
+  });
+  document.addEventListener("keydown", ({ key }) => {
+    if (key === "Escape") showList(false);
+  });
   el("menu-close").addEventListener("click", () => el<HTMLDialogElement>("menu").close());
 
   for (const kind of ANIMATIONS) {
@@ -76,7 +104,7 @@ export function prepareMenu(act: (command: Command) => Result): void {
       if (result.ok) el<HTMLDialogElement>("menu").close();
       else setText("menu-message", refusals[result.reason]);
     });
-    row.append(node("strong", "", animations[kind]), button, node("span", "", describeAnimation(kind)));
+    row.append(picture(`launch-${kind}`), node("strong", "", animations[kind]), button, node("span", "", describeAnimation(kind)));
     el("animations").append(row);
   }
 

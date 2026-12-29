@@ -15,11 +15,14 @@ import { helpNeededBy } from "../core/systems/maintenance.ts";
 import { entryPriceOf } from "../core/systems/visitors.ts";
 import { currentWeatherOf } from "../core/weather.ts";
 import { closures, describeEffect, describeEvent, describeNextPurchase, formatEuros, formatMoneyShort, formatSpeed, models, nameDebuff, refusals, saveProblems, traits, weathers } from "../text/fr.ts";
-import { project } from "./art/baker.ts";
+import { project } from "./art/geometry.ts";
 import { Viewpoint } from "./camera.ts";
 import { MAP } from "./layout.ts";
 import { canLaunch, isMenuOpen, openMenu, prepareMenu, renderMenu } from "./menu.ts";
+import { fillPictures, showPicture } from "./pictures.ts";
 import { centerOf, ParkScene } from "./scene.ts";
+import { prepareShop, renderShop, showCategory } from "./shop.ts";
+import { loadPictures } from "./sprites.ts";
 
 const STORAGE_KEY = "thewaterparc.jeu";
 const LAST_SEEN_KEY = "thewaterparc.jeu.derniereVisite";
@@ -102,6 +105,7 @@ function report(result: Result, success: string): void {
   else if (success) say(success);
 }
 
+const nameSpeed = (value: Speed) => (value < 1 ? "Lent" : formatSpeed(value));
 const canOpen = () => {
   const { buildings } = session.state;
   return buildings.some(({ model }) => model === "changingRooms") && buildings.some(({ model }) => isAttraction(model));
@@ -145,22 +149,28 @@ function render(): void {
   const lastDay = clock.phase === "report" ? state.today : state.yesterday;
   const gain = lastDay && resultOf(lastDay);
   setText("gain", gain === null ? "–" : `${gain >= 0 ? "+" : ""}${formatEuros(gain)}`);
+  el("gain").classList.toggle("bad", gain !== null && gain < 0);
   setText("price", formatEuros(entryPriceOf(state)));
   setText("present", String(state.visitors.length));
   const rating = overallRatingOf(state);
-  setText("rating", rating === null ? "–" : `${rating.toFixed(1).replace(".", ",")}/5`);
+  setText("rating", rating === null ? "–" : `${rating.toFixed(1).replace(".", ",")}`);
   setText("day", `Jour ${clock.day}`);
   const weather = currentWeatherOf(state);
   setText("weather", weathers[weather]);
+  showPicture(el("weather-icon"), weather);
   if (el("sky").dataset.weather !== weather) el("sky").dataset.weather = weather;
   el<HTMLProgressElement>("clock").value = clock.tick / TICKS_PER_DAY;
   setText("play", running ? "Pause" : clock.phase === "open" ? "Reprendre" : "Ouvrir");
-  for (const button of el("speeds").children) button.setAttribute("aria-pressed", String(Number((button as HTMLElement).dataset.speed) === speed));
+  setText("speed", nameSpeed(speed));
 
   const next = nextPurchaseOf(state);
   if (next) {
     const { name, delay } = describeNextPurchase(next);
-    setText("next-name", name);
+    showPicture(el("next-picture"), next.model);
+    // « Toilettes niveau 4, 120 € » : le prix va sur la première ligne, toujours visible.
+    const cut = name.lastIndexOf(", ");
+    setText("next-label", `Prochain : ${name.slice(cut + 2)}`);
+    setText("next-name", name.slice(0, cut).replace("niveau", "niv."));
     setText("next-delay", delay);
     el("next-bar").style.width = `${Math.round(100 * (1 - next.missingCents / next.priceCents))}%`;
   }
@@ -170,6 +180,7 @@ function render(): void {
   if (messageUntil < performance.now()) el("message").classList.add("gone");
   if (selected) renderCard(selected);
   el("animate").classList.toggle("main", canLaunch(state));
+  renderShop(state);
   if (isMenuOpen()) renderMenu(state, gameNumber);
 }
 
@@ -228,12 +239,15 @@ function select(model: ModelId | null, focus = false): void {
       item.textContent = traits[trait];
       track.setAttribute("role", "img");
       track.setAttribute("aria-label", `${points![trait]} sur ${MAX_POINTS}`);
-      bar.style.width = `${points![trait] * 14 - 4}px`;
+      bar.style.width = `${(100 * points![trait]) / MAX_POINTS}%`;
+      bar.className = trait;
       track.append(bar);
       item.append(track);
       return item;
     }),
   );
+  showPicture(el("card-picture"), model);
+  showCategory(null);
   setText("card-effect", describeEffect(model) || SERVICE_ROLES[model] || "");
   if (focus) view.goTo(centerOf(model), cardShift());
   renderCard(model);
@@ -246,19 +260,15 @@ const SERVICE_ROLES: Partial<Record<ModelId, string>> = {
   deckchairs: "Repose les visiteurs, sans coût par jour.",
 };
 
-/** La fiche couvre la droite de l'écran, la barre couvre le haut. À la verticale, la fiche est au-dessus. */
-const cardShift = (): [number, number] => (innerWidth > 700 ? [140, -26] : [0, -170]);
+/** La fiche couvre la droite de l'écran, la barre couvre le haut. À la verticale, la fiche est en bas. */
+const cardShift = (): [number, number] => (innerWidth > 700 ? [140, -26] : [0, 130]);
 
-for (const value of PLAY_SPEEDS) {
-  const button = document.createElement("button");
-  button.dataset.speed = String(value);
-  button.textContent = value < 1 ? "Lent" : formatSpeed(value);
-  button.addEventListener("click", () => {
-    speed = value;
-    if (running) report(session.dispatch({ type: "setSpeed", speed }), "");
-  });
-  el("speeds").append(button);
-}
+el("speed").addEventListener("click", () => {
+  speed = PLAY_SPEEDS[(PLAY_SPEEDS.indexOf(speed as (typeof PLAY_SPEEDS)[number]) + 1) % PLAY_SPEEDS.length]!;
+  if (running) report(session.dispatch({ type: "setSpeed", speed }), "");
+});
+fillPictures();
+prepareShop((model) => select(model, true));
 el("play").addEventListener("click", () => setRunning(!running));
 el("zoom-in").addEventListener("click", () => view.zoomBy(1));
 el("zoom-out").addEventListener("click", () => view.zoomBy(-1));
@@ -297,10 +307,7 @@ function askRestart(on: boolean): void {
   restartAsked = on;
   setText("restart", on ? "Effacer et recommencer" : "Nouvelle partie");
 }
-el("menu-open").addEventListener("click", () => {
-  askRestart(false);
-  openMenu();
-});
+menu.addEventListener("close", () => askRestart(false));
 el("animate").addEventListener("click", () => openMenu("show"));
 prepareMenu((command) => {
   const result = session.dispatch(command);
@@ -358,9 +365,9 @@ use(restore());
 const scene = new ParkScene(view, () => session.state, advance);
 const stage = el("stage");
 
-// Laisse le message d'attente s'afficher avant de fabriquer les dessins.
-requestAnimationFrame(() =>
-  setTimeout(() => {
+loadPictures().then(
+  (pictures) => {
+    scene.pictures = pictures;
     const game = new Phaser.Game({
       type: Phaser.AUTO,
       parent: stage,
@@ -387,5 +394,6 @@ requestAnimationFrame(() =>
     game.events.once(Phaser.Core.Events.READY, resize);
     addEventListener("resize", resize);
     game.events.once(Phaser.Core.Events.POST_RENDER, () => el("loading").remove());
-  }),
+  },
+  () => setText("loading", "Les dessins du parc n'ont pas pu s'ouvrir. Rechargez la page."),
 );

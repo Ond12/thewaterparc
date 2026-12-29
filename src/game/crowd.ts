@@ -2,9 +2,9 @@ import type { ModelId } from "../core/catalog.ts";
 import { closureOf } from "../core/places.ts";
 import type { DeepReadonly, GameState } from "../core/state.ts";
 import { occupancyOf } from "../core/stats.ts";
-import type { Vec } from "./art/baker.ts";
-import { DRAWINGS } from "./art/attractions.ts";
-import { LOOKS, type Pose } from "./art/people.ts";
+import type { Vec } from "./art/geometry.ts";
+import { PLAY_AREAS } from "./fun.ts";
+import { LOOKS, type Pose } from "./looks.ts";
 import { doorOf, GATE, LOTS, PATH_TILES, queueSpot, route } from "./layout.ts";
 
 /**
@@ -278,7 +278,7 @@ export class Crowd {
     for (const [model, queue] of this.#queues) {
       const wanted = this.#wanted.get(model);
       if (!wanted?.open) continue;
-      const { fun } = DRAWINGS[model];
+      const { fun } = PLAY_AREAS[model];
       const waiting = Math.min(MAX_QUEUE, Math.round(wanted.queue / this.scale));
       let using = this.countAt(model, "use");
       const places = fun.kind === "sit" ? fun.spots.length : 60;
@@ -299,7 +299,7 @@ export class Crowd {
   }
 
   #start(person: Person, model: ModelId): void {
-    const { fun } = DRAWINGS[model];
+    const { fun } = PLAY_AREAS[model];
     const between = ([low, high]: readonly [number, number]) => low + this.#random() * (high - low);
     if (fun.kind === "ride") {
       const path = fun.paths[Math.floor(this.#random() * fun.paths.length)]!;
@@ -319,7 +319,7 @@ export class Crowd {
   }
 
   #swimSpot(model: ModelId): Vec {
-    const { fun } = DRAWINGS[model];
+    const { fun } = PLAY_AREAS[model];
     const { w, d } = LOTS[model];
     for (let i = 0; i < 60 && fun.kind === "swim"; i++) {
       const [x, y] = [this.#random() * w, this.#random() * d];
@@ -332,7 +332,7 @@ export class Crowd {
   #use(person: Person, doing: Extract<Doing, { kind: "use" }>, seconds: number): void {
     const model = person.target!;
     const lot = LOTS[model];
-    const { fun } = DRAWINGS[model];
+    const { fun } = PLAY_AREAS[model];
     doing.left -= seconds;
     if (doing.left <= 0 || !this.#wanted.get(model)?.open) {
       person.last = model;

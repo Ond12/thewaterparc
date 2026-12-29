@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { TIER_LEVELS, tierOf } from "../src/game/art/levels.ts";
+import { TIER_LEVELS, tierOf } from "../src/game/tiers.ts";
 
 it("un emplacement gagne une décoration à chaque seuil, et la garde ensuite", () => {
   expect(tierOf(0)).toBe(0);

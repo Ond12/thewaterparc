@@ -1,4 +1,4 @@
-import type { Flat } from "./art/baker.ts";
+import type { Flat } from "./art/geometry.ts";
 
 /** Grossissements permis, en pixels d'écran par pixel de dessin : des nombres ronds, pour garder les pixels nets. */
 const LEVELS = [0.5, 1, 2, 3, 4, 5, 6, 8];

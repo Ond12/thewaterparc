@@ -10,39 +10,46 @@
     <div id="stage" tabindex="0" role="application" aria-label="Vue du parc. Flèches pour se déplacer, plus et moins pour zoomer."></div>
     <div id="sky" aria-hidden="true"></div>
 
-    <header class="window" id="bar">
-      <dl>
-        <div class="cash"><dt>Argent</dt><dd id="cash"></dd></div>
-        <div class="gain"><dt>Hier</dt><dd id="gain"></dd></div>
-        <div class="price"><dt>Entrée</dt><dd id="price"></dd></div>
-        <div class="people"><dt>Présents</dt><dd id="present"></dd></div>
-        <div class="rating"><dt>Note</dt><dd id="rating"></dd></div>
-        <div class="weather"><dt id="day"></dt><dd id="weather"></dd></div>
+    <header id="top">
+      <dl id="pills">
+        <div class="pill cash"><i data-icon="coin"></i><dt>Argent</dt><dd id="cash"></dd><dd id="gain" title="Gain du dernier jour"></dd></div>
+        <div class="pill people"><i data-icon="people"></i><dt>Visiteurs présents</dt><dd id="present"></dd></div>
+        <div class="pill price"><i data-icon="ticket"></i><dt>Prix d'entrée</dt><dd id="price"></dd></div>
+        <div class="pill rating"><i data-icon="star"></i><dt>Note sur 5</dt><dd id="rating"></dd></div>
       </dl>
-      <div class="controls">
+      <div id="time">
+        <div class="pill day"><i id="weather-icon" data-icon="sun"></i><span id="day"></span><span id="weather"></span><progress id="clock" max="1" aria-label="Avancement de la journée"></progress></div>
+        <button id="speed" aria-label="Changer la vitesse"></button>
         <button id="play" class="main"></button>
-        <div id="speeds" role="group" aria-label="Vitesse"></div>
-        <button id="menu-open">Menu</button>
       </div>
-      <progress id="clock" max="1" aria-label="Avancement de la journée"></progress>
     </header>
+
+    <div id="hints">
+      <button id="next"><i id="next-picture"></i><span id="next-label">Prochain achat</span><strong id="next-name"></strong><span id="next-delay"></span><b><i id="next-bar"></i></b></button>
+      <button id="tip" class="main"></button>
+    </div>
 
     <div id="zoom">
       <button id="zoom-in" aria-label="Zoomer">+</button>
       <button id="zoom-out" aria-label="Dézoomer">−</button>
-      <button id="animate" aria-label="Animations du parc"><svg viewBox="0 0 11 11" width="26" height="26" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M5 0h1v2h1v2h4v1h-1v1h-1v1h-1v2h1v2h-1v-1h-2v-1h-1v1h-2v1h-1v-2h1v-2h-1v-1h-1v-1h-1v-1h4v-2h1z"/></svg></button>
     </div>
 
     <div id="bottom">
-      <p id="message" role="status"></p>
-      <div class="row">
-        <button id="next"><span id="next-label">Prochain achat</span><strong id="next-name"></strong><span id="next-delay"></span><i id="next-bar"></i></button>
-        <button id="tip" class="main"></button>
-      </div>
+      <p id="message" class="gone" role="status"></p>
+      <section id="tray" class="window" aria-labelledby="tray-name" hidden>
+        <h2><span id="tray-name"></span><button id="tray-close" aria-label="Fermer">×</button></h2>
+        <div id="shelves"></div>
+      </section>
+      <nav id="dock" aria-label="Boutique"><button id="animate"><i data-icon="show"></i><span>Animer</span></button></nav>
+    </div>
+
+    <div id="manage-corner">
+      <ul id="manage" class="window" hidden></ul>
+      <button id="manage-open" aria-controls="manage" aria-expanded="false"><i data-icon="manage"></i><span>Gérer</span></button>
     </div>
 
     <aside id="card" class="window" hidden>
-      <h2><span id="card-name"></span><button id="card-close" aria-label="Fermer">×</button></h2>
+      <h2><i id="card-picture"></i><span id="card-name"></span><button id="card-close" aria-label="Fermer">×</button></h2>
       <div class="body">
         <p id="card-state"></p>
         <ul id="card-points"></ul>
@@ -64,15 +71,15 @@
     </aside>
 
     <dialog id="menu" class="window" aria-labelledby="menu-title">
-      <h2><span id="menu-title">Menu</span><button id="menu-close" aria-label="Fermer">×</button></h2>
+      <h2><i id="menu-icon"></i><span id="menu-title"></span><button id="menu-close" aria-label="Fermer">×</button></h2>
       <div id="tabs" role="tablist" aria-label="Menu">
-        <button id="tab-show" role="tab" aria-controls="page-show">Animations</button>
-        <button id="tab-staff" role="tab" aria-controls="page-staff">Personnel</button>
-        <button id="tab-goals" role="tab" aria-controls="page-goals">Objectifs</button>
-        <button id="tab-buffs" role="tab" aria-controls="page-buffs">Buffs</button>
-        <button id="tab-achievements" role="tab" aria-controls="page-achievements">Succès</button>
-        <button id="tab-history" role="tab" aria-controls="page-history">Bilan</button>
-        <button id="tab-save" role="tab" aria-controls="page-save">Partie</button>
+        <button id="tab-show" role="tab" aria-controls="page-show" aria-label="Animations" title="Animations"><i data-icon="show"></i></button>
+        <button id="tab-staff" role="tab" aria-controls="page-staff" aria-label="Personnel" title="Personnel"><i data-icon="staff"></i></button>
+        <button id="tab-goals" role="tab" aria-controls="page-goals" aria-label="Objectifs" title="Objectifs"><i data-icon="goals"></i></button>
+        <button id="tab-buffs" role="tab" aria-controls="page-buffs" aria-label="Buffs" title="Buffs"><i data-icon="buffs"></i></button>
+        <button id="tab-achievements" role="tab" aria-controls="page-achievements" aria-label="Succès" title="Succès"><i data-icon="achievements"></i></button>
+        <button id="tab-history" role="tab" aria-controls="page-history" aria-label="Bilan" title="Bilan"><i data-icon="history"></i></button>
+        <button id="tab-save" role="tab" aria-controls="page-save" aria-label="Partie" title="Partie"><i data-icon="save"></i></button>
       </div>
       <div id="menu-pages">
         <section id="page-show" role="tabpanel" aria-labelledby="tab-show">

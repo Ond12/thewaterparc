@@ -20,6 +20,14 @@ import { Sprites, type IconId, type Piece, type Pictures } from "./sprites.ts";
 type Animated = { image: Phaser.GameObjects.Image; next: Phaser.GameObjects.Image; frames: Piece["frames"]; calm: boolean; at: number };
 type Shown = { /** Null : emplacement libre. */ tier: number | null; pieces: readonly Piece[]; images: Phaser.GameObjects.Image[]; animated: Animated[] };
 
+/** Un visiteur affiché, l'endroit du parc où il était à l'image d'avant, et ce qu'il fait depuis combien d'images. */
+type Walker = { image: Phaser.GameObjects.Image; x: number; y: number; doing: Person["doing"]; since: number };
+
+/** Durée du fondu d'un visiteur qui disparaît, puis de celui qui apparaît. */
+const FADE_OUT_SECONDS = 0.5;
+const FADE_IN_SECONDS = 0.35;
+/** Au-delà, en cases, celui qui change d'activité n'a pas marché : il est passé de la file au bassin, par exemple. */
+const JUMP = 0.35;
 const GROUND = -100_000;
 const ICONS_DEPTH = 100_000;
 /** Durée d'une boucle : calme pour l'eau des bassins, vive pour les toboggans et les drapeaux. */
@@ -65,7 +73,9 @@ export class ParkScene extends Phaser.Scene {
   readonly #onFrame: (elapsedMs: number) => void;
   #sprites!: Sprites;
   readonly #shown = new Map<ModelId, Shown>();
-  readonly #people = new Map<number, Phaser.GameObjects.Image>();
+  readonly #people = new Map<number, Walker>();
+  /** Images de ceux qui viennent de disparaître, le temps du fondu. */
+  #leaving: Phaser.GameObjects.Image[] = [];
   readonly #free: Phaser.GameObjects.Image[] = [];
   readonly #icons = new Map<ModelId, Phaser.GameObjects.Image>();
   #marker!: Phaser.GameObjects.Graphics;
@@ -158,7 +168,7 @@ export class ParkScene extends Phaser.Scene {
     const seconds = Math.min(delta, 100) / 1000;
     this.#syncPlaces();
     if (!paused) this.crowd.step(seconds, demandOf(state));
-    this.#drawPeople();
+    this.#drawPeople(Math.min(delta, 100) / 1000);
     this.#drawIcons(state, time);
     this.#drawTip(state, time, Math.min(delta, 100) / 1000);
     this.#animateWater(time);
@@ -182,7 +192,8 @@ export class ParkScene extends Phaser.Scene {
     }
   }
 
-  #drawPeople(): void {
+  /** Personne ne disparaît d'un coup : on s'efface sur place, et on apparaît de même là où l'on va. */
+  #drawPeople(seconds: number): void {
     const present = new Set<number>();
     // Au pixel d'écran près, et non au pixel de dessin : les nageurs lents avancent sans à-coups.
     const { zoom } = this.#view;
@@ -190,19 +201,37 @@ export class ParkScene extends Phaser.Scene {
     for (const person of this.crowd.people) {
       if (!person.visible) continue;
       present.add(person.id);
-      let image = this.#people.get(person.id);
-      if (!image) {
-        image = (this.#free.pop() ?? this.add.image(0, 0, "icons")).setOrigin(0.5, 1).setVisible(true);
-        this.#people.set(person.id, image);
+      let walker = this.#people.get(person.id);
+      if (walker) {
+        walker.since = walker.doing === person.doing ? walker.since + 1 : 0;
+        walker.doing = person.doing;
       }
+      // La place change à l'image où l'activité change, ou à la suivante. Une descente rapide n'est pas un saut.
+      if (walker && walker.since < 2 && Math.hypot(person.x - walker.x, person.y - walker.y) > JUMP) {
+        this.#leaving.push(walker.image);
+        walker = undefined;
+      }
+      if (!walker) {
+        walker = { image: (this.#free.pop() ?? this.add.image(0, 0, "icons")).setOrigin(0.5, 1).setVisible(true).setAlpha(0), x: 0, y: 0, doing: person.doing, since: 2 };
+        this.#people.set(person.id, walker);
+      }
+      const { image } = walker;
+      [walker.x, walker.y] = [person.x, person.y];
       const [x, y] = project(person.x, person.y, person.z);
       image.setPosition(snap(x), snap(y) + 1).setTexture(...this.#sprites.personAt(personFrame(person.look, person.pose))).setFlipX(person.dx < 0).setDepth(depthOf(person));
+      if (image.alpha < 1) image.setAlpha(Math.min(1, image.alpha + seconds / FADE_IN_SECONDS));
     }
-    for (const [id, image] of this.#people) {
+    for (const [id, { image }] of this.#people) {
       if (present.has(id)) continue;
       this.#people.delete(id);
-      this.#free.push(image.setVisible(false));
+      this.#leaving.push(image);
     }
+    this.#leaving = this.#leaving.filter((image) => {
+      image.setAlpha(Math.max(0, image.alpha - seconds / FADE_OUT_SECONDS));
+      if (image.alpha > 0) return true;
+      this.#free.push(image.setVisible(false));
+      return false;
+    });
   }
 
   /** Un panneau au-dessus de ce qui demande le joueur : panne, saleté, ou achat possible. Un lieu fermé a aussi un contour qui bat au sol. */

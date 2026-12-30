@@ -40,11 +40,11 @@ it("remet tout en état", () => {
 
 it("règle les formations et fait revenir un chef", () => {
   const session = GameSession.create(1);
-  for (const stat of STATS) for (const level of [10, 3, 0]) {
+  for (const stat of STATS) for (const level of [20, 3, 0]) {
     session.admin({ type: "setStat", stat, level });
     expect(statLevelOf(session.state, stat)).toBe(level);
   }
-  expect(session.admin({ type: "setStat", stat: "care", level: 11 })).toEqual({ ok: false, reason: "invalidLevel" });
+  expect(session.admin({ type: "setStat", stat: "care", level: 21 })).toEqual({ ok: false, reason: "invalidLevel" });
   session.admin({ type: "offerGesture", stat: "care" });
   expect(session.dispatch({ type: "finishGesture", hits: 3 })).toEqual(OK);
   expect(session.state.training.points.care).toBe(25);

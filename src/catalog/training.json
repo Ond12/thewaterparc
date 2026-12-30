@@ -12,7 +12,7 @@
     "repair": { "job": "technician", "perLevel": 5 },
     "prevention": { "job": "technician", "perLevel": 2 }
   },
-  "maxLevel": 10,
+  "maxLevel": 20,
   "pointsPerLevel": 40,
   "tries": 3
 }

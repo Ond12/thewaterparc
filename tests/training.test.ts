@@ -3,7 +3,7 @@ import type { GameEvent } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
 import { TICK_MS, type GameState } from "../src/core/state.ts";
 import { attendanceOf } from "../src/core/systems/visitors.ts";
-import { gestureBonusOf, GESTURE_TRIES, levelOfPoints, MAX_STAT_LEVEL, MAX_STAT_POINTS, pointsForLevel, statEffectOf, STATS, statLevelOf, TRAINING_KINDS, trainingOf, type StatId } from "../src/core/training.ts";
+import { gestureBonusOf, GESTURE_TRIES, levelOfPoints, MAX_STAT_POINTS, pointsForLevel, statEffectOf, STATS, statLevelOf, TRAINING_KINDS, trainingOf, type StatId } from "../src/core/training.ts";
 import { describeEvent, listTraining, viewStat } from "../src/text/fr.ts";
 import { startWithoutGoals } from "./helpers.ts";
 
@@ -29,8 +29,8 @@ describe("règles", () => {
   });
 
   it("chaque niveau demande 40 points de plus que le précédent", () => {
-    expect([1, 2, 3, 10].map(pointsForLevel)).toEqual([40, 120, 240, 2200]);
-    expect([0, 39, 40, 119, 120, 99_999].map(levelOfPoints)).toEqual([0, 0, 1, 1, 2, MAX_STAT_LEVEL]);
+    expect([1, 2, 3, 10, 20].map(pointsForLevel)).toEqual([40, 120, 240, 2200, 8400]);
+    expect([0, 39, 40, 119, 120, 99_999].map(levelOfPoints)).toEqual([0, 0, 1, 1, 2, 20]);
   });
 
   it("le geste rapporte selon les essais réussis", () => {
@@ -98,18 +98,18 @@ describe("une formation", () => {
 describe("effets", () => {
   it("s'arrêtent sans équipe, sans perdre les niveaux", () => {
     const session = max("speed");
-    expect(statEffectOf(session.state, "speed")).toBe(50);
+    expect(statEffectOf(session.state, "speed")).toBe(100);
     session.dispatch({ type: "fire", job: "cleaner" });
-    expect([statEffectOf(session.state, "speed"), statLevelOf(session.state, "speed")]).toEqual([0, 10]);
+    expect([statEffectOf(session.state, "speed"), statLevelOf(session.state, "speed")]).toEqual([0, 20]);
   });
 
   it("la vigilance attire plus de monde aux attractions surveillées seulement", () => {
-    expect(attendanceOf(max("vigilance").state).trainingFactor).toBeCloseTo(1.05);
+    expect(attendanceOf(max("vigilance").state).trainingFactor).toBeCloseTo(1.1);
     const session = max("vigilance");
     session.dispatch({ type: "build", model: "sportsPool" });
     const { trainingFactor } = attendanceOf(session.state);
     expect(trainingFactor).toBeGreaterThan(1);
-    expect(trainingFactor).toBeLessThan(1.05);
+    expect(trainingFactor).toBeLessThan(1.1);
   });
 
   it("l'accueil donne de la satisfaction à l'arrivée", () => {
@@ -118,7 +118,7 @@ describe("effets", () => {
       while (session.state.visitors.length === 0) session.advance(TICK_MS);
       return session.state.visitors[0]!.satisfaction;
     };
-    expect(first(max("welcome")) - first(park().session)).toBeCloseTo(2);
+    expect(first(max("welcome")) - first(park().session)).toBeCloseTo(4);
   });
 
   it("nettoyage, réparation, saleté et usure changent de vitesse", () => {
@@ -132,9 +132,9 @@ describe("effets", () => {
     };
     const dirty = (state: GameState) => (state.buildings[1]!.cleanliness = 50);
     expect(after(park().session, dirty).cleanliness).toBeCloseTo(50.1);
-    expect(after(max("speed"), dirty).cleanliness).toBeCloseTo(50.15);
+    expect(after(max("speed"), dirty).cleanliness).toBeCloseTo(50.2);
     const broken = (state: GameState) => (state.buildings[1]!.repairTicks = 120);
-    expect(after(max("repair"), broken).repairTicks).toBeCloseTo(118.5);
+    expect(after(max("repair"), broken).repairTicks).toBeCloseTo(118);
     expect(after(max("repair"), broken, 80).repairTicks).toBeNull();
     expect(after(park().session, broken, 80).repairTicks).toBe(40);
 
@@ -143,8 +143,8 @@ describe("effets", () => {
       const building = after(session, undefined, 400);
       return { dirt: 100 - building.cleanliness, wear: building.wear };
     };
-    expect(used("care").dirt / used().dirt).toBeCloseTo(0.8);
-    expect(used("prevention").wear / used().wear).toBeCloseTo(0.8);
+    expect(used("care").dirt / used().dirt).toBeCloseTo(0.6);
+    expect(used("prevention").wear / used().wear).toBeCloseTo(0.6);
   });
 });
 

@@ -19,7 +19,6 @@
     "showroom": "vite --config vite.showroom.config.ts --open",
     "build:showroom": "vite build --config vite.showroom.config.ts",
     "dessins": "node scripts/dessins.ts",
-    "icones": "node scripts/icones.ts",
     "apercu": "node scripts/apercu.ts"
   },
   "devDependencies": {

@@ -1,7 +1,7 @@
 import { MAX_POINTS, pointsOf, priceOf, TRAITS, type ModelId } from "../core/catalog.ts";
 import type { DeepReadonly, GameState } from "../core/state.ts";
 import { formatMoneyShort, models, traits } from "../text/fr.ts";
-import type { IconId } from "./art/icons.ts";
+import type { IconId } from "./pixelIcons.ts";
 import { picture } from "./pictures.ts";
 
 /** Les rayons de la boutique, dans l'ordre des prix. */

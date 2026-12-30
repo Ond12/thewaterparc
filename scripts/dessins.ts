@@ -1,6 +1,6 @@
 /**
  * Fabrique toutes les images du jeu et les range dans src/game/assets : `npm run dessins`. Compter une dizaine de minutes.
- * Pour les icônes seules : `npm run icones`, quelques secondes.
+ * Les icônes n'en font pas partie : elles sont écrites dans src/game/pixelIcons.ts et buffIcons.ts.
  * Pour voir vite un bâtiment pendant qu'on le dessine : `npm run apercu`.
  * À relancer après chaque changement dans src/game/art, src/game/layout.ts, src/game/fun.ts, src/game/tiers.ts ou src/game/plan.ts.
  */
@@ -12,7 +12,7 @@ import { drawPerson } from "../src/game/art/people.ts";
 import { drawGround } from "../src/game/art/scenery.ts";
 import type { Atlas, BakedPiece } from "../src/game/atlas.ts";
 import { LOOKS, personFrame, POSES } from "../src/game/looks.ts";
-import { centered, drawIcons, flatten } from "./dessins/icons.ts";
+import { centered, flatten } from "./dessins/crop.ts";
 import { pack, pngOf } from "./dessins/sheets.ts";
 import { BUILDINGS, buildingOf, CARD, stills, type Building, type Still } from "./dessins/jobs.ts";
 import { closest, index, labOf, layersOf, near, piecesOf, Store, tighten, usePalette, type Indexed, type Lab } from "./dessins/pixels.ts";
@@ -65,8 +65,7 @@ log("dessins fixes");
 
 const ui = new Map<string, Picture>();
 for (const { key, slices } of rendered) if (key.startsWith("card-")) ui.set(key.slice(5), centered(flatten(slices), CARD.width, CARD.height));
-for (const [id, icon] of drawIcons()) ui.set(id, icon);
-log("cartes et icônes du menu");
+log("cartes du menu");
 const people = new Map<string, Picture>();
 for (let look = 0; look < LOOKS; look++) for (const pose of POSES) people.set(personFrame(look, pose), drawPerson(look, pose));
 

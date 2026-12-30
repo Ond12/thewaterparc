@@ -1,8 +1,5 @@
-/** Les icônes de l'interface, en vraies couleurs. */
-import { Baker, newPicture, type Picture, type Slice } from "../../src/game/art/baker.ts";
-import { UI_ICONS } from "../../src/game/art/icons.ts";
-
-const ICON = 64;
+/** Recadrage des vignettes, en vraies couleurs. */
+import { newPicture, type Picture, type Slice } from "../../src/game/art/baker.ts";
 
 /** Rassemble les tranches d'un dessin en une image, sans l'ombre portée au sol, et la recadre. */
 export function flatten(slices: readonly Slice[]): Picture {
@@ -31,22 +28,3 @@ function crop(from: Picture, left: number, top: number, width: number, height: n
   return to;
 }
 export const centered = (image: Picture, width: number, height: number) => crop(image, Math.round((image.width - width) / 2), Math.round((image.height - height) / 2), width, height);
-
-export function drawIcons(): Map<string, Picture> {
-  const icons = new Map<string, Picture>();
-  for (const [id, draw] of Object.entries(UI_ICONS)) {
-    // Un premier essai donne la taille, un second remplit la case.
-    const at = (scale: number) => {
-      const baker = new Baker(1.4, 1.4, 1.5, scale);
-      draw(baker);
-      return flatten(baker.finish());
-    };
-    const first = at(0.8);
-    const scale = (0.8 * (ICON - 2)) / Math.max(first.width, first.height);
-    const icon = centered(at(scale), ICON, ICON);
-    // Petites et posées sur du blanc, les icônes sont un peu plus claires que le parc.
-    for (let i = 0; i < icon.data.length; i++) if (i % 4 !== 3) icon.data[i] = 255 * (icon.data[i]! / 255) ** 0.78;
-    icons.set(id, icon);
-  }
-  return icons;
-}

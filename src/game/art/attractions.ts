@@ -41,16 +41,6 @@ export function slide(b: Baker, path: readonly Vec[], r: number, color: number, 
   b.gloss = 0;
 }
 
-/** Un petit toboggan entier, pour l'icône du menu. */
-export function chuteShort(b: Baker, color: number): void {
-  const path = curve([[0.1, 0.3, 1], [0.35, 0.3, 0.95], [0.75, 0.35, 0.55], [0.9, 0.7, 0.3], [0.6, 1, 0.12], [0.35, 1.05, 0.06]], 7);
-  for (const [x, y] of [[0, 0.1], [0, 0.5]] as Flat[]) b.line([x, y, 0], [x, y, 1.15], RED, 3);
-  for (let z = 0.15; z < 1; z += 0.2) b.line([0, 0.1, z], [0, 0.5, z], WHITE, 2);
-  b.line([0.75, 0.35, 0], [0.75, 0.35, 0.55], WHITE, 3);
-  slide(b, path, 0.2, color, 0, 60);
-  splash(b, 0.3, 1.05, 0.4, 0.2);
-}
-
 /** Pieds d'un toboggan : poteau, collier et socle en béton. */
 export function posts(b: Baker, path: readonly Vec[], every: number, color: number = STEEL): void {
   for (let i = Math.floor(every / 2); i < path.length; i += every) {

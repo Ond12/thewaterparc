@@ -85,9 +85,12 @@ function clean(building: Building, amount: number): void {
   if (building.cleanliness >= settings.reopenAt) building.tooDirty = false;
 }
 
-/** Ce que le joueur peut faire de ses mains sur un élément : réparer d'abord, nettoyer ensuite, ou rien. */
+/**
+ * Ce que le joueur peut faire de ses mains sur un élément : réparer d'abord, nettoyer ensuite, ou rien.
+ * `helpBelow` reste au-dessus de `cleanBelow` : les agents tiennent un lieu tout près de `cleanBelow`, et le bouton clignoterait à ce niveau.
+ */
 export function helpNeededBy({ repairTicks, cleanliness }: DeepReadonly<Building>): "repair" | "clean" | null {
-  return repairTicks !== null ? "repair" : cleanliness < settings.cleanBelow ? "clean" : null;
+  return repairTicks !== null ? "repair" : cleanliness < settings.helpBelow ? "clean" : null;
 }
 
 /** Un coup de main du joueur, puis une attente avant le suivant. */

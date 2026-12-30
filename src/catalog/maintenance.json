@@ -16,6 +16,7 @@
   "repairTicks": 120,
   "upkeepAboveWear": 10,
   "upkeepPerTick": 0.014,
+  "helpBelow": 98,
   "helpCleaning": 25,
   "helpRepairTicks": 60,
   "helpWaitTicks": 450

@@ -10,7 +10,7 @@ import { overallRatingOf } from "../core/reputation.ts";
 import { SaveError } from "../core/save.ts";
 import { GameSession } from "../core/session.ts";
 import { TICKS_PER_DAY, type Speed } from "../core/state.ts";
-import { occupancyOf, resultOf } from "../core/stats.ts";
+import { resultOf } from "../core/stats.ts";
 import { MIN_AWAY_MS } from "../core/systems/absence.ts";
 import { helpNeededBy } from "../core/systems/maintenance.ts";
 import { entryPriceOf } from "../core/systems/visitors.ts";
@@ -18,6 +18,7 @@ import { currentWeatherOf } from "../core/weather.ts";
 import { closures, describeEffect, describeEvent, describeGoal, describeNextPurchase, formatEuros, formatMoneyShort, formatSpeed, hintGoal, models, nameDebuff, refusals, saveProblems, serviceRoles, traits, weathers } from "../text/fr.ts";
 import { project } from "./art/geometry.ts";
 import { prepareBuffBar, renderBuffBar } from "./buffbar.ts";
+import { Calm, type QueueSize } from "./calm.ts";
 import { Viewpoint } from "./camera.ts";
 import { prepareGesture } from "./gesture.ts";
 import { prepareGreeting, renderGreeting } from "./greeting.ts";
@@ -52,6 +53,7 @@ let selected: ModelId | null = null;
 let messageUntil = 0;
 /** La vente se confirme par un second appui. */
 let sellAsked = false;
+const calm = new Calm();
 /** Change à chaque partie commencée ou chargée. */
 let gameNumber = 0;
 let justCameBack = false;
@@ -64,6 +66,7 @@ function say(text: string): void {
 
 function use(next: GameSession): void {
   session = next;
+  calm.clear();
   gameNumber += 1;
   const { clock, history } = session.state;
   speed = clock.speed === 0 ? 1 : clock.speed;
@@ -150,6 +153,7 @@ function advance(elapsedMs: number): void {
       }
     }
   }
+  calm.update(session.state);
   render();
 }
 
@@ -203,6 +207,8 @@ function render(): void {
   if (isMenuOpen()) renderMenu(state, gameNumber);
 }
 
+const queueSizes: Record<QueueSize, string> = { none: "Pas de file", short: "Petite file", medium: "File moyenne", long: "Longue file" };
+
 function renderCard(model: ModelId): void {
   const { state } = session;
   const building = state.buildings.find((item) => item.model === model);
@@ -211,8 +217,8 @@ function renderCard(model: ModelId): void {
 
   const closure = building && closureOf(building);
   const debuffs = building ? (debuffsOf(state).get(building.id) ?? []) : [];
-  const { using, queue } = (building && occupancyOf(state).get(building.id)) ?? { using: 0, queue: [] };
-  setText("card-state", !building ? "Emplacement libre" : closure ? `Fermé : ${closures[closure]}` : debuffs[0] ? nameDebuff(debuffs[0]) : queue.length > 0 ? `${queue.length} en file` : "Tout va bien, pas de file");
+  const crowd = building && calm.crowdOf(building);
+  setText("card-state", !building ? "Emplacement libre" : closure ? `Fermé : ${closures[closure]}` : debuffs[0] ? nameDebuff(debuffs[0]) : crowd?.queue ? `${queueSizes[crowd.size]} : jusqu'à ${crowd.queue}` : "Tout va bien, pas de file");
   el("card-state").classList.toggle("bad", debuffs.length > 0);
 
   const price = building ? upgradePriceOf(model, level) : priceOf(model);
@@ -224,7 +230,7 @@ function renderCard(model: ModelId): void {
     setText(`${column}-cost`, at === null ? "–" : formatEuros(statsOf(model, at).dailyCostCents));
   };
   fill("now", building ? level : null);
-  if (building) setText("now-seats", `${using}/${statsOf(model, level).capacity}`);
+  if (building) setText("now-seats", `${crowd!.using}/${statsOf(model, level).capacity}`);
   fill("then", building ? (price === null ? null : level + 1) : MIN_LEVEL);
 
   const buy = el<HTMLButtonElement>("buy");
@@ -234,7 +240,8 @@ function renderCard(model: ModelId): void {
   const need = building ? helpNeededBy(building) : null;
   setText("help", need === "repair" ? "Réparer" : "Nettoyer");
   const help = el<HTMLButtonElement>("help");
-  const ready = need !== null && state.clock.phase === "open" && state.help.waitTicks === 0;
+  // La nuit ne dure qu'un instant : le bouton reste allumé entre deux journées.
+  const ready = need !== null && (running || state.clock.phase === "open") && state.help.waitTicks === 0;
   if (help.disabled === ready) help.disabled = !ready;
   const sell = el<HTMLButtonElement>("sell");
   setText("sell", building ? `${sellAsked ? "Confirmer la vente :" : "Vendre"} ${formatMoneyShort(resaleValueOf(model, level))}` : "Vendre");

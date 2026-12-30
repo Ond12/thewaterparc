@@ -138,21 +138,6 @@ export function pennant(b: Baker, x: number, y: number, z: number, color: number
   }
 }
 
-export function duck(b: Baker, x: number, y: number, r = 0.15): void {
-  b.gloss = 0.6;
-  b.ball(x, y, -0.07, r, YELLOW, 0.7, 1.2);
-  b.ball(x - r * 1.1, y, 0.0, r * 0.4, 0xffdd63, 1);
-  b.ball(x + r * 0.45, y + r * 0.2, r * 0.75, r * 0.58, YELLOW);
-  b.ball(x + r * 1.05, y + r * 0.35, r * 0.66, r * 0.24, ORANGE, 0.6);
-  b.gloss = 0;
-  b.ball(x + r * 0.75, y + r * 0.66, r * 0.95, r * 0.12, 0x201830);
-}
-export function beachBall(b: Baker, x: number, y: number, z: number, r: number): void {
-  b.gloss = 0.7;
-  b.ball(x, y, z, r, (px, py) => [RED, WHITE, YELLOW, WHITE, BLUE, WHITE][Math.floor(((Math.atan2(py - y, px - x) / TAU + 1) * 6) % 6)]!);
-  b.gloss = 0;
-}
-
 /** Fenêtre vitrée avec son cadre, posée sur un mur face à l'allée. */
 export function pane(b: Baker, x: number, y: number, z: number, w: number, h: number, frame: number = WHITE): void {
   b.box(x - 0.04, y - 0.04, z - 0.04, w + 0.08, 0.06, h + 0.08, frame);
@@ -235,9 +220,7 @@ const BUILDINGS: Record<ModelId, Draw> = {
     if (big) b.floor(0, -1, 5, 5, paving(0xffe2ab, 0xdfba78, [paddle]));
     else b.floor(0, 0, 4, 4, paving(0xffe2ab, 0xdfba78, [paddle]));
     basin(b, paddle, big ? oval(2.35, 1.55, 2.33, 2.28, 2.3) : oval(1.95, 2.05, 1.78, 1.73), water(paddle, t, 0xa4f1f0, 0x58d3e8), 0xff8fbd, PINK);
-    mushroomsOf(level).forEach(([x, y, size], i) => mushroom(b, x, y, size, i === 0 ? RED : PURPLE, t));
-    duck(b, 0.95, 2.95);
-    duck(b, 3.05, 1.3, 0.12);
+    mushroomsOf(level).forEach(([x, y, size], i) => mushroom(b, x, y, size, i === 0 ? RED : level >= 20 ? GOLD : PURPLE, t));
     // Baleine
     b.gloss = 0.5;
     b.ball(2.75, 2.85, -0.05, 0.3, (_x, _y, z) => (z < 0 ? 0xdff2fa : 0x3f93da), 0.75, 1.25);
@@ -245,7 +228,6 @@ const BUILDINGS: Record<ModelId, Draw> = {
     b.quad([2.42, 2.85, 0.05], [2.2, 2.98, 0.24], [2.14, 2.87, 0.16], [2.3, 2.84, 0.02], 0x3f93da);
     b.gloss = 0;
     b.ball(3.0, 3.02, 0.06, 0.03, 0x201830);
-    beachBall(b, 3.6, 3.55, 0.13, 0.13);
     if (big) parasol(b, 4.6, -0.6, PINK, 0.9);
     else parasol(b, 3.55, 0.5, PINK, 0.9);
     // Jouets de plage
@@ -267,8 +249,6 @@ const BUILDINGS: Record<ModelId, Draw> = {
     lounger(b, 4.45, 2.75, 0x49a6e8);
     towel(b, 0.5, 3.63, RED, true);
     towel(b, 1.35, 3.63, TEAL, true);
-    beachBall(b, 1.4, 2.5, -0.05, 0.15);
-    ring(b, 2.9, 1.35, -0.12, 0.18, PINK, 0.06);
     lifebuoy(b, 0.2, 0.75);
     planter(b, 1.1, 0.08, 1.5, 0.3);
     bin(b, 4.72, 3.7);
@@ -288,8 +268,6 @@ const BUILDINGS: Record<ModelId, Draw> = {
     // Ligne de flotteurs
     for (let i = 0; i < 13; i++) b.ball(2.55 + Math.sin(i * 0.5 + t * TAU) * 0.03, 1.02 + i * 0.255, -0.12, 0.05, i % 2 ? RED : WHITE);
     ladder(b, 6.3, 2.35);
-    ring(b, 3.4, 3.5, -0.12, 0.2, YELLOW, 0.07);
-    ring(b, 5.35, 3.15, -0.12, 0.18, GREEN, 0.06);
     lifeguardChair(b, 3.1, 0.12);
     parasol(b, 6.55, 0.5, RED);
     lounger(b, 5.8, 0.4, 0xf46d5e);
@@ -324,13 +302,11 @@ const BUILDINGS: Record<ModelId, Draw> = {
       b.box(0.06, y - 0.02, 0.2, 0.38, 0.4, 0.06, BLUE, (x) => (Math.floor(x * 16) % 2 ? 0x3f8be0 : BLUE));
       b.box(0.17, y + 0.362, 0.05, 0.05 + (i % 2) * 0.07, 0.004, 0.11, RED);
     }
-    // Drapeaux de dos
-    for (const x of [1.35, 5.65]) {
-      b.line([x, 0.35, 0], [x, 0.35, 0.85], 0xe4ebf2, 1.5);
-      b.line([x, 3.72, 0], [x, 3.72, 0.85], 0xe4ebf2, 1.5);
-      b.line([x, 0.35, 0.84], [x, 3.72, 0.84], WHITE, 0.7);
-      for (let k = 0; k < 13; k++) b.triangle([x, 0.45 + k * 0.25, 0.83], [x, 0.65 + k * 0.25, 0.83], [x, 0.55 + k * 0.25, 0.66], [RED, YELLOW, BLUE][k % 3]!, false);
-    }
+    // Une seule ligne de fanions, celle qui prévient les nageurs de dos
+    const x = 1.35;
+    for (const y of [0.35, 3.72]) b.line([x, y, 0], [x, y, 0.85], 0xe4ebf2, 1.5);
+    b.line([x, 0.35, 0.84], [x, 3.72, 0.84], WHITE, 0.7);
+    for (let k = 0; k < 13; k++) b.triangle([x, 0.45 + k * 0.25, 0.83], [x, 0.65 + k * 0.25, 0.83], [x, 0.55 + k * 0.25, 0.66], [RED, YELLOW, BLUE][k % 3]!, false);
     // Tableau d'affichage
     const [by, bz] = level >= 10 ? [-0.98, 1.75] : [0.12, 0.5];
     b.line([2.7, by + 0.08, 0], [2.7, by + 0.08, bz + 0.1], DARK, 2);
@@ -449,21 +425,9 @@ const BUILDINGS: Record<ModelId, Draw> = {
     const long = curve([[3.55, 1.35, 1], [3.95, 1.4, 0.8], [4.15, 1.9, 0.45], [4.05, 2.6, 0.05], [3.95, 3, -0.08]], 6);
     slide(b, long, 0.24, YELLOW, t, 6);
     slide(b, curve([[1.35, 3.5, 0.9], [1.4, 3.85, 0.7], [1.75, 4.1, 0.35], [2.4, 4.1, -0.06]], 6), 0.24, GREEN, t, 6);
-    // Le seau géant
-    const lift = level >= 16 ? 1.1 : level >= 12 ? 0.5 : 0;
-    const bucket = level >= 20 ? GOLD : BLUE;
-    b.line([2.35, 2.35, -0.1], [2.35, 2.35, 2.5 + lift], RED, 4.6);
-    for (let z = 0.2; z < 2.4 + lift; z += 0.45) b.cone(2.35, 2.35, z, 0.1, 0.1, 0.09, WHITE);
-    b.gloss = 0.6;
-    b.cone(2.35, 2.35, 2.4 + lift, 0.34, 0.52, 0.7, (x, y, z) => (z > 2.98 + lift || z < 2.48 + lift ? WHITE : Math.sin(Math.atan2(y - 2.35, x - 2.35) * 6) * 0.08 + 2.72 + lift > z ? bucket : blend(bucket, 0xffffff, 0.35)), 0x7fe0f2);
-    b.gloss = 0;
-    ring(b, 2.35, 2.35, 3.1 + lift, 0.52, YELLOW, 0.045);
-    // Tuyaux, volants et canons à eau
+    // Tuyaux et canons à eau
     b.line([3.6, 1.95, 0], [3.6, 1.95, 0.7], TEAL, 3);
-    ring(b, 3.6, 2.02, 0.5, 0.12, RED, 0.03, true);
     b.line([1.2, 4.2, -0.1], [1.2, 4.2, 0.42], ORANGE, 3);
-    duck(b, 3.4, 3.4, 0.13);
-    beachBall(b, 4.75, 4.75, 0.12, 0.12);
     towel(b, 0.15, 4.66, BLUE, true);
     bin(b, 4.8, 0.2);
   },
@@ -573,9 +537,9 @@ const BUILDINGS: Record<ModelId, Draw> = {
         if (i % 3 === 0) b.line([p[0], y, p[2]], [p[0], y, p[2] + 0.34], RED, 1.7);
       }
     }
-    // Quai d'embarquement et pile de bouées
+    // Quai d'embarquement et deux bouées
     b.box(2.7, 5.35, 0, 1.7, 0.5, 0.08, WOOD, planks(0xc98e54));
-    for (let i = 0; i < 4; i++) ring(b, 4.85, 5.72, 0.06 + i * 0.12, 0.17, [YELLOW, PINK, GREEN, BLUE][i]!, 0.06);
+    for (let i = 0; i < 2; i++) ring(b, 4.85, 5.72, 0.06 + i * 0.12, 0.17, [YELLOW, BLUE][i]!, 0.06);
     sign(b, 2.4, 5.75, TEAL, "wave");
     lifeguardChair(b, 0.15, 0.2);
     parasol(b, 7.5, 0.5, TEAL);
@@ -603,9 +567,7 @@ const BUILDINGS: Record<ModelId, Draw> = {
     b.gloss = 0;
     splash(b, 3.6, 3.95, t);
     ladder(b, 4.68, 3.7);
-    ring(b, 4.35, 4.1, -0.12, 0.17, YELLOW, 0.06);
-    for (let i = 0; i < 5; i++) ring(b, 0.45, 4.4, 0.06 + i * 0.12, 0.19, [PINK, YELLOW, GREEN, BLUE, ORANGE][i]!, 0.06);
-    for (let i = 0; i < 3; i++) ring(b, 0.95, 4.55, 0.06 + i * 0.12, 0.19, [BLUE, RED, YELLOW][i]!, 0.06);
+    for (let i = 0; i < 3; i++) ring(b, 0.45, 4.4, 0.06 + i * 0.12, 0.19, [PINK, YELLOW, BLUE][i]!, 0.06);
     foliage(b, 0.45, 0.6, 0.16, 0.3, 0x4c9c37, 2);
     foliage(b, 4.5, 1.2, 0.16, 0.28, 0x5fae3f, 3);
     flowers(b, 4.5, 1.85, 0, 0.25, [WHITE, PINK], 3);
@@ -689,9 +651,9 @@ const BUILDINGS: Record<ModelId, Draw> = {
       b.box(x - 0.04, 0.74, 0.02, 0.78, 0.04, 0.32, STEEL);
       b.quad([x, 0.79, 0.05], [x + 0.7, 0.79, 0.05], [x + 0.7, 0.79, 0.3], [x, 0.79, 0.3], (_x, _y, z) => (z % 0.075 < 0.025 ? 0x6c87a0 : 0x14304c), false);
     }
-    for (let i = 0; i < 4; i++) {
-      b.line([1.2 + i * 1.6, 0.5, 0.95], [1.2 + i * 1.6, 0.5, 1.4], WHITE, 1.5);
-      pennant(b, 1.2 + i * 1.6, 0.5, 1.4, [RED, YELLOW, GREEN, ORANGE][i]!, (t + i / 4) % 1);
+    for (let i = 0; i < 2; i++) {
+      b.line([1.2 + i * 4.8, 0.5, 0.95], [1.2 + i * 4.8, 0.5, 1.4], WHITE, 1.5);
+      pennant(b, 1.2 + i * 4.8, 0.5, 1.4, [RED, YELLOW][i]!, (t + i / 2) % 1);
     }
     lifeguardChair(b, 3.1, 4.95, true);
     parasol(b, 1.1, 5.25, YELLOW);
@@ -710,9 +672,6 @@ const BUILDINGS: Record<ModelId, Draw> = {
     b.plate(oval(4.55, 0.5, 0.13, 0.5), 5.75, 0.04, (x, _y, z) => (Math.abs(x - 4.55) < 0.025 ? WHITE : z > 0.6 ? YELLOW : TEAL), WHITE);
     b.gloss = 0;
     palm(b, 6.6, 5.45, 1.5, 0.4);
-    beachBall(b, 3.95, 5.55, 0.11, 0.11);
-    ring(b, 2.3, 2.6, 0.02 + swell(2.6), 0.18, RED, 0.06);
-    ring(b, 5.3, 3.3, 0.02 + swell(3.3), 0.18, YELLOW, 0.06);
   },
 
   waterCoaster(b, t, level) {
@@ -789,7 +748,6 @@ const BUILDINGS: Record<ModelId, Draw> = {
       b.line([x, y, 0.3], [x + 0.03, y, 0.38], RED, 0.8);
     }
     bag(b, 0.45, 2.75, PINK);
-    if (level < 16) beachBall(b, 3.5, 1.7, 0.13, 0.13);
     b.cone(3.6, 2.4, 0, 0.07, 0.1, 0.14, YELLOW, 0xe2bd75);
     rock(b, 3.8, 2.85, 0.1, 1);
     // Étoile de mer
@@ -884,8 +842,8 @@ const BUILDINGS: Record<ModelId, Draw> = {
     b.quad([0.3, 1.8, 1.2], [2.7, 1.8, 1.2], [2.7, 2.38, 0.94], [0.3, 2.38, 0.94], cloth);
     b.quad([0.3, 2.38, 0.94], [2.7, 2.38, 0.94], [2.7, 2.38, 0.8], [0.3, 2.38, 0.8], (x, y, z) => (z < 0.87 - Math.sqrt(Math.max(0, 0.01 - ((((x - 0.3) % 0.2) + 0.2) % 0.2 - 0.1) ** 2)) * 0.7 ? null : (cloth as At)(x, y, z)));
     b.box(0.3, 0.3, 1.05, 2.4, 1.55, 0.13, RED, 0xf4e3c4);
-    // Cornet géant sur le toit : l'enseigne grandit avec le niveau
-    const k = 1 + 0.2 * reached(level, 10, 12, 14, 16, 18, 20);
+    // Cornet géant sur le toit : l'enseigne grandit un peu avec le niveau
+    const k = 0.8 + 0.04 * reached(level, 10, 12, 14, 16, 18, 20);
     const golden = level >= 20;
     const up = (z: number) => 1.18 + z * k;
     b.gloss = golden ? 0.9 : 0;
@@ -898,12 +856,9 @@ const BUILDINGS: Record<ModelId, Draw> = {
     b.ball(1.5, 1, up(0.82), 0.42 * k, 0xff7fae);
     for (let i = 0; i < 9; i++) b.ball(1.5 + Math.cos(i * 0.7) * 0.36 * k, 1 + Math.sin(i * 0.7) * 0.36 * k, up(0.72 - (i % 2) * 0.05), 0.1 * k, 0xff7fae);
     b.ball(1.5, 1, up(1.2), 0.31 * k, 0xfff3d6);
-    // Une troisième boule
-    const top = level >= 16 ? 1.56 : 1.2;
-    if (level >= 16) b.ball(1.5, 1, up(1.54), 0.24 * k, 0x8adfc0);
-    b.ball(1.5, 1, up(top + (level >= 16 ? 0.28 : 0.34)), 0.1 * k, RED);
+    b.ball(1.5, 1, up(1.54), 0.1 * k, RED);
     b.gloss = 0;
-    b.line([1.5, 1, up(top + 0.42)], [1.56, 1, up(top + 0.55)], 0x3f8f35, 1);
+    b.line([1.5, 1, up(1.62)], [1.56, 1, up(1.75)], 0x3f8f35, 1);
     for (let i = 0; i < 16; i++) b.ball(1.5 + Math.cos(i * 2.4) * 0.28 * k, 1 + Math.sin(i * 2.4) * 0.28 * k, up(1.27 + (i % 4) * 0.05), 0.028 * k, [BLUE, YELLOW, GREEN][i % 3]!);
     // Ardoise du menu
     b.plate([[0.08, 0.02], [0.4, 0.02], [0.4, 0.5], [0.08, 0.5]], 2.5, 0.04, (x, _y, z) => (x < 0.115 || x > 0.365 || z < 0.06 || z > 0.46 ? WOOD : z % 0.09 < 0.03 && noise(Math.floor(x * 32), Math.floor(z / 0.09)) > 0.3 ? 0xf4f4e8 : 0x2c3b3a), WOOD);

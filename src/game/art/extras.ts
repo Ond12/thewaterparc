@@ -39,14 +39,14 @@ export function torch(b: Baker, x: number, y: number, t: number, h = 0.85): void
     b.cone(x + lean, y + 0.02, h + 0.12, 0.055, 0.01, 0.15, 0xffe26a, null);
   });
 }
-/** Guirlande d'ampoules entre deux points. */
-export function lights(b: Baker, from: Vec, to: Vec, t: number, sag = 0.2): void {
+/** Guirlande d'ampoules entre deux points. Elles ne clignotent pas. */
+export function lights(b: Baker, from: Vec, to: Vec, sag = 0.2): void {
   const n = Math.max(4, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) * 3.5));
   const at = (s: number): Vec => [from[0] + (to[0] - from[0]) * s, from[1] + (to[1] - from[1]) * s, from[2] + (to[2] - from[2]) * s - Math.sin(s * Math.PI) * sag];
   for (let i = 0; i < n; i++) {
     b.line(at(i / n), at((i + 1) / n), 0x4a4038, 0.7);
     const [x, y, z] = at((i + 0.5) / n);
-    lit(b, 0.65 + 0.3 * Math.sin(t * TAU + i * 1.6), () => b.ball(x, y, z - 0.05, 0.055, [0xfff0a8, 0xffb35c, 0xff8fb4, 0x9fe9ff][i % 4]!));
+    lit(b, 0.7, () => b.ball(x, y, z - 0.05, 0.055, 0xfff0a8));
   }
 }
 /** Fontaine à vasques : des nappes d'eau continues, qui respirent doucement. */
@@ -88,19 +88,6 @@ export function vase(b: Baker, x: number, y: number, size: number, color: number
   b.gloss = 0;
   flowers(b, x, y, z + 0.34 * size, 0.3 * size, [PINK, WHITE, RED], 3);
 }
-/** Ballon de plage géant. */
-export function beachBall(b: Baker, x: number, y: number, r: number): void {
-  b.gloss = 0.8;
-  b.ball(x, y, r, r, (px, py, pz) => {
-    // Quartiers inclinés vers la caméra, autour d'une pastille blanche
-    const [u, v, w] = [(px - x) / r, (py - y) / r, (pz - r) / r];
-    const front = (u + v) * 0.45 + w * 0.77;
-    if (front > 0.95) return WHITE;
-    const turn = Math.atan2((u + v) * -0.545 + w * 0.637, (u - v) * 0.707) / TAU + 1;
-    return [RED, WHITE, BLUE, WHITE, YELLOW, WHITE][Math.floor(turn * 6) % 6]!;
-  });
-  b.gloss = 0;
-}
 /** Coffre au trésor ouvert, plein de pièces. */
 export function treasure(b: Baker, x: number, y: number, size: number): void {
   const [w, d, h] = [1.1 * size, 0.7 * size, 0.45 * size];
@@ -119,29 +106,6 @@ export function treasure(b: Baker, x: number, y: number, size: number): void {
       b.ball(X + (0.1 + u * 0.8) * w, Y + (0.12 + v * 0.76) * d, h + heap * 0.2 * size, 0.09 * size, i % 9 === 4 ? RED : i % 9 === 7 ? TEAL : i % 2 ? GOLD : 0xffd76a, 0.6);
     }
   });
-}
-/** Petit voilier qui se balance sur l'eau. */
-export function sailboat(b: Baker, x: number, y: number, size: number, t: number): void {
-  const z = Math.sin(t * TAU) * 0.04 - 0.06;
-  const lean = Math.sin(t * TAU + 1) * 0.05;
-  const hull = Array.from({ length: 13 }, (_, i) => (i / 12) * 2 - 1);
-  const half = (s: number) => (s > 0 ? 1 - s ** 2.2 : 1 - 0.35 * s * s) * 0.27 * size;
-  b.gloss = 0.5;
-  hull.slice(1).forEach((q, i) => {
-    const p = hull[i]!;
-    const [px, qx] = [x + p * 0.75 * size, x + q * 0.75 * size];
-    for (const side of [-1, 1])
-      b.quad([px, y + side * half(p), z + 0.32 * size], [qx, y + side * half(q), z + 0.32 * size], [qx, y + side * half(q) * 0.55, z], [px, y + side * half(p) * 0.55, z], (_x, _y, h) => (h > z + 0.22 * size ? WHITE : RED));
-    b.quad([px, y - half(p), z + 0.3 * size], [qx, y - half(q), z + 0.3 * size], [qx, y + half(q), z + 0.3 * size], [px, y + half(p), z + 0.3 * size], planks(0xd9a468, 0.1));
-  });
-  b.quad([x - 0.75 * size, y - half(-1), z + 0.32 * size], [x - 0.75 * size, y + half(-1), z + 0.32 * size], [x - 0.75 * size, y + half(-1) * 0.55, z], [x - 0.75 * size, y - half(-1) * 0.55, z], RED);
-  b.gloss = 0;
-  const top: Vec = [x + 0.05 * size, y + lean, z + 1.85 * size];
-  b.line([x + 0.05 * size, y, z + 0.3 * size], top, 0x8d5a33, 2.4);
-  const cloth = stripes(WHITE, BLUE, 0.24 * size, 2);
-  b.triangle([top[0] - 0.03, top[1], top[2] - 0.06], [x - 0.68 * size, y + 0.1 * size, z + 0.5 * size], [x + 0.02 * size, y, z + 0.5 * size], cloth);
-  b.triangle([top[0] + 0.03, top[1], top[2] - 0.2 * size], [x + 0.12 * size, y, z + 0.5 * size], [x + 0.7 * size, y, z + 0.42 * size], YELLOW);
-  b.ball(...top, 0.05, RED);
 }
 export function trophy(b: Baker, x: number, y: number, size: number): void {
   b.box(x - 0.26 * size, y - 0.26 * size, 0, 0.52 * size, 0.52 * size, 0.3 * size, DARK);
@@ -180,8 +144,8 @@ export function cabana(b: Baker, x: number, y: number, w: number, d: number, col
   });
   b.ball(peak[0], peak[1], peak[2] + 0.04, 0.06, YELLOW);
 }
-/** Tribune, plus haute vers le fond. `full` : part des places occupées. */
-export function bleachers(b: Baker, x: number, y: number, w: number, rows: number, full = 0, rise = 0.24): void {
+/** Tribune, plus haute vers le fond. */
+export function bleachers(b: Baker, x: number, y: number, w: number, rows: number, rise = 0.24): void {
   for (let i = 0; i < rows; i++) {
     const [py, h] = [y - (i + 1) * 0.28, 0.16 + i * rise];
     b.box(x, py, 0, w, 0.28, h, cladding2(0xd9e2ea), 0xeef3f7);
@@ -191,35 +155,10 @@ export function bleachers(b: Baker, x: number, y: number, w: number, rows: numbe
       const color = k % 7 === 6 ? null : PARTY[(Math.floor(k / 7) * 2 + i) % 3 === 0 ? 0 : 2]!;
       if (color === null) continue;
       b.box(px, py + 0.03, h, 0.18, 0.15, 0.06, color);
-      if (noise(k + i * 31, 4) < full) {
-        b.ball(px + 0.09, py + 0.11, h + 0.15, 0.085, PARTY[Math.floor(noise(k, i + 9) * 8)]!, 1.2);
-        b.ball(px + 0.09, py + 0.11, h + 0.31, 0.062, [0xf2c49b, 0xc98a5c, 0x8a5a3a][Math.floor(noise(k, i) * 3)]!);
-        b.ball(px + 0.09, py + 0.09, h + 0.345, 0.058, [0x4a2c1c, 0x201830, 0xd9a03c][Math.floor(noise(k + 5, i) * 3)]!, 0.8);
-      }
     }
   }
 }
 const cladding2 = (color: number): Paint => (x, y) => ((x * 6 + y * 6) % 1 < 0.12 ? blend(color, DARK, 0.25) : color);
-export function balloons(b: Baker, x: number, y: number, t: number, h = 1.3, n = 5): void {
-  b.box(x - 0.07, y - 0.07, 0, 0.14, 0.14, 0.1, RED);
-  b.gloss = 0.8;
-  for (let i = 0; i < n; i++) {
-    const at: Vec = [x + Math.cos(i * 2.4) * 0.2 + Math.sin(t * TAU + i) * 0.025, y + Math.sin(i * 2.4) * 0.2, h + (i % 3) * 0.17];
-    b.line([x, y, 0.1], at, 0xe8e0cc, 0.6);
-    b.ball(...at, 0.14, PARTY[i % 8]!, 1.18);
-  }
-  b.gloss = 0;
-}
-/** Arche de ballons, face à l'avant. */
-export function balloonArch(b: Baker, x: number, X: number, y: number, h: number): void {
-  const n = Math.round((X - x + h) * 7);
-  b.gloss = 0.6;
-  for (let i = 0; i <= n; i++) {
-    const a = (i / n) * Math.PI;
-    for (const side of [-1, 1]) b.ball((x + X) / 2 - (Math.cos(a) * (X - x)) / 2, y + side * 0.07, Math.sin(a) ** 0.7 * h, 0.1 + noise(i, side) * 0.03, PARTY[(i + (side > 0 ? 3 : 0)) % 8]!);
-  }
-  b.gloss = 0;
-}
 /** Arceau à rayures autour d'une glissière, en travers de y. */
 export function hoop(b: Baker, x: number, y: number, z: number, r: number, color: number, glow = 0): void {
   const n = 26;
@@ -264,19 +203,6 @@ export function pinwheel(b: Baker, x: number, y: number, h: number, t: number, s
     b.triangle([x, y + 0.05, h], at(a, 0.24), at(a + 0.8, 0.15), PARTY[(i % 2) * 3 + seed]!);
   }
   b.ball(x, y + 0.07, h, 0.035, YELLOW);
-}
-export function flamingo(b: Baker, x: number, y: number, z: number, size: number, color = PINK): void {
-  b.gloss = 0.7;
-  const n = 18;
-  for (let i = 0; i < n; i++) b.ball(x + Math.cos((i / n) * TAU) * 0.27 * size, y + Math.sin((i / n) * TAU) * 0.27 * size, z, 0.1 * size, blend(color, 0xffffff, 0.12));
-  for (let i = 0; i <= 10; i++) {
-    const a = (i / 10) * 2.6;
-    b.ball(x + (0.3 + Math.sin(a) * 0.13) * size, y, z + (0.05 + i * 0.055) * size, 0.055 * size, color);
-  }
-  b.ball(x + 0.37 * size, y, z + 0.63 * size, 0.085 * size, color);
-  b.ball(x + 0.47 * size, y, z + 0.58 * size, 0.045 * size, 0x201830, 0.8, 1.5);
-  b.ball(x - 0.32 * size, y, z + 0.13 * size, 0.12 * size, color, 0.8, 1.4);
-  b.gloss = 0;
 }
 /** Petit bosquet. */
 export function grove(b: Baker, x: number, y: number, r: number, seed = 0): void {

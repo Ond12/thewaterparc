@@ -119,6 +119,7 @@ export const refusals: Record<RefusalReason, string> = {
   alreadyOwned: "Vous avez déjà cet élément : améliorez-le pour agrandir le parc.",
   unknownBuilding: "Cet élément n'est pas dans le parc.",
   maxLevel: "Cet élément est déjà au niveau maximum.",
+  invalidLevel: "Ce niveau n'existe pas.",
   notEnoughCash: "Il n'y a pas assez d'argent.",
   unknownVariable: "Variable inconnue : tapez « variables » pour voir la liste.",
   unknownJob: "Ce métier n'existe pas : tapez « personnel » pour voir la liste.",

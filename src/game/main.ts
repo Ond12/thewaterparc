@@ -313,7 +313,8 @@ const act = (command: Command): Result => {
   if (result.ok) store();
   return result;
 };
-prepareMenu(act, prepareGesture(() => session.state, act));
+const playGesture = prepareGesture(() => session.state, act);
+prepareMenu(act, playGesture);
 // Sans sauvegarde à chaque clic : elle se fait chaque soir et en quittant le jeu.
 prepareGreeting(() => session.state, () => session.dispatch({ type: "greet" }), (count) => scene.crowd.hurry(count), (result) => report(result, ""));
 function replaceGame(next: GameSession, message: string): void {
@@ -405,5 +406,20 @@ loadPictures().then(
   () => setText("loading", "Les dessins du parc n'ont pas pu s'ouvrir. Rechargez la page."),
 );
 
-// Le code de la console n'entre pas dans la version normale du jeu.
-if (__CHEATS__) import("./cheats.ts").then(({ prepareCheats }) => prepareCheats(() => session, store, () => menu.close()));
+// Le code du panneau n'entre pas dans la version normale du jeu.
+if (__ADMIN__) {
+  import("./panel.ts").then(({ preparePanel }) =>
+    preparePanel({
+      session: () => session,
+      store,
+      replaceGame,
+      playGesture,
+      openTraining: () => openMenu("staff"),
+      closeMenu: () => menu.close(),
+      look: (model) => {
+        select(null);
+        view.goTo(centerOf(model, session.state.buildings.find((item) => item.model === model)?.level), innerWidth > 700 ? [-200, 0] : [0, 200]);
+      },
+    }),
+  );
+}

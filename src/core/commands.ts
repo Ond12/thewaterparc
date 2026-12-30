@@ -1,24 +1,25 @@
 import { CHARGE_TICKS, isAnimationId, type AnimationId } from "./animations.ts";
-import { isAttraction, isModelId, maxLevelOf, type ModelId } from "./catalog.ts";
+import { isAttraction, isModelId, maxLevelOf, MIN_LEVEL, type ModelId } from "./catalog.ts";
 import type { Emit } from "./events.ts";
 import { isJob, type Job } from "./staff.ts";
 import { closureOf } from "./places.ts";
 import { VARIABLES, SPEEDS, type GameState, type Speed, type Variable } from "./state.ts";
 import { updateAchievements } from "./systems/achievements.ts";
-import { addBuffDays } from "./systems/buffs.ts";
+import { addBuffDays, resetBuffs } from "./systems/buffs.ts";
 import { launchAnimation } from "./systems/animations.ts";
 import { build, hasChangingRooms, sell, upgrade } from "./systems/building.ts";
 import { setCash } from "./systems/finance.ts";
 import { greet } from "./systems/greeting.ts";
 import { updateGoals } from "./systems/goals.ts";
-import { breakDown, canBreakDown, clearMaintenance, giveHelp, helpNeededBy, soil } from "./systems/maintenance.ts";
+import { breakDown, canBreakDown, clearMaintenance, giveHelp, helpNeededBy, restoreEverything, soil } from "./systems/maintenance.ts";
 import { fire, hire } from "./systems/staff.ts";
+import { fillGreeting, offerGesture, setAchievements, setGoals, setLevel, setStat } from "./systems/testing.ts";
 import { catchTip, offerTip } from "./systems/tips.ts";
 import { startDay } from "./systems/time.ts";
 import { finishGesture, skipTraining, startTraining } from "./systems/training.ts";
 import { setVariable } from "./systems/visitors.ts";
 import { setWeather } from "./systems/weather.ts";
-import { GESTURE_TRIES, isStatId, isTrainingKind, trainingBlockOf, type StatId, type TrainingBlock, type TrainingKind } from "./training.ts";
+import { GESTURE_TRIES, MAX_STAT_LEVEL, isStatId, isTrainingKind, trainingBlockOf, type StatId, type TrainingBlock, type TrainingKind } from "./training.ts";
 import { isWeatherId, type WeatherId } from "./weather.ts";
 
 /** Ce que le joueur peut faire. */
@@ -50,6 +51,19 @@ export type AdminCommand =
   | { type: "setWeather"; kind: WeatherId }
   | { type: "breakDown"; building: number }
   | { type: "soil"; building: number }
+  /** Pose, change de niveau ou retire (null) un élément, sans payer. */
+  | { type: "setLevel"; model: ModelId; level: number | null }
+  /** Répare et nettoie tout. */
+  | { type: "restore" }
+  | { type: "readyHelp" }
+  | { type: "setStat"; stat: StatId; level: number }
+  /** Un chef revient de formation : son geste d'adresse attend. */
+  | { type: "offerGesture"; stat: StatId }
+  | { type: "resetBuffs" }
+  /** Remplit la file de l'entrée. Avec `family`, le prochain accueil est une famille. */
+  | { type: "fillGreeting"; family: boolean }
+  | { type: "setAchievements"; all: boolean }
+  | { type: "setGoals"; all: boolean }
   | { type: "setVariable"; variable: Variable; on: boolean };
 
 export type RefusalReason =
@@ -63,6 +77,7 @@ export type RefusalReason =
   | "alreadyOwned"
   | "unknownBuilding"
   | "maxLevel"
+  | "invalidLevel"
   | "notEnoughCash"
   | "unknownVariable"
   | "unknownJob"
@@ -199,6 +214,41 @@ export function applyAdminCommand(state: GameState, command: AdminCommand, tick:
       else soil(state, building, 100, emit);
       return OK;
     }
+    case "setLevel": {
+      const { model, level } = command;
+      if (!isModelId(model)) return result(false, "unknownModel");
+      if (level !== null && !(Number.isInteger(level) && level >= MIN_LEVEL && level <= maxLevelOf(model))) return result(false, "invalidLevel");
+      setLevel(state, model, level);
+      return OK;
+    }
+    case "restore":
+      restoreEverything(state, emit);
+      return OK;
+    case "readyHelp":
+      state.help.waitTicks = 0;
+      return OK;
+    case "setStat":
+      if (!isStatId(command.stat)) return result(false, "unknownTraining");
+      if (!Number.isInteger(command.level) || command.level < 0 || command.level > MAX_STAT_LEVEL) return result(false, "invalidLevel");
+      setStat(state, command.stat, command.level);
+      return OK;
+    case "offerGesture":
+      if (!isStatId(command.stat)) return result(false, "unknownTraining");
+      if (!state.variables.training) return result(false, "variableOff");
+      offerGesture(state, command.stat, emit);
+      return OK;
+    case "resetBuffs":
+      resetBuffs(state, emit);
+      return OK;
+    case "fillGreeting":
+      fillGreeting(state, command.family);
+      return OK;
+    case "setAchievements":
+      setAchievements(state, command.all);
+      return OK;
+    case "setGoals":
+      setGoals(state, command.all);
+      return OK;
     case "setVariable":
       if (!VARIABLES.includes(command.variable)) return result(false, "unknownVariable");
       setVariable(state, command.variable, command.on);

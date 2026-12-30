@@ -1,5 +1,5 @@
 import settings from "../../catalog/buffs.json" with { type: "json" };
-import { activeBuffsOf, BUFFS, isModelPark, type BuffId } from "../buffs.ts";
+import { activeBuffsOf, BUFFS, isModelPark, newBuffs, type BuffId } from "../buffs.ts";
 import { effectsOf } from "../effects.ts";
 import type { Emit } from "../events.ts";
 import { reportOf } from "../places.ts";
@@ -76,4 +76,9 @@ export function addBuffDays(state: GameState, days: number, emit: Emit): void {
   change(state, emit, () => {
     for (const id of BUFFS) state.buffs.days[id] += days;
   });
+}
+
+/** Pour les tests : toutes les séries repartent de zéro, et la journée en cours compte encore. */
+export function resetBuffs(state: GameState, emit: Emit): void {
+  change(state, emit, () => (state.buffs = newBuffs()));
 }

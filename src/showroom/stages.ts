@@ -18,7 +18,7 @@ const LOOKS: Record<ModelId, readonly string[]> = {
     "Un deuxième champignon, plus grand.",
     "Un toboggan éléphant.",
     "Un arc-en-ciel au-dessus du bassin.",
-    "Une pieuvre et des ballons.",
+    "Un ballon de plage géant et des ballons.",
     "Un grand canard doré et des lampions.",
   ],
   smallPool: [
@@ -30,18 +30,18 @@ const LOOKS: Record<ModelId, readonly string[]> = {
     "Un petit toboggan qui part de la pelouse.",
     "Un bar au toit de paille.",
     "Des lampadaires et des guirlandes d'ampoules.",
-    "Un dauphin sur la fontaine, une statue dorée et des lampions.",
+    "Une fontaine dorée plus haute, un vase fleuri et des lampions.",
   ],
   largePool: [
     "Une haie et des fleurs sur la pelouse.",
     "Un transat, un parasol et des fanions.",
     "Un palmier, des buis et un flamant rose.",
     "Le grand plongeoir monte, avec des mâts dorés.",
-    "Un petit plongeoir en plus et une statue.",
+    "Un petit plongeoir en plus et un vase fleuri.",
     "Une cascade sur l'île et une cabane rayée.",
     "Une fontaine et un bar de plage.",
     "Des lampadaires reliés par des ampoules.",
-    "Deux dauphins qui sautent et des lampions.",
+    "Une fontaine dorée plus haute, un ballon géant et des lampions.",
   ],
   sportsPool: [
     "Une rangée de drapeaux.",
@@ -63,7 +63,7 @@ const LOOKS: Record<ModelId, readonly string[]> = {
     "Un quatrième bain.",
     "Un grand portique rouge.",
     "Des lanternes et des guirlandes d'ampoules.",
-    "Une fontaine et une statue dorées, et des lampions.",
+    "Une fontaine et un vase dorés, et des lampions.",
   ],
   playStructure: [
     "Des moulinets et une jardinière.",
@@ -73,7 +73,7 @@ const LOOKS: Record<ModelId, readonly string[]> = {
     "Un étage de plus au donjon.",
     "Une nouvelle tour avec son toboggan en spirale.",
     "Un troisième étage et une voile de pirate.",
-    "Une pieuvre géante.",
+    "Un coffre au trésor géant.",
     "Un toit et un seau dorés, une coupe et des lampions.",
   ],
   straightSlide: [
@@ -85,7 +85,7 @@ const LOOKS: Record<ModelId, readonly string[]> = {
     "Une tour encore plus haute et des rochers.",
     "Deux anneaux lumineux de plus.",
     "La plus haute tour, avec ses ampoules et ses lampadaires.",
-    "Un toit doré, une statue de dauphin, une étoile et des lampions.",
+    "Un toit doré, un vase fleuri, une étoile et des lampions.",
   ],
   racingSlide: [
     "Un palmier et une jardinière.",
@@ -107,7 +107,7 @@ const LOOKS: Record<ModelId, readonly string[]> = {
     "Une montagne avec sa cascade.",
     "Une grotte au-dessus de l'eau.",
     "Des lampadaires reliés par des ampoules.",
-    "Un dauphin sur la paillote, une statue dorée et des lampions.",
+    "Une étoile sur la paillote, un vase doré et des lampions.",
   ],
   tubeSlide: [
     "Deux palmiers et des fleurs.",
@@ -118,7 +118,7 @@ const LOOKS: Record<ModelId, readonly string[]> = {
     "Encore un tour de tube, et des ampoules.",
     "Une arche de ballons.",
     "Le plus haut tube et une deuxième piste.",
-    "Un toit doré, une statue de dauphin, une étoile et des lampions.",
+    "Un toit doré, un vase fleuri, une étoile et des lampions.",
   ],
   freeFall: [
     "Un palmier et un bosquet.",
@@ -139,8 +139,8 @@ const LOOKS: Record<ModelId, readonly string[]> = {
     "Un phare.",
     "Une épave au milieu des vagues.",
     "Un bar de plage et des torches.",
-    "Une pieuvre géante et des ampoules.",
-    "Un coquillage doré, un dauphin qui saute et des lampions.",
+    "Un voilier sur les vagues et des ampoules.",
+    "Un coquillage doré et des lampions.",
   ],
   waterCoaster: [
     "Des massifs et une jardinière.",
@@ -151,7 +151,7 @@ const LOOKS: Record<ModelId, readonly string[]> = {
     "Une piste plus longue, avec deux virages de plus.",
     "Des anneaux lumineux sur la grande descente.",
     "La plus haute montée et une arche de ballons.",
-    "Une gare et une étoile dorées, une statue de dauphin et des lampions.",
+    "Une gare et une étoile dorées, un vase fleuri et des lampions.",
   ],
   deckchairs: [
     "Des planches de surf et une glacière.",
@@ -162,7 +162,7 @@ const LOOKS: Record<ModelId, readonly string[]> = {
     "Un hamac.",
     "Un grand château de sable.",
     "Des lampadaires reliés par des ampoules.",
-    "Une statue de dauphin, des parasols dorés et des lampions.",
+    "Un vase fleuri, des parasols dorés et des lampions.",
   ],
   toilets: [
     "Un buis et un tapis de mosaïque.",
@@ -173,7 +173,7 @@ const LOOKS: Record<ModelId, readonly string[]> = {
     "Un dôme sur le toit.",
     "Deux petits dômes et une fontaine.",
     "Des lampadaires et des ampoules.",
-    "Des toits dorés, une statue et des lampions.",
+    "Des toits dorés, un vase fleuri et des lampions.",
   ],
   changingRooms: [
     "Des fleurs et des buis taillés.",
@@ -184,7 +184,7 @@ const LOOKS: Record<ModelId, readonly string[]> = {
     "L'étage prend toute la largeur, avec cinq cabines.",
     "Une tour de l'horloge.",
     "Des ampoules et des lampadaires.",
-    "Des toits dorés, une statue de dauphin et des lampions.",
+    "Des toits dorés, un vase fleuri et des lampions.",
   ],
   snackBar: [
     "Un gobelet géant et des fleurs.",

@@ -3,7 +3,7 @@ import { coasterOf, fallsOf, lanesOf, raceTower, straightOf, straightTower, tube
 import { door, duck, pane, pennant, posts, slide, splash, type Draw } from "./attractions.ts";
 import { blend, curve, oval, type Baker, type Flat, type Paint, type Vec } from "./baker.ts";
 import {
-  balloonArch, balloons, beachBar, bleachers, cabana, clockTower, dolphin, dome, flamingo, floodlight, fountain, grove, hedge, hoop, lamp, lights, lit, octopus, PARTY, pinwheel, shiny, star, statue, strawParasol,
+  balloonArch, balloons, beachBall, beachBar, bleachers, cabana, clockTower, dome, flamingo, floodlight, fountain, grove, hedge, hoop, lamp, lights, lit, PARTY, pinwheel, shiny, sailboat, star, strawParasol, treasure, vase,
   topiary, torch, trophy,
 } from "./extras.ts";
 import {
@@ -61,7 +61,7 @@ export const annexes: Record<ModelId, Draw> = {
     }
     if (level >= 20) {
       beacon(b, 3.5, 0, 2.6);
-      statue(b, 3.45, 6.25, 0.85, GOLD);
+      vase(b, 3.45, 6.25, 0.85, GOLD);
     }
   },
 
@@ -176,7 +176,7 @@ export const annexes: Record<ModelId, Draw> = {
     if (level >= 20) {
       crown(b, 1.7, 2.7, 1.1, h + 0.75, t);
       beacon(b, 0.5, -1.5, 3.4);
-      statue(b, 5.45, -1.4, 1.2, GOLD);
+      vase(b, 5.45, -1.4, 1.2, GOLD);
     }
   },
 
@@ -227,7 +227,7 @@ export const annexes: Record<ModelId, Draw> = {
       const peak = path.reduce((best, point) => (point[2] > best[2] ? point : best));
       b.line([peak[0], peak[1] - 0.5, 0], [peak[0], peak[1] - 0.5, peak[2] + 0.7], GOLD, 3);
       star(b, peak[0], peak[1] - 0.5, peak[2] + 1, 0.42);
-      statue(b, 9.45, 5.2, 1.15, GOLD);
+      vase(b, 9.45, 5.2, 1.15, GOLD);
     }
   },
 
@@ -252,7 +252,7 @@ export const annexes: Record<ModelId, Draw> = {
       cabana(b, 1.15, -0.72, 1.3, 0.75, TEAL);
       flamingo(b, 1.3, 1.6, -0.1, 0.85);
     }
-    if (level >= 12) fountain(b, -0.2, -0.35, 0.42, t);
+    if (level >= 12) fountain(b, -0.2, -0.35, 0.42, t, level >= 20 ? GOLD : WHITE, level >= 20 ? 3 : 2);
     if (level >= 14) {
       // Un petit toboggan depuis la pelouse
       const path = curve([[3.45, -0.55, 1.15], [3.45, -0.2, 1.1], [3.45, 0.35, 0.6], [3.45, 0.85, 0.15], [3.45, 1.15, -0.04]], 6);
@@ -272,8 +272,7 @@ export const annexes: Record<ModelId, Draw> = {
       lights(b, [0.25, 3.45, 1.3], [3.5, 3.7, 1.3], t);
     }
     if (level >= 20) {
-      dolphin(b, -0.2, -0.35, 1, 0.58);
-      statue(b, 2.75, -0.4, 0.95, GOLD);
+      vase(b, 0.45, 4.1, 0.75, GOLD);
     }
   },
 
@@ -294,7 +293,7 @@ export const annexes: Record<ModelId, Draw> = {
       flamingo(b, 2, 3.3, -0.1, 1.15);
     }
     if (level >= 12) {
-      statue(b, -0.4, 3, 0.8, BLUE);
+      vase(b, -0.4, 3, 0.8, BLUE);
       flamingo(b, 5.4, 2.4, -0.1, 0.95, YELLOW);
     }
     if (level >= 14) {
@@ -307,7 +306,7 @@ export const annexes: Record<ModelId, Draw> = {
       cabana(b, 5.55, -0.02, 1.35, 0.9, RED, 1.05);
     }
     if (level >= 16) {
-      fountain(b, -0.4, 2.2, 0.42, t);
+      fountain(b, -0.4, 2.2, 0.42, t, level >= 20 ? GOLD : WHITE, level >= 20 ? 3 : 2);
       beachBar(b, 4.95, 4.1, 1.2, BLUE);
     }
     if (level >= 18) {
@@ -316,8 +315,7 @@ export const annexes: Record<ModelId, Draw> = {
       poles.slice(1).forEach(([x, y], i) => lights(b, [...poles[i]!, 1.5], [x, y, 1.5], t, 0.3));
     }
     if (level >= 20) {
-      dolphin(b, -0.4, 2.2, 1.05, 0.7);
-      dolphin(b, 3.1, 1.7, 0.1, 0.9);
+      beachBall(b, 2.3, 4.8, 0.36);
     }
   },
 
@@ -395,7 +393,7 @@ export const annexes: Record<ModelId, Draw> = {
     if (level >= 18) {
       balloons(b, 0.25, 3.75, t, 1.2, 6);
       balloons(b, 4.75, 0.2, t, 1.4, 6);
-      octopus(b, 0.8, 2.9, 0.62, PURPLE, t);
+      beachBall(b, 0.8, 2.9, 0.42);
     }
     if (level >= 20) {
       // Le grand canard doré
@@ -446,7 +444,7 @@ export const annexes: Record<ModelId, Draw> = {
     }
     if (level >= 20) {
       fountain(b, 3.45, 0.05, 0.35, t, GOLD);
-      statue(b, 0.35, -1.55, 0.85, GOLD);
+      vase(b, 0.35, -1.55, 0.85, GOLD);
     }
   },
 
@@ -482,7 +480,7 @@ export const annexes: Record<ModelId, Draw> = {
       }
       pennant(b, x, y, 4.05, DARK, t, 0.5);
     }
-    if (level >= 18) octopus(b, -0.15, 3.75, 0.95, PURPLE, t);
+    if (level >= 18) treasure(b, 0, 3.75, 0.95);
     if (level >= 20) {
       lights(b, [0.1, 1.75, 3.9], [3.1, 0.1, 2.9], t, 0.4);
       lights(b, [0.1, 1.75, 3.9], [1.35, 3.1, 2.3], t, 0.3);
@@ -538,8 +536,8 @@ export const annexes: Record<ModelId, Draw> = {
       flamingo(b, 6, 5.3, -0.08, 0.95, YELLOW);
     }
     if (level >= 20) {
-      dolphin(b, 4.1, 3.4, 1.35, 0.74);
-      statue(b, 4.6, 2.35, 1, GOLD);
+      star(b, 4.1, 3.4, 1.6, 0.34);
+      vase(b, 4.6, 2.35, 1, GOLD);
     }
   },
 
@@ -601,14 +599,7 @@ export const annexes: Record<ModelId, Draw> = {
       for (const [x, y] of [[-0.85, 3.6], [6.8, 3.6], [2.2, 5.85], [4.9, 5.85]] as Flat[]) torch(b, x, y, t);
     }
     if (level >= 18) {
-      // Les bras d'une pieuvre sortent de la mer
-      for (const [k, [x, y]] of ([[4.4, 2.2], [5, 1.7], [5.2, 2.5]] as Flat[]).entries()) {
-        for (let i = 0; i < 16; i++) {
-          const s = i / 15;
-          const sway = Math.sin(t * TAU + k * 2) * 0.06 * s;
-          b.ball(x + Math.sin(s * 3.6 + k) * 0.25 * s + sway, y, -0.1 + s * 1.15 - Math.max(0, s - 0.8) * 0.9, 0.17 - s * 0.11, i % 3 === 2 ? 0xc79bea : PURPLE);
-        }
-      }
+      sailboat(b, 4.9, 2.2, 0.8, t);
       lights(b, [0.4, 0.5, 1.55], [6.6, 0.5, 1.55], t, 0.1);
     }
     if (level >= 20) {
@@ -620,7 +611,6 @@ export const annexes: Record<ModelId, Draw> = {
         }
       });
       b.ball(5.6, 0.68, 1.12, 0.13, 0xfdf6ff);
-      dolphin(b, 3.2, 2.7, 0.1, 0.94);
     }
   },
 
@@ -671,7 +661,7 @@ export const annexes: Record<ModelId, Draw> = {
       row.slice(1).forEach(([x, y], i) => lights(b, [...row[i]!, 1.25], [x, y, 1.25], t));
     }
     if (level >= 20) {
-      statue(b, 5.5, 2.65, 0.9, GOLD);
+      vase(b, 5.5, 2.65, 0.9, GOLD);
       shiny(b, 1, () => {
         for (const [x, y] of [[0.8, 1.75], [2.4, 1.75], [4.62, 0.45], [4.62, 1.75]] as Flat[]) b.ball(x, y, 1.2, 0.1, GOLD);
       });
@@ -744,7 +734,7 @@ export const annexes: Record<ModelId, Draw> = {
     if (level >= 20) {
       star(b, 0.62, 1.8, 1.85, 0.26);
       star(b, 2.4, 1.8, 1.85, 0.26);
-      statue(b, 3.7, 2.8, 0.55, GOLD);
+      vase(b, 3.7, 2.8, 0.55, GOLD);
     }
   },
 
@@ -798,7 +788,7 @@ export const annexes: Record<ModelId, Draw> = {
       lights(b, [0.2, 2.78, 1.16], [2.8, 2.78, 1.16], t, 0.05);
     }
     if (level >= 20) {
-      statue(b, 3.7, 0.3, 1, GOLD);
+      vase(b, 3.7, 0.3, 1, GOLD);
       shiny(b, 1, () => b.box(0.18, 2.31, 1.14, 2.66, 0.47, 0.05, GOLD));
     }
   },
@@ -849,7 +839,7 @@ export const annexes: Record<ModelId, Draw> = {
       lights(b, [-0.9, 2.16, 1.5], [5, 2.16, 1.5], t, 0.05);
       for (const x of [-0.4, 4.4]) lamp(b, x, 2.88, 1.1);
     }
-    if (level >= 20) statue(b, 2.95, 2.75, 0.75, GOLD);
+    if (level >= 20) vase(b, 2.95, 2.75, 0.75, GOLD);
   },
 };
 

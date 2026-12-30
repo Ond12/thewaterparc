@@ -1,5 +1,5 @@
 import { blend, noise, type Baker, type Flat, type Paint, type Vec } from "./baker.ts";
-import { BLUE, DARK, foliage, GOLD, GREEN, leaves, ORANGE, PINK, planks, PURPLE, RED, STEEL, stripes, TAU, TEAL, WHITE, YELLOW } from "./furniture.ts";
+import { BLUE, DARK, flowers, foliage, GOLD, GREEN, leaves, ORANGE, PINK, planks, PURPLE, RED, STEEL, stripes, TAU, TEAL, WHITE, YELLOW } from "./furniture.ts";
 
 /** Ce que les bâtiments gagnent avec les niveaux : mobilier de pelouse, statues, lumières. */
 export const PARTY = [RED, YELLOW, BLUE, GREEN, PINK, ORANGE, PURPLE, TEAL];
@@ -76,40 +76,72 @@ export function fountain(b: Baker, x: number, y: number, r: number, t: number, c
   }
   b.gloss = 0;
 }
-/** Dauphin en plein saut, la tête vers la droite. */
-export function dolphin(b: Baker, x: number, y: number, z: number, size: number): void {
-  const [skin, fin] = [0x3f93da, 0x2467ad];
-  const at = (s: number): Vec => [x + (s - 0.5) * 1.45 * size, y, z + (Math.sin(s * 2.5 + 0.35) * 0.42 - 0.05) * size];
-  const n = 46;
-  b.gloss = 0.6;
-  for (let i = 0; i <= n; i++) {
-    const s = i / n;
-    const [px, py, pz] = at(s);
-    // Queue fine, dos rond, tête bombée. Le ventre blanc regarde la caméra.
-    const r = size * (0.03 + 0.17 * Math.sin(Math.min(1, s ** 0.9 * 0.93 + 0.02) * Math.PI) ** 1.2);
-    b.ball(px, py, pz, r, (_x, _y, h) => (h < pz - r * 0.12 && s > 0.2 ? WHITE : skin));
-  }
-  // La queue, à plat et bien large
-  const [tx, ty, tz] = at(0);
-  for (const side of [-1, 1]) b.quad([tx + 0.08 * size, ty, tz + 0.03 * size], [tx - 0.02 * size, ty + side * 0.2 * size, tz + 0.05 * size], [tx - 0.3 * size, ty + side * 0.34 * size, tz + 0.06 * size], [tx - 0.08 * size, ty, tz], fin);
-  const [fx, fy, fz] = at(0.5);
-  b.quad([fx - 0.14 * size, fy, fz + 0.1 * size], [fx + 0.16 * size, fy, fz + 0.1 * size], [fx - 0.1 * size, fy, fz + 0.44 * size], [fx - 0.26 * size, fy, fz + 0.46 * size], fin);
-  const [hx, hy, hz] = at(0.72);
-  b.quad([hx - 0.06 * size, hy + 0.13 * size, hz - 0.03 * size], [hx + 0.1 * size, hy + 0.13 * size, hz - 0.06 * size], [hx - 0.1 * size, hy + 0.38 * size, hz - 0.24 * size], [hx - 0.2 * size, hy + 0.36 * size, hz - 0.24 * size], fin);
-  const [nx, ny, nz] = at(1);
-  b.ball(nx + 0.05 * size, ny, nz - 0.03 * size, 0.11 * size, skin);
-  b.ball(nx + 0.2 * size, ny, nz - 0.1 * size, 0.055 * size, skin, 0.75, 2);
-  b.gloss = 0;
-  b.ball(nx + 0.06 * size, ny + 0.1 * size, nz + 0.02 * size, 0.028 * size, 0x201830);
-}
-/** Statue de dauphin. Au dernier palier, son socle est en or. */
-export function statue(b: Baker, x: number, y: number, size: number, color: number): void {
+/** Vase débordant de fleurs sur un socle. Au dernier palier, il est en or. */
+export function vase(b: Baker, x: number, y: number, size: number, color: number): void {
   const gold = color === GOLD;
-  b.gloss = gold ? 0.9 : 0;
+  const z = 0.12 + 0.4 * size;
+  b.gloss = gold ? 0.9 : 0.4;
   b.box(x - 0.24 * size, y - 0.24 * size, 0, 0.48 * size, 0.48 * size, 0.12, gold ? GOLD : 0xcfc8ba);
-  b.cone(x, y, 0.12, 0.17 * size, 0.13 * size, 0.42 * size, gold ? stripes(GOLD, WHITE, 0.11 * size, 2) : 0xf1ebdc);
+  b.cone(x, y, 0.12, 0.17 * size, 0.13 * size, 0.4 * size, gold ? stripes(GOLD, WHITE, 0.11 * size, 2) : 0xf1ebdc);
+  b.cone(x, y, z, 0.1 * size, 0.3 * size, 0.3 * size, color, 0x5b3d25);
+  b.cone(x, y, z + 0.3 * size, 0.33 * size, 0.33 * size, 0.06 * size, color, 0x5b3d25);
   b.gloss = 0;
-  dolphin(b, x, y, 0.12 + 0.56 * size, size * 0.8);
+  flowers(b, x, y, z + 0.34 * size, 0.3 * size, [PINK, WHITE, RED], 3);
+}
+/** Ballon de plage géant. */
+export function beachBall(b: Baker, x: number, y: number, r: number): void {
+  b.gloss = 0.8;
+  b.ball(x, y, r, r, (px, py, pz) => {
+    // Quartiers inclinés vers la caméra, autour d'une pastille blanche
+    const [u, v, w] = [(px - x) / r, (py - y) / r, (pz - r) / r];
+    const front = (u + v) * 0.45 + w * 0.77;
+    if (front > 0.95) return WHITE;
+    const turn = Math.atan2((u + v) * -0.545 + w * 0.637, (u - v) * 0.707) / TAU + 1;
+    return [RED, WHITE, BLUE, WHITE, YELLOW, WHITE][Math.floor(turn * 6) % 6]!;
+  });
+  b.gloss = 0;
+}
+/** Coffre au trésor ouvert, plein de pièces. */
+export function treasure(b: Baker, x: number, y: number, size: number): void {
+  const [w, d, h] = [1.1 * size, 0.7 * size, 0.45 * size];
+  const [X, Y] = [x - w / 2, y - d / 2];
+  b.box(X, Y, 0, w, d, h, planks(0x9a5a2c, 0.12), 0x5b3218);
+  // Le couvercle, relevé vers l'arrière
+  b.quad([X, Y, h], [X + w, Y, h], [X + w, Y - 0.22 * size, h + 0.5 * size], [X, Y - 0.22 * size, h + 0.5 * size], planks(0xb06a35, 0.12));
+  shiny(b, 1, () => {
+    for (const px of [X, X + w / 2 - 0.05 * size, X + w - 0.1 * size]) b.box(px, Y + d, 0, 0.1 * size, 0.03, h, GOLD);
+    b.box(X, Y + d, h - 0.07 * size, w, 0.03, 0.07 * size, GOLD);
+    b.box(X + w, Y, h - 0.07 * size, 0.03, d, 0.07 * size, GOLD);
+    b.box(X + w / 2 - 0.1 * size, Y + d + 0.03, h - 0.2 * size, 0.2 * size, 0.04, 0.2 * size, 0xffe07a);
+    for (let i = 0; i < 46; i++) {
+      const [u, v] = [noise(i, 3), noise(i, 8)];
+      const heap = Math.sin(u * Math.PI) * Math.sin(v * Math.PI);
+      b.ball(X + (0.1 + u * 0.8) * w, Y + (0.12 + v * 0.76) * d, h + heap * 0.2 * size, 0.09 * size, i % 9 === 4 ? RED : i % 9 === 7 ? TEAL : i % 2 ? GOLD : 0xffd76a, 0.6);
+    }
+  });
+}
+/** Petit voilier qui se balance sur l'eau. */
+export function sailboat(b: Baker, x: number, y: number, size: number, t: number): void {
+  const z = Math.sin(t * TAU) * 0.04 - 0.06;
+  const lean = Math.sin(t * TAU + 1) * 0.05;
+  const hull = Array.from({ length: 13 }, (_, i) => (i / 12) * 2 - 1);
+  const half = (s: number) => (s > 0 ? 1 - s ** 2.2 : 1 - 0.35 * s * s) * 0.27 * size;
+  b.gloss = 0.5;
+  hull.slice(1).forEach((q, i) => {
+    const p = hull[i]!;
+    const [px, qx] = [x + p * 0.75 * size, x + q * 0.75 * size];
+    for (const side of [-1, 1])
+      b.quad([px, y + side * half(p), z + 0.32 * size], [qx, y + side * half(q), z + 0.32 * size], [qx, y + side * half(q) * 0.55, z], [px, y + side * half(p) * 0.55, z], (_x, _y, h) => (h > z + 0.22 * size ? WHITE : RED));
+    b.quad([px, y - half(p), z + 0.3 * size], [qx, y - half(q), z + 0.3 * size], [qx, y + half(q), z + 0.3 * size], [px, y + half(p), z + 0.3 * size], planks(0xd9a468, 0.1));
+  });
+  b.quad([x - 0.75 * size, y - half(-1), z + 0.32 * size], [x - 0.75 * size, y + half(-1), z + 0.32 * size], [x - 0.75 * size, y + half(-1) * 0.55, z], [x - 0.75 * size, y - half(-1) * 0.55, z], RED);
+  b.gloss = 0;
+  const top: Vec = [x + 0.05 * size, y + lean, z + 1.85 * size];
+  b.line([x + 0.05 * size, y, z + 0.3 * size], top, 0x8d5a33, 2.4);
+  const cloth = stripes(WHITE, BLUE, 0.24 * size, 2);
+  b.triangle([top[0] - 0.03, top[1], top[2] - 0.06], [x - 0.68 * size, y + 0.1 * size, z + 0.5 * size], [x + 0.02 * size, y, z + 0.5 * size], cloth);
+  b.triangle([top[0] + 0.03, top[1], top[2] - 0.2 * size], [x + 0.12 * size, y, z + 0.5 * size], [x + 0.7 * size, y, z + 0.42 * size], YELLOW);
+  b.ball(...top, 0.05, RED);
 }
 export function trophy(b: Baker, x: number, y: number, size: number): void {
   b.box(x - 0.26 * size, y - 0.26 * size, 0, 0.52 * size, 0.52 * size, 0.3 * size, DARK);
@@ -244,26 +276,6 @@ export function flamingo(b: Baker, x: number, y: number, z: number, size: number
   b.ball(x + 0.37 * size, y, z + 0.63 * size, 0.085 * size, color);
   b.ball(x + 0.47 * size, y, z + 0.58 * size, 0.045 * size, 0x201830, 0.8, 1.5);
   b.ball(x - 0.32 * size, y, z + 0.13 * size, 0.12 * size, color, 0.8, 1.4);
-  b.gloss = 0;
-}
-/** Pieuvre géante assise au bord de l'eau. */
-export function octopus(b: Baker, x: number, y: number, size: number, color: number, t: number): void {
-  b.gloss = 0.6;
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * TAU + 0.3;
-    for (let k = 0; k < 13; k++) {
-      const s = k / 12;
-      const reach = (0.25 + s * 0.65) * size;
-      const wave = Math.sin(t * TAU + i) * 0.05 * s;
-      b.ball(x + Math.cos(a + s * 0.7) * reach, y + Math.sin(a + s * 0.7) * reach, (0.12 + (s > 0.6 ? (s - 0.6) * 0.75 : 0) + wave) * size, (0.13 - s * 0.075) * size, k % 3 === 2 ? blend(color, 0xffffff, 0.35) : color);
-    }
-  }
-  b.ball(x, y, 0.55 * size, 0.42 * size, color, 1.12);
-  for (const side of [-1, 1]) {
-    // Les yeux regardent la caméra.
-    b.ball(x + 0.28 * size + side * 0.13 * size, y + 0.28 * size - side * 0.13 * size, 0.62 * size, 0.1 * size, WHITE);
-    b.ball(x + 0.34 * size + side * 0.13 * size, y + 0.34 * size - side * 0.13 * size, 0.62 * size, 0.05 * size, 0x201830);
-  }
   b.gloss = 0;
 }
 /** Petit bosquet. */

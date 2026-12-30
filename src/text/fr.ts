@@ -294,13 +294,68 @@ export function describeGoal(id: GoalId): string {
     case "hire":
       return `Embaucher : ${jobs[goal.job].one}`;
     case "attractions":
-      return goal.count === 1 ? "Acheter une attraction" : `Avoir ${goal.count} attractions différentes`;
+      return goal.count === 1 ? "Acheter une attraction" : `Avoir ${goal.count} attractions`;
     case "level":
-      return `Monter une attraction au niveau ${goal.level}`;
+      return `Une attraction au niveau ${goal.level}`;
     case "visitors":
-      return `Accueillir ${goal.count} visiteurs en tout`;
+      return `Avoir ${goal.count} visiteurs en tout`;
     case "rating":
-      return `Finir un jour avec une note de ${decimal(goal.rating)}`;
+      return `Finir un jour noté ${decimal(goal.rating)}`;
+    case "open":
+      return "Ouvrir le parc";
+    case "days":
+      return goal.count === 1 ? "Finir une première journée" : `Finir ${goal.count} journées`;
+    case "speed":
+      return `Passer le temps en ${formatSpeed(goal.speed)}`;
+    case "greet":
+      return `Accueillir ${goal.count} personnes`;
+    case "animation":
+      return "Lancer une animation";
+    case "tips":
+      return "Ramasser un pourboire";
+    case "helps":
+      return "Donner un coup de main";
+    case "training":
+      return "Envoyer un chef en formation";
+    case "buffs":
+      return "Obtenir un premier buff";
+  }
+}
+
+/** Où aller dans le jeu pour remplir un objectif, en une ligne courte. */
+export function hintGoal(id: GoalId): string {
+  const goal = goalOf(id);
+  switch (goal.kind) {
+    case "own":
+      return "Boutique du bas : Services";
+    case "attractions":
+      return "Boutique : Bassins, Glisse, Famille";
+    case "hire":
+      return "Gérer, puis Personnel";
+    case "level":
+      return "Touchez une attraction : Améliorer";
+    case "visitors":
+      return "Laissez le parc ouvert";
+    case "rating":
+      return "Peu d'attente, propre, sans panne";
+    case "open":
+      return "Bouton Ouvrir, en haut à droite";
+    case "days":
+      return "La journée avance en haut";
+    case "speed":
+      return "Bouton x1, à côté de Pause";
+    case "greet":
+      return "Bouton Accueillir, en bas à droite";
+    case "animation":
+      return "Bouton Animer, en bas";
+    case "tips":
+      return "Touchez le billet dans une allée";
+    case "helps":
+      return "Touchez un lieu sale : Nettoyer";
+    case "training":
+      return "Gérer, Personnel : Formations";
+    case "buffs":
+      return "Quelques jours de suite sans faute";
   }
 }
 

@@ -51,6 +51,7 @@ Les commandes du joueur passent par `dispatch`, celles réservées aux tests par
 - [x] 2. Achats, améliorations et ventes (sans plan du parc : grille et allées reportées)
 - [x] 3. Visiteurs : arrivées, temps de marche, files, besoins, notes (sans plan du parc)
 - [x] 4. Gestion : personnel, propreté, pannes
+- [x] Objectifs payés, dont les premiers gestes du jeu (`src/catalog/goals.json`), avec celui en cours affiché en haut à gauche
 - [x] Actions du joueur : animations, pourboires, coup de main, accueil à l'entrée (clic rapide, chiffres dans `src/catalog/greeting.json`)
 - [x] Formations des chefs d'équipe, en temps réel (`src/core/training.ts`, chiffres dans `src/catalog/training.json`)
 - [ ] 5. Partie complète

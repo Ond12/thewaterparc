@@ -3,6 +3,7 @@ import "./style.css";
 import { isAttraction, MAX_POINTS, MIN_LEVEL, pointsOf, priceOf, resaleValueOf, statsOf, TRAITS, upgradePriceOf, visitorsOf, type ModelId } from "../core/catalog.ts";
 import type { Command, Result } from "../core/commands.ts";
 import { debuffsOf } from "../core/debuffs.ts";
+import { goalOf, goalProgressOf, pendingGoalsOf } from "../core/goals.ts";
 import { nextPurchaseOf } from "../core/next.ts";
 import { closureOf } from "../core/places.ts";
 import { overallRatingOf } from "../core/reputation.ts";
@@ -14,7 +15,7 @@ import { MIN_AWAY_MS } from "../core/systems/absence.ts";
 import { helpNeededBy } from "../core/systems/maintenance.ts";
 import { entryPriceOf } from "../core/systems/visitors.ts";
 import { currentWeatherOf } from "../core/weather.ts";
-import { closures, describeEffect, describeEvent, describeNextPurchase, formatEuros, formatMoneyShort, formatSpeed, models, nameDebuff, refusals, saveProblems, serviceRoles, traits, weathers } from "../text/fr.ts";
+import { closures, describeEffect, describeEvent, describeGoal, describeNextPurchase, formatEuros, formatMoneyShort, formatSpeed, hintGoal, models, nameDebuff, refusals, saveProblems, serviceRoles, traits, weathers } from "../text/fr.ts";
 import { project } from "./art/geometry.ts";
 import { Viewpoint } from "./camera.ts";
 import { prepareGesture } from "./gesture.ts";
@@ -182,6 +183,15 @@ function render(): void {
     setText("next-delay", delay);
     el("next-bar").style.width = `${Math.round(100 * (1 - next.missingCents / next.priceCents))}%`;
   }
+  const goal = pendingGoalsOf(state)[0];
+  if (el("goal").hidden !== !goal) el("goal").hidden = !goal;
+  if (goal) {
+    const { value, target } = goalProgressOf(state, goal);
+    setText("goal-label", `Objectif : +${formatMoneyShort(goalOf(goal).rewardCents)}`);
+    setText("goal-name", describeGoal(goal));
+    setText("goal-hint", hintGoal(goal));
+    el("goal-bar").style.width = `${Math.round(100 * Math.min(1, value / target))}%`;
+  }
   if (messageUntil < performance.now()) el("message").classList.add("gone");
   if (selected) renderCard(selected);
   el("animate").classList.toggle("main", canLaunch(state));
@@ -307,6 +317,7 @@ function askRestart(on: boolean): void {
   setText("restart", on ? "Effacer et recommencer" : "Nouvelle partie");
 }
 menu.addEventListener("close", () => askRestart(false));
+el("goal").addEventListener("click", () => openMenu("goals"));
 el("animate").addEventListener("click", () => openMenu("show"));
 const act = (command: Command): Result => {
   const result = session.dispatch(command);

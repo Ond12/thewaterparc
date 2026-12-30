@@ -1,4 +1,6 @@
 import goals from "../catalog/goals.json" with { type: "json" };
+import { CHARGE_TICKS } from "./animations.ts";
+import { activeBuffsOf } from "./buffs.ts";
 import { isAttraction, type ModelId } from "./catalog.ts";
 import type { Job } from "./staff.ts";
 import type { DeepReadonly, GameState } from "./state.ts";
@@ -10,6 +12,17 @@ export type Goal = { rewardCents: number } & (
   | { kind: "level"; level: number }
   | { kind: "visitors"; count: number }
   | { kind: "rating"; rating: number }
+  /** Les premiers gestes du jeu, un par mécanique. */
+  | { kind: "open" }
+  | { kind: "days"; count: number }
+  | { kind: "speed"; speed: number }
+  /** Moins de `familyEvery` : on compte sur la série vers la prochaine famille, qui repart alors de zéro. */
+  | { kind: "greet"; count: number }
+  | { kind: "animation" }
+  | { kind: "tips"; count: number }
+  | { kind: "helps"; count: number }
+  | { kind: "training" }
+  | { kind: "buffs"; count: number }
 );
 export type GoalId = keyof typeof goals;
 
@@ -42,6 +55,27 @@ export function goalProgressOf(state: DeepReadonly<GameState>, id: GoalId): Goal
     }
     case "rating":
       return { value: history.reduce((best, day) => Math.max(best, day.rating ?? 0), 0), target: goal.rating };
+    case "open":
+      return { value: clock.phase !== "preparation" || clock.day > 1 ? 1 : 0, target: 1 };
+    case "days":
+      return { value: history.length, target: goal.count };
+    case "speed":
+      return { value: clock.speed >= goal.speed ? 1 : 0, target: 1 };
+    case "greet":
+      return { value: state.greeting.streak, target: goal.count };
+    case "animation":
+      // La jauge est pleine au début : seule une animation lancée la vide.
+      return { value: state.animations.chargeTicks < CHARGE_TICKS ? 1 : 0, target: 1 };
+    case "tips":
+      return { value: state.records.tips, target: goal.count };
+    case "helps":
+      return { value: state.records.helps, target: goal.count };
+    case "training": {
+      const { running, returned, points } = state.training;
+      return { value: running || returned || Object.values(points).some((value) => value > 0) ? 1 : 0, target: 1 };
+    }
+    case "buffs":
+      return { value: activeBuffsOf(state).length, target: goal.count };
   }
 }
 

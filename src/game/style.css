@@ -85,6 +85,13 @@ button:disabled { background: #e2d5b4; box-shadow: inset 2px 2px 0 #efe5c9, inse
 #next #next-delay { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #next b { align-self: end; height: 7px; border: 1px solid var(--ink); background: #e8e3d4; overflow: hidden; }
 #next-bar { display: block; height: 100%; background: var(--sun); }
+/* L'objectif en cours, à côté : ce qu'il faut faire, puis où aller. */
+#goal { display: grid; align-content: space-between; width: 230px; height: 72px; padding: 3px 8px 6px; background: var(--sand); text-align: left; line-height: 1; }
+#goal span, #goal strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; font-size: 16px; }
+#goal strong { font-size: 18px; line-height: 19px; }
+#goal #goal-label { color: var(--up); }
+#goal b { height: 7px; border: 1px solid var(--ink); background: #e8e3d4; overflow: hidden; }
+#goal-bar { display: block; height: 100%; background: #4fb84a; }
 
 #zoom { position: fixed; left: var(--left); bottom: calc(var(--bottom) + 72px); display: grid; gap: 4px; }
 #zoom button { width: 44px; padding: 0; font-size: 26px; line-height: 1; }
@@ -203,7 +210,8 @@ textarea { width: 100%; padding: 6px; border: 2px solid; border-color: var(--san
   .day { flex: 1; }
   #hints { top: calc(112px + var(--gap) + env(safe-area-inset-top)); }
   #hints { right: var(--right); }
-  #next { flex: 0 1 238px; padding-right: 6px; }
+  #hints { flex-direction: column; }
+  #next, #goal { width: 238px; }
   #bottom { left: var(--left); }
   #dock { margin-left: 72px; padding: 5px 3px; gap: 1px; }
   #dock button { width: 55px; font-size: 15px; }

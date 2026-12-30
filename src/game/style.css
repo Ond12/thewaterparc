@@ -93,6 +93,16 @@ button:disabled { background: #e2d5b4; box-shadow: inset 2px 2px 0 #efe5c9, inse
 #goal b { height: 7px; border: 1px solid var(--ink); background: #e8e3d4; overflow: hidden; }
 #goal-bar { display: block; height: 100%; background: #4fb84a; }
 
+/* En haut à droite : les buffs. Gris et pâle : pas encore actif, avec sa série de jours dessous. */
+#buffbar { position: fixed; z-index: 1; right: var(--right); top: calc(60px + var(--gap) + env(safe-area-inset-top)); display: grid; grid-template-columns: repeat(var(--buffs, 8), 32px); gap: 2px; min-height: 0; padding: 4px; background: var(--sand); }
+#buffbar span { display: grid; justify-items: center; height: 42px; padding-bottom: 2px; align-content: space-between; }
+#buffbar span > i { filter: grayscale(1); opacity: 0.55; }
+#buffbar b { width: 28px; height: 6px; border: 1px solid var(--ink); background: #e8e3d4; overflow: hidden; }
+#buffbar b i { display: block; height: 100%; background: #8c8a80; }
+#buffbar .active { background: #c9e3a8; box-shadow: 0 0 0 1px var(--up); }
+#buffbar .active > i { filter: none; opacity: 1; }
+#buffbar .active b i { background: #4fb84a; }
+
 #zoom { position: fixed; left: var(--left); bottom: calc(var(--bottom) + 72px); display: grid; gap: 4px; }
 #zoom button { width: 44px; padding: 0; font-size: 26px; line-height: 1; }
 
@@ -143,7 +153,7 @@ button:disabled { background: #e2d5b4; box-shadow: inset 2px 2px 0 #efe5c9, inse
 #greet-floats span { position: absolute; white-space: nowrap; font-size: 24px; color: #ffe58a; text-shadow: 2px 0 var(--ink), -2px 0 var(--ink), 0 2px var(--ink), 0 -2px var(--ink), 2px 2px var(--ink), -2px -2px var(--ink), 2px -2px var(--ink), -2px 2px var(--ink); }
 #greet-floats .family { font-size: 32px; color: #ff9cc4; }
 
-#card { position: fixed; z-index: 2; right: var(--right); top: calc(60px + var(--gap) + env(safe-area-inset-top)); width: 280px; max-height: calc(100% - 68px - var(--gap) - env(safe-area-inset-top) - var(--bottom)); overflow-y: auto; scrollbar-width: none; }
+#card { position: fixed; z-index: 2; right: var(--right); top: calc(60px + var(--gap) + 60px + env(safe-area-inset-top)); width: 280px; max-height: calc(100% - 128px - var(--gap) - env(safe-area-inset-top) - var(--bottom)); overflow-y: auto; scrollbar-width: none; }
 #card h2 { position: sticky; top: 0; padding-left: 0; }
 #card h2 #card-name { font-size: 20px; line-height: 18px; max-height: 37px; white-space: normal; }
 #card-picture { margin: 0 -14px 0 -8px; transform: scale(0.72); }
@@ -188,6 +198,8 @@ textarea { width: 100%; padding: 6px; border: 2px solid; border-color: var(--san
 @media (max-height: 480px) {
   #manage { grid-template-columns: 1fr 1fr; width: 372px; }
   #manage li:nth-child(2) { border-top: 0; }
+  /* Pas assez de hauteur pour les deux : la fiche passe devant les buffs. */
+  #card { top: calc(60px + var(--gap) + env(safe-area-inset-top)); max-height: calc(100% - 68px - var(--gap) - env(safe-area-inset-top) - var(--bottom)); }
 }
 @media (max-width: 900px) {
   /* La boutique suit le bouton Gérer, pour laisser la droite à la fiche. */
@@ -199,6 +211,7 @@ textarea { width: 100%; padding: 6px; border: 2px solid; border-color: var(--san
   .cash { width: 118px; } .people { width: 78px; } .price { width: 96px; } .rating { width: 84px; } .day { width: 108px; }
   .pill { padding-right: 6px; }
   #pills, #time { gap: 4px; }
+  #buffbar { --buffs: 4; }
   #play { width: 84px; }
   #speed { width: 48px; }
 }
@@ -211,7 +224,8 @@ textarea { width: 100%; padding: 6px; border: 2px solid; border-color: var(--san
   #hints { top: calc(112px + var(--gap) + env(safe-area-inset-top)); }
   #hints { right: var(--right); }
   #hints { flex-direction: column; }
-  #next, #goal { width: 238px; }
+  #buffbar { top: calc(112px + var(--gap) + env(safe-area-inset-top)); }
+  #next, #goal { width: min(238px, 100vw - 132px); }
   #bottom { left: var(--left); }
   #dock { margin-left: 72px; padding: 5px 3px; gap: 1px; }
   #dock button { width: 55px; font-size: 15px; }
@@ -243,8 +257,10 @@ h3 { margin: 0; font-size: 21px; font-weight: 400; color: var(--title); }
 #goals progress { grid-column: 1 / 2; }
 #goals span { grid-column: 2 / 4; text-align: right; min-height: 20px; }
 #goals .done { color: var(--soft); }
-#buffs li { display: grid; grid-template-columns: minmax(0, 1fr) 96px 92px; align-items: center; column-gap: 8px; }
-#buffs .effect { grid-column: 1 / -1; }
+#buffs li { display: grid; grid-template-columns: 32px minmax(0, 1fr) 96px 92px; align-items: center; column-gap: 8px; }
+#buffs i { grid-row: 1 / 3; }
+#buffs .effect { grid-column: 2 / -1; }
+#buffs li:not(.active) i { filter: grayscale(1); opacity: 0.5; }
 #buffs .progress { text-align: right; }
 #menu-pages #buffs .active strong, #menu-pages #buffs .active .effect { color: var(--up); }
 #achievements { display: grid; gap: 14px; }
@@ -313,7 +329,15 @@ summary { min-height: 44px; padding-top: 10px; cursor: pointer; }
 #gesture-pips i { width: 18px; height: 18px; border: 2px solid var(--ink); background: #e2d5b4; }
 #gesture-pips .won { background: #4fb84a; } #gesture-pips .lost { background: #d8553f; }
 #gesture-stop { height: 60px; font-size: 26px; touch-action: none; }
+@media (max-width: 396px) {
+  #buffbar { --buffs: 3; }
+}
 @media (max-width: 480px) {
+  #buffs li { grid-template-columns: 32px minmax(0, 1fr) 72px; }
+  #buffs .progress { grid-row: 1; grid-column: 3; }
+  #buffs progress { grid-row: 2; grid-column: 3; }
+  #buffs .effect { grid-row: 2; grid-column: 2; }
+  #menu-pages #buffs strong { font-size: 18px; }
   #training { grid-template-columns: minmax(0, 1fr) 118px; }
   #training .stat { grid-template-columns: minmax(0, 1fr) 46px; column-gap: 2px; padding-inline: 5px; }
   #menu-pages .stat strong { font-size: 18px; }

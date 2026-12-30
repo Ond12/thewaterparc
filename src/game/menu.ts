@@ -3,6 +3,7 @@ import { prepareBuffs, renderBuffs } from "../admin/buffs.ts";
 import { prepareHistory, renderHistory } from "../admin/history.ts";
 import { prepareTraining, renderTraining } from "../admin/training.ts";
 import { ANIMATIONS, CHARGE_TICKS, animationOf, isAnimationReady } from "../core/animations.ts";
+import { BUFFS } from "../core/buffs.ts";
 import { isAttraction } from "../core/catalog.ts";
 import type { Command, Result } from "../core/commands.ts";
 import { currentWageOf } from "../core/costs.ts";
@@ -142,6 +143,8 @@ export function prepareMenu(act: (command: Command) => Result, playGesture: () =
     el("goals").append(row);
   }
   prepareBuffs(el("buffs"));
+  // Mêmes icônes que dans la barre du haut.
+  [...BUFFS, "modelPark" as const].forEach((id, i) => el("buffs").children[i]!.prepend(picture(`buff-${id}`)));
   prepareAchievements(el("achievements"));
   prepareHistory();
 }

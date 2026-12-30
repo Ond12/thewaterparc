@@ -17,6 +17,7 @@ import { entryPriceOf } from "../core/systems/visitors.ts";
 import { currentWeatherOf } from "../core/weather.ts";
 import { closures, describeEffect, describeEvent, describeGoal, describeNextPurchase, formatEuros, formatMoneyShort, formatSpeed, hintGoal, models, nameDebuff, refusals, saveProblems, serviceRoles, traits, weathers } from "../text/fr.ts";
 import { project } from "./art/geometry.ts";
+import { prepareBuffBar, renderBuffBar } from "./buffbar.ts";
 import { Viewpoint } from "./camera.ts";
 import { prepareGesture } from "./gesture.ts";
 import { prepareGreeting, renderGreeting } from "./greeting.ts";
@@ -196,6 +197,7 @@ function render(): void {
   if (selected) renderCard(selected);
   el("animate").classList.toggle("main", canLaunch(state));
   renderShop(state);
+  renderBuffBar(state);
   renderGreeting(state, canOpen());
   renderAlert(state);
   if (isMenuOpen()) renderMenu(state, gameNumber);
@@ -317,6 +319,7 @@ function askRestart(on: boolean): void {
   setText("restart", on ? "Effacer et recommencer" : "Nouvelle partie");
 }
 menu.addEventListener("close", () => askRestart(false));
+prepareBuffBar(() => openMenu("buffs"));
 el("goal").addEventListener("click", () => openMenu("goals"));
 el("animate").addEventListener("click", () => openMenu("show"));
 const act = (command: Command): Result => {

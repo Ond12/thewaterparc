@@ -25,6 +25,7 @@ Si PowerShell refuse d'exécuter `npm`, utiliser « Invite de commandes » à la
 | `npm run showroom` | Ouvre le showroom : chaque attraction et chaque service, à chaque niveau |
 | `npm run build:showroom` | Construit le showroom en un seul fichier, `dist-showroom/index.html` |
 | `npm run dessins` | Refabrique toutes les images du jeu (une dizaine de minutes), à relancer après un changement dans `src/game/art`, `layout.ts`, `fun.ts`, `tiers.ts` ou `plan.ts` |
+| `npm run icones` | Refait seulement les icônes de l'interface (`src/game/art/icons.ts`), en quelques secondes |
 | `npm run apercu -- vue.png snackBar 0,10,20` | Montre vite un ou plusieurs bâtiments à certains niveaux, sans refaire les images du jeu |
 
 ## Organisation

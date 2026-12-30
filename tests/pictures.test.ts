@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import atlas from "../src/game/assets/atlas.json";
+import { BUFFS } from "../src/core/buffs.ts";
 import { LOTS, PLACES } from "../src/game/layout.ts";
 import { LOOKS, personFrame, POSES } from "../src/game/looks.ts";
 import { sceneryPlan } from "../src/game/plan.ts";
@@ -13,7 +14,7 @@ it("chaque attraction et service est dans un seul rayon de la boutique", () => {
   expect(sold.sort()).toEqual([...PLACES].sort());
 });
 
-it("tout ce que le jeu affiche a été dessiné (sinon : npm run dessins)", () => {
+it("tout ce que le jeu affiche a été dessiné (sinon : npm run dessins, ou npm run icones)", () => {
   const needed = [
     ...PLACES.flatMap((model) => [`lot-${LOTS[model].w}-${LOTS[model].d}`, `${model}-0`, ...TIER_LEVELS.map((_, i) => `${model}-${i + 1}`)]),
     ...sceneryPlan().map(({ id }) => `prop-${id}`),
@@ -23,5 +24,5 @@ it("tout ce que le jeu affiche a été dessiné (sinon : npm run dessins)", () =
   const people = atlas.people as Record<string, number>;
   for (let look = 0; look < LOOKS; look++) for (const pose of POSES) expect(atlas.images[people[personFrame(look, pose)]!]).toBeDefined();
   const ui = atlas.ui.images as Record<string, number[]>;
-  expect([...PLACES, ...Object.keys(CATEGORIES)].filter((id) => !ui[id])).toEqual([]);
+  expect([...PLACES, ...Object.keys(CATEGORIES), ...[...BUFFS, "modelPark"].map((id) => `buff-${id}`)].filter((id) => !ui[id])).toEqual([]);
 });

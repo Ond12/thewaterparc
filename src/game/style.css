@@ -75,17 +75,10 @@ button:disabled { background: #e2d5b4; box-shadow: inset 2px 2px 0 #efe5c9, inse
 #speed { width: 52px; padding-inline: 0; }
 #play { width: 92px; padding-inline: 4px; }
 
-/* Le prochain achat */
+/* En haut à gauche : l'objectif en cours */
 #hints { position: fixed; left: var(--left); top: calc(60px + var(--gap) + env(safe-area-inset-top)); display: flex; align-items: flex-start; gap: 6px; pointer-events: none; }
 #hints button { pointer-events: auto; }
-#next { display: grid; grid-template-columns: 88px 1fr; column-gap: 6px; width: 268px; padding: 3px 10px 6px 4px; background: var(--sand); text-align: left; line-height: 1; }
-#next-picture { grid-row: 1 / 5; }
-#next span { font-size: 16px; }
-#next strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; font-size: 20px; }
-#next #next-delay { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#next b { align-self: end; height: 7px; border: 1px solid var(--ink); background: #e8e3d4; overflow: hidden; }
-#next-bar { display: block; height: 100%; background: var(--sun); }
-/* L'objectif en cours, à côté : ce qu'il faut faire, puis où aller. */
+/* Ce qu'il faut faire, puis où aller. */
 #goal { display: grid; align-content: space-between; width: 230px; height: 72px; padding: 3px 8px 6px; background: var(--sand); text-align: left; line-height: 1; }
 #goal span, #goal strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; font-size: 16px; }
 #goal strong { font-size: 18px; line-height: 19px; }
@@ -93,15 +86,17 @@ button:disabled { background: #e2d5b4; box-shadow: inset 2px 2px 0 #efe5c9, inse
 #goal b { height: 7px; border: 1px solid var(--ink); background: #e8e3d4; overflow: hidden; }
 #goal-bar { display: block; height: 100%; background: #4fb84a; }
 
-/* En haut à droite : les buffs. Gris et pâle : pas encore actif, avec sa série de jours dessous. */
-#buffbar { position: fixed; z-index: 1; right: var(--right); top: calc(60px + var(--gap) + env(safe-area-inset-top)); display: grid; grid-template-columns: repeat(var(--buffs, 8), 32px); gap: 2px; min-height: 0; padding: 4px; background: var(--sand); }
-#buffbar span { display: grid; justify-items: center; height: 42px; padding-bottom: 2px; align-content: space-between; }
-#buffbar span > i { filter: grayscale(1); opacity: 0.55; }
-#buffbar b { width: 28px; height: 6px; border: 1px solid var(--ink); background: #e8e3d4; overflow: hidden; }
-#buffbar b i { display: block; height: 100%; background: #8c8a80; }
-#buffbar .active { background: #c9e3a8; box-shadow: 0 0 0 1px var(--up); }
-#buffbar .active > i { filter: none; opacity: 1; }
-#buffbar .active b i { background: #4fb84a; }
+/* En haut à droite : les buffs, posés sur le parc. Gris : pas encore actif. Le trait dessous montre la série de jours en cours. */
+#buffbar { position: fixed; z-index: 1; right: var(--right); top: calc(60px + var(--gap) + env(safe-area-inset-top)); display: grid; grid-template-columns: repeat(var(--buffs, 8), 32px); gap: 2px 3px; min-height: 0; padding: 4px 6px 5px; border: 0; background: rgb(35 48 74 / 0.45); box-shadow: none; }
+#buffbar:hover { background: rgb(35 48 74 / 0.6); }
+#buffbar:active:not(:disabled) { background: rgb(35 48 74 / 0.75); box-shadow: none; }
+#buffbar span { display: grid; justify-items: center; height: 38px; align-content: space-between; }
+/* Le contour foncé détache chaque icône du décor, quelle que soit sa couleur. */
+#buffbar span > i { --cut: drop-shadow(1px 0 var(--ink)) drop-shadow(-1px 0 var(--ink)) drop-shadow(0 1px var(--ink)) drop-shadow(0 -1px var(--ink)); filter: grayscale(1) brightness(1.15) var(--cut); opacity: 0.85; }
+#buffbar b { width: 26px; height: 3px; background: rgb(255 255 255 / 0.35); overflow: hidden; }
+#buffbar b i { display: block; height: 100%; background: #fff; }
+#buffbar .active > i { filter: var(--cut); opacity: 1; }
+#buffbar .active b i { background: var(--sun); }
 
 #zoom { position: fixed; left: var(--left); bottom: calc(var(--bottom) + 72px); display: grid; gap: 4px; }
 #zoom button { width: 44px; padding: 0; font-size: 26px; line-height: 1; }
@@ -225,7 +220,7 @@ textarea { width: 100%; padding: 6px; border: 2px solid; border-color: var(--san
   #hints { right: var(--right); }
   #hints { flex-direction: column; }
   #buffbar { top: calc(112px + var(--gap) + env(safe-area-inset-top)); }
-  #next, #goal { width: min(238px, 100vw - 132px); }
+  #goal { width: min(238px, 100vw - 132px); }
   #bottom { left: var(--left); }
   #dock { margin-left: 72px; padding: 5px 3px; gap: 1px; }
   #dock button { width: 55px; font-size: 15px; }

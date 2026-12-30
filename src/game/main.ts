@@ -4,7 +4,6 @@ import { isAttraction, MAX_POINTS, MIN_LEVEL, pointsOf, priceOf, resaleValueOf, 
 import type { Command, Result } from "../core/commands.ts";
 import { debuffsOf } from "../core/debuffs.ts";
 import { goalOf, goalProgressOf, pendingGoalsOf } from "../core/goals.ts";
-import { nextPurchaseOf } from "../core/next.ts";
 import { closureOf } from "../core/places.ts";
 import { overallRatingOf } from "../core/reputation.ts";
 import { SaveError } from "../core/save.ts";
@@ -15,7 +14,7 @@ import { MIN_AWAY_MS } from "../core/systems/absence.ts";
 import { helpNeededBy } from "../core/systems/maintenance.ts";
 import { entryPriceOf } from "../core/systems/visitors.ts";
 import { currentWeatherOf } from "../core/weather.ts";
-import { closures, describeEffect, describeEvent, describeGoal, describeNextPurchase, formatEuros, formatMoneyShort, formatSpeed, hintGoal, models, nameDebuff, refusals, saveProblems, serviceRoles, traits, weathers } from "../text/fr.ts";
+import { closures, describeEffect, describeEvent, describeGoal, formatEuros, formatMoneyShort, formatSpeed, hintGoal, models, nameDebuff, refusals, saveProblems, serviceRoles, traits, weathers } from "../text/fr.ts";
 import { project } from "./art/geometry.ts";
 import { prepareBuffBar, renderBuffBar } from "./buffbar.ts";
 import { Calm, type QueueSize } from "./calm.ts";
@@ -177,17 +176,6 @@ function render(): void {
   setText("play", running ? "Pause" : clock.phase === "open" ? "Reprendre" : "Ouvrir");
   setText("speed", nameSpeed(speed));
 
-  const next = nextPurchaseOf(state);
-  if (next) {
-    const { name, delay } = describeNextPurchase(next);
-    showPicture(el("next-picture"), next.model);
-    // « Toilettes niveau 4, 120 € » : le prix va sur la première ligne, toujours visible.
-    const cut = name.lastIndexOf(", ");
-    setText("next-label", `Prochain : ${name.slice(cut + 2)}`);
-    setText("next-name", name.slice(0, cut).replace("niveau", "niv."));
-    setText("next-delay", delay);
-    el("next-bar").style.width = `${Math.round(100 * (1 - next.missingCents / next.priceCents))}%`;
-  }
   const goal = pendingGoalsOf(state)[0];
   if (el("goal").hidden !== !goal) el("goal").hidden = !goal;
   if (goal) {
@@ -292,10 +280,6 @@ el("play").addEventListener("click", () => setRunning(!running));
 el("zoom-in").addEventListener("click", () => view.zoomBy(1));
 el("zoom-out").addEventListener("click", () => view.zoomBy(-1));
 el("card-close").addEventListener("click", () => select(null));
-el("next").addEventListener("click", () => {
-  const next = nextPurchaseOf(session.state);
-  if (next) select(next.model, true);
-});
 el("help").addEventListener("click", () => {
   const building = session.state.buildings.find(({ model }) => model === selected);
   if (building) report(session.dispatch({ type: "help", building: building.id }), `Coup de main : ${models[building.model]}.`);

@@ -27,7 +27,7 @@ const SUITS = [0xe2433b, 0x2f7fd6, 0xffc929, 0x4fae3f, 0xf0569c, 0x8d58c9, 0xff8
 const NIGHT = 0x24183c;
 
 type Colors = Record<string, number>;
-type Style = { colors: Colors; child: boolean; long: boolean; hat: "none" | "straw" | "cap" | "band"; glasses: boolean; carry: "none" | "towel" | "bag" | "ring" | "balloon" | "cone" | "camera" };
+type Style = { colors: Colors; child: boolean; long: boolean; hat: "none" | "straw" | "cap" | "band"; glasses: boolean; carry: "none" | "towel" | "bag" | "ring" | "cone" | "camera" };
 
 function styleOf(look: number): Style {
   const luck = (salt: number) => noise(look + 1, salt);
@@ -50,7 +50,7 @@ function styleOf(look: number): Style {
     long: luck(13) > 0.55,
     hat: choose(["none", "none", "none", "straw", "cap", "cap", "band"], 14),
     glasses: luck(15) > 0.72,
-    carry: child ? choose(["none", "ring", "balloon", "cone", "ring"], 16) : choose(["none", "none", "towel", "bag", "camera", "bag", "towel", "cone"], 16),
+    carry: child ? choose(["none", "ring", "none", "cone", "none"], 16) : choose(["none", "none", "towel", "bag", "camera", "bag", "towel", "cone"], 16),
   };
 }
 
@@ -99,10 +99,6 @@ export function drawPerson(look: number, pose: Pose): Picture {
       if (carry === "camera" && !back) stamp(["kkk", "kok"], 8, top + 8);
       if (carry === "cone") stamp(["pp", "pp", "gg", ".g"], 3, top + 7);
     };
-    if (carry === "balloon") {
-      stamp([".rrR.", "rwrrR", "rrrrR", "rrrRR", ".rRR.", "..k..", "...k.", "...k.", "..k..", "..k.."], 13, top - 5);
-      for (let y = top + 5; y < top + 9; y++) dot("k", 14, y);
-    }
     stamp(legs, 5, floor + 1 - legs.length);
     stamp(body, 5, top + 6);
     head(back, top);

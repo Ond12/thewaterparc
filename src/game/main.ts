@@ -256,7 +256,7 @@ function select(model: ModelId | null, focus = false): void {
   showPicture(el("card-picture"), model);
   showCategory(null);
   setText("card-effect", describeEffect(model) || serviceRoles[model] || "");
-  if (focus) view.goTo(centerOf(model), cardShift());
+  if (focus) view.goTo(centerOf(model, session.state.buildings.find((item) => item.model === model)?.level), cardShift());
   renderCard(model);
 }
 
@@ -362,7 +362,9 @@ const ratio = Math.min(3, Math.max(1, Math.round(devicePixelRatio)));
 const [left] = project(0, MAP.d);
 const [right] = project(MAP.w, 0);
 const [, bottom] = project(MAP.w, MAP.d);
-const view = new Viewpoint(ratio, { left, right, top: 0, bottom });
+/** Les plus hautes montagnes russes dépassent du terrain, au fond du parc. */
+const TOP = -180;
+const view = new Viewpoint(ratio, { left, right, top: TOP, bottom });
 use(restore());
 const scene = new ParkScene(view, () => session.state, advance);
 const stage = el("stage");

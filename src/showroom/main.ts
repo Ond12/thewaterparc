@@ -6,7 +6,7 @@ import { loadPictures } from "../game/sprites.ts";
 import { describeEffect, formatEuros, models, serviceRoles } from "../text/fr.ts";
 import { frameOf, Painter } from "./painter.ts";
 import { Comments } from "./comments.ts";
-import { FREE, LOOKS_ADDED, nameLevel, shortStage, stageOf, STAGES } from "./stages.ts";
+import { FREE, lookOf, nameLevel, shortStage, stageOf, STAGES } from "./stages.ts";
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", className = ""): HTMLElementTagNameMap[K] {
@@ -151,7 +151,7 @@ function fillSteps(): void {
   stepButtons = STAGES.map((at, stage) => {
     const button = make("button");
     button.append(thumbOf(model, stage), make("strong", shortStage(at)));
-    button.setAttribute("aria-label", `${nameLevel(at)}. ${LOOKS_ADDED[stage]}`);
+    button.setAttribute("aria-label", `${nameLevel(at)}. ${lookOf(model, stage)}`);
     button.addEventListener("click", () => go(model, at));
     return button;
   });
@@ -193,7 +193,7 @@ function show(): void {
   slider.setAttribute("aria-valuetext", nameLevel(level));
   el<HTMLButtonElement>("less").disabled = level === FREE;
   el<HTMLButtonElement>("more").disabled = level === maxLevelOf(model);
-  el("look").textContent = LOOKS_ADDED[stage]!;
+  el("look").textContent = lookOf(model, stage);
   const next = STAGES[stage + 1];
   el("next-look").textContent = next === undefined ? "Dernier changement de dessin : seuls les chiffres montent ensuite." : `Prochain changement de dessin : ${next === 0 ? "à l'achat" : `niveau ${next}`}.`;
   el("figures").replaceChildren(
@@ -209,10 +209,9 @@ function show(): void {
 
 // 4. Tout comparer
 
-const heads = STAGES.map((at, stage) => {
+const heads = STAGES.map((at) => {
   const cell = make("th", shortStage(at));
   cell.scope = "col";
-  cell.append(make("small", LOOKS_ADDED[stage]));
   return cell;
 });
 el("heads").append(make("td"), ...heads);

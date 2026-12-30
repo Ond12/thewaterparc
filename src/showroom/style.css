@@ -46,7 +46,7 @@ h3 { padding: 10px 2px 2px; font-size: 21px; }
 #big.zoomed:active { cursor: grabbing; }
 #zoom { position: absolute; right: 12px; top: 12px; display: grid; gap: 4px; }
 #zoom button { width: 44px; padding: 0; font-size: 26px; line-height: 1; }
-#steps { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; padding: 10px; background: #d9bf85; border-top: 2px solid var(--ink); }
+#steps { position: relative; display: grid; grid-template-columns: repeat(13, minmax(96px, 1fr)); gap: 6px; overflow-x: auto; scrollbar-width: thin; padding: 10px; background: #d9bf85; border-top: 2px solid var(--ink); }
 #steps button { padding: 4px 4px 6px; background: var(--sand-light); }
 #steps button[aria-pressed="true"] { background: var(--title); }
 #steps canvas { width: 100%; height: clamp(64px, 13vh, 120px); }
@@ -94,10 +94,9 @@ li div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 
 /* Tout comparer */
 #all { height: calc(100dvh - 64px); overflow: auto; }
-table { table-layout: fixed; width: 100%; min-width: 1120px; border-collapse: separate; border-spacing: 0; }
+table { table-layout: fixed; width: 100%; min-width: 2080px; border-collapse: separate; border-spacing: 0; }
 thead th, thead td { position: sticky; top: 0; z-index: 2; padding: 8px 6px; background: #d9bf85; border-bottom: 2px solid var(--ink); font-weight: 400; font-size: 23px; line-height: 1; vertical-align: top; }
 thead td { left: 0; z-index: 3; width: 120px; }
-thead small { display: block; margin-top: 4px; font-size: 16px; }
 tbody th { position: sticky; left: 0; z-index: 1; width: 120px; padding: 8px; background: var(--sand); border-bottom: 2px solid #cfae74; font-weight: 400; font-size: 20px; line-height: 1; text-align: left; overflow-wrap: break-word; }
 tbody td { padding: 0; border-bottom: 2px solid #187b90; }
 tbody button { display: block; width: 100%; padding: 6px; border: 0; background: none; box-shadow: none; }
@@ -128,10 +127,10 @@ tbody canvas { width: 100%; height: 132px; }
   #shelf h3 { grid-column: 1 / -1; padding-top: 6px; grid-row: 1; }
   #shelf button { grid-row: 2; grid-template-columns: 1fr; justify-items: center; width: 104px; text-align: center; font-size: 17px; align-content: start; padding: 2px; }
   #show { height: 520px; }
-  #steps { grid-template-columns: repeat(7, 92px); overflow-x: auto; }
+  #steps { grid-template-columns: repeat(13, 92px); }
   #steps canvas { height: 64px; }
   #all { height: calc(100dvh - 104px); }
-  table { min-width: 860px; }
+  table { min-width: 1540px; }
   thead td, tbody th { width: 92px; font-size: 17px; }
   tbody canvas { height: 92px; }
 }

@@ -18,7 +18,8 @@
     "build:jeu:triche": "vite build --config vite.game.config.ts --mode triche",
     "showroom": "vite --config vite.showroom.config.ts --open",
     "build:showroom": "vite build --config vite.showroom.config.ts",
-    "dessins": "node scripts/dessins.ts"
+    "dessins": "node scripts/dessins.ts",
+    "apercu": "node scripts/apercu.ts"
   },
   "devDependencies": {
     "@fontsource/jersey-15": "^6.0.0",

@@ -13,6 +13,7 @@ export const WOOD = 0xb27443;
 export const STEEL = 0xb4c0cc;
 export const DARK = 0x33405a;
 export const SAND = 0xf3d795;
+export const GOLD = 0xf6b62c;
 export const TAU = 2 * Math.PI;
 
 const mod = (value: number, by: number) => ((value % by) + by) % by;
@@ -271,15 +272,17 @@ export function lifebuoy(b: Baker, x: number, y: number): void {
   ring(b, x, y + 0.05, 0.53, 0.115, RED, 0.035, true);
 }
 
-/** Chaise haute de maître-nageur. */
-export function lifeguardChair(b: Baker, x: number, y: number): void {
+/** Chaise haute de maître-nageur. Il regarde vers l'avant, ou vers le fond si `away`. */
+export function lifeguardChair(b: Baker, x: number, y: number, away = false): void {
   for (const [dx, dy] of [[0, 0], [0.42, 0], [0, 0.42], [0.42, 0.42]] as Flat[]) b.line([x + dx * 1.15 - 0.03, y + dy * 1.15 - 0.03, 0], [x + 0.05 + dx * 0.76, y + 0.05 + dy * 0.76, 0.85], WHITE, 1.8);
-  for (let i = 1; i < 5; i++) b.line([x, y + 0.45 - i * 0.012, i * 0.17], [x + 0.44, y + 0.45 - i * 0.012, i * 0.17], 0xe7dcc4, 1.3);
+  for (let i = 1; i < 5; i++) b.line([x, y + (away ? 0.01 : 0.45) - i * 0.012, i * 0.17], [x + 0.44, y + (away ? 0.01 : 0.45) - i * 0.012, i * 0.17], 0xe7dcc4, 1.3);
   b.box(x + 0.02, y + 0.02, 0.83, 0.38, 0.38, 0.06, RED);
-  b.box(x + 0.02, y, 0.89, 0.38, 0.05, 0.34, RED, WHITE);
-  b.box(x + 0.15, y + 0.05, 1.0, 0.12, 0.012, 0.04, WHITE);
-  b.box(x + 0.19, y + 0.05, 0.96, 0.04, 0.012, 0.12, WHITE);
-  parasol(b, x + 0.02, y, RED, 1.6, YELLOW);
+  const back = away ? y + 0.36 : y;
+  b.box(x + 0.02, back, 0.89, 0.38, 0.05, 0.34, RED, WHITE);
+  // La croix blanche, sur la face du dossier que l'on voit
+  b.box(x + 0.15, back + 0.05, 1.0, 0.12, 0.012, 0.04, WHITE);
+  b.box(x + 0.19, back + 0.05, 0.96, 0.04, 0.012, 0.12, WHITE);
+  parasol(b, x + 0.02, away ? y + 0.44 : y, RED, 1.6, YELLOW);
 }
 
 export function bin(b: Baker, x: number, y: number, color = TEAL): void {

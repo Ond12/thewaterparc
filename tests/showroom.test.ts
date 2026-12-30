@@ -3,10 +3,10 @@ import { TIER_LEVELS } from "../src/game/tiers.ts";
 import { PLACES } from "../src/game/layout.ts";
 import { piecesOf } from "../src/showroom/painter.ts";
 import { readNote } from "../src/showroom/notes.ts";
-import { LOOKS_ADDED, STAGES, stageOf } from "../src/showroom/stages.ts";
+import { lookOf, STAGES, stageOf } from "../src/showroom/stages.ts";
 
 it("décrit chaque changement de dessin", () => {
-  expect(LOOKS_ADDED).toHaveLength(STAGES.length);
+  for (const model of PLACES) for (const stage of STAGES.keys()) expect(lookOf(model, stage), `${model}, étape ${stage}`).toMatch(/\.$/);
   expect(STAGES.map(stageOf)).toEqual(STAGES.map((_, i) => i));
   expect(stageOf(TIER_LEVELS.at(-1)! + 30)).toBe(STAGES.length - 1);
 });

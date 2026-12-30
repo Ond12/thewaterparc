@@ -2,7 +2,7 @@ import type { ModelId } from "../core/catalog.ts";
 import data from "../game/assets/atlas.json";
 import { project } from "../game/art/geometry.ts";
 import type { Atlas, BakedPiece } from "../game/atlas.ts";
-import { LOTS } from "../game/layout.ts";
+import { GROWTH, LOTS } from "../game/layout.ts";
 import type { Pictures } from "../game/sprites.ts";
 import { STAGES } from "./stages.ts";
 
@@ -16,15 +16,17 @@ const QUICK_LOOP_MS = 1_000;
 
 /** Les morceaux dans l'ordre où le parc les superpose : le sol, puis du fond vers l'avant. `stage` : 0 pour l'emplacement libre. */
 export function piecesOf(model: ModelId, stage: number): BakedPiece[] {
+  const key = stage === 0 ? `lot-${LOTS[model].w}-${LOTS[model].d}` : `${model}-${stage - 1}`;
+  const pieces = atlas.sprites[key];
+  if (!pieces) throw new Error(`Dessin absent : ${key}`);
+  return [...pieces].sort((a, b) => (a.row ?? -Infinity) - (b.row ?? -Infinity) || 0);
+}
+
+/** Le socle, pelouse comprise : gauche, droite, fond, avant. L'origine est le coin de l'emplacement. */
+function standOf(model: ModelId): { x0: number; x1: number; y0: number; y1: number } {
   const { w, d } = LOTS[model];
-  const size = `${w}-${d}`;
-  const keys = stage === 0 ? [`lot-${size}`] : stage === 1 ? [model] : [model, `deco-${size}-${stage - 1}`];
-  const pieces = keys.flatMap((key) => {
-    const found = atlas.sprites[key];
-    if (!found) throw new Error(`Dessin absent : ${key}`);
-    return found;
-  });
-  return pieces.sort((a, b) => (a.row ?? -Infinity) - (b.row ?? -Infinity) || 0);
+  const { left, right, back } = GROWTH[model];
+  return { x0: -left - MARGIN, x1: w + right + MARGIN, y0: -back - MARGIN, y1: d + MARGIN };
 }
 
 type Frame = { left: number; top: number; width: number; height: number };
@@ -33,11 +35,11 @@ const known = new Map<ModelId, Frame>();
 export function frameOf(model: ModelId): Frame {
   const found = known.get(model);
   if (found) return found;
-  const { w, d } = LOTS[model];
-  let [left] = project(-MARGIN, d + MARGIN);
-  let [right] = project(w + MARGIN, -MARGIN);
-  let [, top] = project(-MARGIN, -MARGIN);
-  const [, front] = project(w + MARGIN, d + MARGIN);
+  const { x0, x1, y0, y1 } = standOf(model);
+  let [left] = project(x0, y1);
+  let [right] = project(x1, y0);
+  let [, top] = project(x0, y0);
+  const [, front] = project(x1, y1);
   let bottom = front + EARTH;
   for (const stage of STAGES.keys()) {
     for (const { frames, x, y, row } of piecesOf(model, stage)) {
@@ -57,9 +59,9 @@ export function frameOf(model: ModelId): Frame {
 
 /** Ne dessine plus que sur le dessus du socle : ni terrain, ni ombre à côté. */
 function clipToTop(context: CanvasRenderingContext2D, model: ModelId): void {
-  const { w, d } = LOTS[model];
+  const { x0, x1, y0, y1 } = standOf(model);
   context.beginPath();
-  for (const [x, y] of [[-MARGIN, -MARGIN], [w + MARGIN, -MARGIN], [w + MARGIN, d + MARGIN], [-MARGIN, d + MARGIN]] as const) context.lineTo(...project(x, y));
+  for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] as const) context.lineTo(...project(x, y));
   context.clip();
 }
 
@@ -77,13 +79,14 @@ export class Painter {
   #base(model: ModelId): HTMLCanvasElement {
     const known = this.#bases.get(model);
     if (known) return known;
-    const { x, y, w, d } = LOTS[model];
+    const { x, y } = LOTS[model];
+    const { x0, x1, y0, y1 } = standOf(model);
     const { left, top, width, height } = frameOf(model);
     const canvas = document.createElement("canvas");
     [canvas.width, canvas.height] = [width, height];
     const context = canvas.getContext("2d")!;
     context.translate(-left, -top);
-    const [b, c, e] = [project(w + MARGIN, -MARGIN), project(w + MARGIN, d + MARGIN), project(-MARGIN, d + MARGIN)];
+    const [b, c, e] = [project(x1, y0), project(x1, y1), project(x0, y1)];
     const fill = (color: string, points: (readonly [number, number])[]) => {
       context.fillStyle = color;
       context.beginPath();

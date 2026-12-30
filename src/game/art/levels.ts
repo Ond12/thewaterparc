@@ -1,17 +1,23 @@
+import { GROWTH, LOTS } from "../layout.ts";
+import type { ModelId } from "../../core/catalog.ts";
 import { pennant } from "./attractions.ts";
 import { blend, type Baker, type Flat, type Vec } from "./baker.ts";
-import { BLUE, flowers, GREEN, PINK, RED, WHITE, YELLOW } from "./furniture.ts";
+import { BLUE, flowers, GOLD, GREEN, PINK, RED, WHITE, YELLOW } from "./furniture.ts";
 
 const COLORS = [RED, YELLOW, BLUE, GREEN, PINK];
-const GOLD = 0xf6b62c;
 
-/** Deux drapeaux, puis quatre, puis des fanions, des mâts dorés, et enfin des lampions qui clignotent. */
-export function drawDecorations(b: Baker, w: number, d: number, tier: number, t: number): void {
+/** Deux drapeaux, puis quatre avec des fleurs, puis des fanions, des mâts dorés, et enfin des lampions qui clignotent. */
+export function drawDecorations(b: Baker, model: ModelId, level: number, t: number): void {
+  if (level < 1) return;
+  const { w, d } = LOTS[model];
+  const golden = level >= 10;
+  // À partir du niveau 10, les mâts entourent aussi la pelouse.
+  const { left, right, back } = golden ? GROWTH[model] : { left: 0, right: 0, back: 0 };
   const edge = 0.1;
-  const corners: Flat[] = [[edge, d - edge], [w - edge, d - edge], [w - edge, edge], [edge, edge]];
-  const golden = tier >= 4;
+  const [x0, x1, y0, y1] = [edge - left, w + right - edge, edge - back, d - edge];
+  const corners: Flat[] = [[x0, y1], [x1, y1], [x1, y0], [x0, y0]];
   const top = golden ? 1.55 : 1.3;
-  corners.slice(0, tier === 1 ? 2 : 4).forEach(([x, y], i) => {
+  corners.slice(0, level < 3 ? 2 : 4).forEach(([x, y], i) => {
     b.gloss = golden ? 0.9 : 0.3;
     if (golden) {
       b.cone(x, y, 0, 0.15, 0.13, 0.07, 0xcfc8ba);
@@ -21,9 +27,9 @@ export function drawDecorations(b: Baker, w: number, d: number, tier: number, t:
     b.ball(x, y, top + 0.05, golden ? 0.085 : 0.05, golden ? GOLD : YELLOW);
     b.gloss = 0;
     pennant(b, x, y, top - 0.02, COLORS[i]!, (t + i / 4) % 1, 0.45);
-    if (tier >= 2 && !golden) flowers(b, x, y, 0, 0.13, [COLORS[i]!, WHITE], i);
+    if (level >= 3 && !golden) flowers(b, x, y, 0, 0.13, [COLORS[i]!, WHITE], i);
   });
-  if (tier < 3) return;
+  if (level < 6) return;
   corners.forEach((from, side) => {
     const to = corners[(side + 1) % 4]!;
     const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
@@ -32,7 +38,7 @@ export function drawDecorations(b: Baker, w: number, d: number, tier: number, t:
     for (let i = 0; i < count; i++) {
       const [s, S] = [i / count, (i + 1) / count];
       b.line(at(s), at(S), 0xe8e0cc, 0.7);
-      if (tier >= 5) {
+      if (level >= 20) {
         const lit = (i + Math.round(t * 4)) % 2 === 0;
         b.glow = lit ? 0.9 : 0.2;
         b.ball(...at((s + S) / 2, 0.06), 0.06, lit ? 0xfff0a0 : 0xd98022);

@@ -7,11 +7,11 @@ import { TICKS_PER_DAY, type DeepReadonly, type GameState } from "../core/state.
 import { formatEuros } from "../text/fr.ts";
 import { project, unproject } from "./art/geometry.ts";
 import { tierOf } from "./tiers.ts";
-import { PLAY_AREAS } from "./fun.ts";
+import { playAreaOf } from "./fun.ts";
 import { sceneryPlan } from "./plan.ts";
 import type { Viewpoint } from "./camera.ts";
 import { Crowd, demandOf, type Person } from "./crowd.ts";
-import { lotAt, LOTS, PATH_TILES, PLACES } from "./layout.ts";
+import { groundOf, lotAt, LOTS, PATH_TILES, PLACES } from "./layout.ts";
 import { personFrame } from "./looks.ts";
 import { Rain } from "./rain.ts";
 import { Sprites, type IconId, type Piece, type Pictures } from "./sprites.ts";
@@ -50,16 +50,16 @@ const TWINKLES = [[-30, -8], [22, -16], [32, 6], [-10, 12]];
 /** Couleur du contour au sol d'un lieu fermé. */
 const ALERT_COLORS = { broken: 0xff3b30, dirty: 0xffc929 };
 
-/** Milieu d'un emplacement, en pixels de dessin. */
-export function centerOf(model: ModelId): [number, number] {
+/** Milieu d'un emplacement, en pixels de dessin. Un bâtiment qui a grandi se regarde de plus haut. */
+export function centerOf(model: ModelId, level = 0): [number, number] {
   const { x, y, w, d } = LOTS[model];
   const [cx, cy] = project(x + w / 2, y + d / 2);
-  return [cx, cy - PLAY_AREAS[model].height * 10];
+  return [cx, cy - playAreaOf(model, level).height * 10];
 }
 
-/** Coins d'un emplacement au sol. */
+/** Coins d'un emplacement au sol, avec sa pelouse. */
 function cornersOf(model: ModelId): Phaser.Math.Vector2[] {
-  const { x, y, w, d } = LOTS[model];
+  const { x, y, w, d } = groundOf(model);
   return [project(x, y), project(x + w, y), project(x + w, y + d), project(x, y + d)].map(([px, py]) => new Phaser.Math.Vector2(px, py));
 }
 
@@ -246,7 +246,7 @@ export class ParkScene extends Phaser.Scene {
       image.setVisible(icon !== null);
       if (!icon) continue;
       const lift = Math.round(wave * (building ? 8 : 3) * ratio) / zoom;
-      image.setFrame(icon).setScale(ICON_SCALE * pixel).setY(centerOf(model)[1] - lift).setDepth(ICONS_DEPTH + (building ? 1 : 0));
+      image.setFrame(icon).setScale(ICON_SCALE * pixel).setY(centerOf(model, building?.level)[1] - lift).setDepth(ICONS_DEPTH + (building ? 1 : 0));
       if (icon === "buy") continue;
       this.#alerts.lineStyle(9 * pixel, 0x23304a, 0.9).strokePoints(cornersOf(model), true, true);
       this.#alerts.lineStyle(5 * pixel, ALERT_COLORS[icon], 1).strokePoints(cornersOf(model), true, true);

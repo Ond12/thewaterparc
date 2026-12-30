@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
-import { doorOf, GATE, isPath, LOTS, MAP, PATH_TILES, PLACES, queueSpot, route } from "../src/game/layout.ts";
+import { doorOf, GATE, groundOf, isPath, MAP, PATH_TILES, PLACES, queueSpot, route } from "../src/game/layout.ts";
 
-it("chaque attraction et chaque service a son emplacement, sans chevauchement", () => {
+it("chaque attraction et chaque service a son emplacement et sa pelouse, sans chevauchement", () => {
   const taken = new Map<string, string>();
   for (const model of PLACES) {
-    const { x, y, w, d } = LOTS[model];
+    const { x, y, w, d } = groundOf(model);
     expect(x >= 0 && y >= 0 && x + w <= MAP.w && y + d <= MAP.d, model).toBe(true);
     for (let i = x; i < x + w; i++) {
       for (let j = y; j < y + d; j++) {

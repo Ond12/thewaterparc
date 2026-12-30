@@ -26,7 +26,7 @@ export function sceneryPlan(): Placed[] {
   };
   // Quelques pièces uniques, là où l'on passe.
   const isFree = (x: number, y: number) => !isPath(x, y) && !lotAt(x, y) && !taken.has(`${x},${y}`);
-  const unique: [PropId, number, number][] = [["fountain", 20, 26], ["kiosk", 17, 27], ["statue", 20, 14], ["signpost", 20, 31], ["signpost", 17, 23], ["picnic", 7, 27], ["picnic", 8, 28], ["shower", 17, 21], ["kiosk", 20, 21], ["picnic", 13, 27], ["fountain", 20, 12]];
+  const unique: [PropId, number, number][] = [["fountain", 28, 27], ["kiosk", 30, 27], ["statue", 29, 11], ["signpost", 20, 31], ["signpost", 17, 23], ["picnic", 28, 29], ["picnic", 30, 29], ["shower", 17, 21]];
   for (const [id, x, y] of unique) if (isFree(x, y)) put(id, x, y);
 
   for (let y = 0; y < MAP.d; y++) {

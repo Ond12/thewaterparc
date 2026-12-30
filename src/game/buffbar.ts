@@ -1,7 +1,7 @@
 import { activeBuffsOf, BUFFS } from "../core/buffs.ts";
 import type { DeepReadonly, GameState } from "../core/state.ts";
 import { viewBuff } from "../text/fr.ts";
-import { picture } from "./pictures.ts";
+import { buffPicture } from "./buffIcons.ts";
 
 const KEYS = [...BUFFS, "modelPark"] as const;
 const cells: { cell: HTMLElement; bar: HTMLElement; key: (typeof KEYS)[number] }[] = [];
@@ -14,7 +14,7 @@ export function prepareBuffBar(open: () => void): void {
     const track = document.createElement("b");
     const bar = document.createElement("i");
     track.append(bar);
-    cell.append(picture(`buff-${key}`), track);
+    cell.append(buffPicture(key), track);
     cells.push({ cell, bar, key });
     button.append(cell);
   }

@@ -1,5 +1,4 @@
 import type { AnimationId } from "../../core/animations.ts";
-import type { BuffId } from "../../core/buffs.ts";
 import type { WeatherId } from "../../core/weather.ts";
 import { blend, contains, oval, type Baker, type Flat, type Paint, type Vec } from "./baker.ts";
 import { chuteShort } from "./attractions.ts";
@@ -39,7 +38,7 @@ const wave: Paint = (x, y) => (Math.sin((x - y) * 13 + Math.sin((x + y) * 6)) > 
 export type IconId =
   | "coin" | "gain" | "ticket" | "people" | "star" | WeatherId
   | "pools" | "slides" | "family" | "services"
-  | "manage" | "show" | "staff" | "goals" | "buffs" | "achievements" | "history" | "save" | `launch-${AnimationId}` | `buff-${BuffId | "modelPark"}`;
+  | "manage" | "show" | "staff" | "goals" | "buffs" | "achievements" | "history" | "save" | `launch-${AnimationId}`;
 
 /** Icônes de l'interface, faites comme le reste du parc. Chacune tient dans une case. */
 export const UI_ICONS: Record<IconId, (b: Baker) => void> = {
@@ -206,99 +205,5 @@ export const UI_ICONS: Record<IconId, (b: Baker) => void> = {
     b.cone(0.95, 0.65, 0, 0.2, 0.28, 0.42, stripes(BLUE, 0x4fa0ea, 0.14, 2), 0xe6fbff);
     b.gloss = 0;
     for (const [x, y, z] of [[0.9, 0.6, 0.46], [1.02, 0.7, 0.47], [0.95, 0.75, 0.5]] as Vec[]) b.ball(x, y, z, 0.09, WHITE);
-  },
-
-  // Les buffs : une seule forme simple chacun, pour rester lisibles en tout petit.
-  "buff-oiledMachines"(b) {
-    // Un engrenage et sa goutte d'huile
-    const teeth = Array.from({ length: 32 }, (_, i): Flat => {
-      const [a, r] = [((i + 0.5) / 32) * TAU, i % 4 < 2 ? 0.62 : 0.47];
-      return [0.45 + Math.cos(a) * r, 0.6 + Math.sin(a) * r];
-    });
-    b.gloss = 0.6;
-    b.plate(teeth, 0.35, 0.17, (x, _y, z) => {
-      const far = Math.hypot(x - 0.45, z - 0.6);
-      return far < 0.17 ? DARK : far < 0.25 ? 0x7f8ea3 : 0xb9c6d6;
-    }, 0x66758c);
-    b.gloss = 1;
-    const drop = Array.from({ length: 24 }, (_, i): Flat => {
-      const a = (i / 24) * TAU;
-      return [0.93 + Math.sin(a) * 0.23 * Math.sin(a / 2), 0.3 + Math.cos(a) * 0.32];
-    });
-    b.plate(drop, 0.75, 0.12, (x, _y, z) => (Math.hypot(x - 0.87, z - 0.16) < 0.05 ? 0xfff1b0 : YELLOW), 0xc98a12);
-    b.gloss = 0;
-  },
-  "buff-sparklingPark"(b) {
-    b.glow = 0.35;
-    for (const [x, z, r, color] of [[0.42, 0.55, 0.62, 0x5fd4f5], [1.02, 1.08, 0.3, YELLOW], [1.0, 0.18, 0.25, 0x9fe9ff]] as const) {
-      const shape = Array.from({ length: 8 }, (_, i): Flat => [x + Math.cos((i / 8) * TAU) * r * (i % 2 ? 0.34 : 0.92), z + Math.sin((i / 8) * TAU) * r * (i % 2 ? 0.34 : 1)]);
-      b.plate(shape, 0.4, 0.1, (px, _y, pz) => (Math.abs(px - x) + Math.abs(pz - z) < r * 0.3 ? 0xffffff : color), blend(color, BLUE, 0.6));
-    }
-    b.glow = 0;
-  },
-  "buff-wordOfMouth"(b) {
-    // Une bulle avec une étoile
-    b.glow = 0.4;
-    const bubble = oval(0.5, 0.68, 0.64, 0.46, 3, 40).filter(([x, z]) => z > 0.3 || x > 0.42 || x < 0.12);
-    const tail: Flat[] = [[0.1, 0.36], [0.06, -0.02], [0.46, 0.3]];
-    b.plate(tail, 0.4, 0.12, 0xfffdf4, 0x9fb0c8);
-    b.plate(bubble, 0.4, 0.13, (x, _y, z) => (contains(star(0.5, 0.67, 0.34), x, z) ? ORANGE : contains(oval(0.5, 0.68, 0.57, 0.39, 3, 40), x, z) ? 0xfffdf4 : TEAL), 0x0d6b70);
-    b.glow = 0;
-  },
-  "buff-guardedSwim"(b) {
-    // Une bouée debout
-    b.gloss = 0.5;
-    for (let i = 0; i < 48; i++) {
-      const a = (i / 48) * TAU;
-      b.ball(0.5 + Math.cos(a) * 0.44, 0.45, 0.62 + Math.sin(a) * 0.46, 0.17, (i + 3) % 12 < 6 ? RED : WHITE);
-    }
-    b.gloss = 0;
-  },
-  "buff-expressQueue"(b) {
-    // Un éclair
-    b.glow = 0.6;
-    b.plate([[0.62, 1.3], [0.08, 0.56], [0.42, 0.56], [0.26, -0.06], [0.94, 0.76], [0.58, 0.76], [0.92, 1.3]], 0.4, 0.17, 0xffd02e, 0xd9760f);
-    b.glow = 0;
-  },
-  "buff-unitedTeam"(b) {
-    // Deux employés en casquette, un cœur au-dessus
-    for (const [x, y, color] of [[0.08, 0.72, TEAL], [0.82, 0.0, ORANGE]] as const) {
-      person(b, x, y, color, RED, 1);
-    }
-    b.glow = 0.4;
-    const heart = Array.from({ length: 36 }, (_, i): Flat => {
-      const a = (i / 36) * TAU;
-      return [0.45 + 0.0185 * 16 * Math.sin(a) ** 3, 1.24 + 0.0185 * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a))];
-    });
-    b.plate(heart, 0.36, 0.12, 0xf0457f, 0xa3204f);
-    b.glow = 0;
-  },
-  "buff-fullBellies"(b) {
-    // Un hamburger
-    b.gloss = 0.3;
-    b.cone(0.5, 0.5, 0.02, 0.5, 0.56, 0.2, 0xe2a04a);
-    b.cone(0.5, 0.5, 0.22, 0.6, 0.6, 0.13, 0x7a3f22);
-    b.box(0.04, 0.04, 0.35, 0.92, 0.92, 0.06, YELLOW);
-    b.cone(0.5, 0.5, 0.41, 0.64, 0.6, 0.09, 0x5cb83f);
-    b.cone(0.5, 0.5, 0.5, 0.54, 0.54, 0.08, RED);
-    b.ball(0.5, 0.5, 0.57, 0.57, (_x, _y, z) => (z < 0.57 ? null : 0xeaa84f), 0.75);
-    b.gloss = 0;
-    for (const [x, y] of [[0.5, 0.5], [0.75, 0.55], [0.55, 0.8], [0.8, 0.8], [0.25, 0.65], [0.65, 0.25]] as const) {
-      const far = Math.hypot(x - 0.5, y - 0.5);
-      b.ball(x, y, 0.57 + 0.75 * Math.sqrt(0.57 ** 2 - far ** 2), 0.045, 0xfff0c4);
-    }
-  },
-  "buff-modelPark"(b) {
-    // Une couronne
-    b.gloss = 1;
-    b.cone(0.5, 0.5, 0.05, 0.5, 0.52, 0.24, (_x, _y, z) => (z < 0.1 || z > 0.24 ? 0xffd35c : GOLD), null);
-    for (let i = 0; i < 8; i++) {
-      const at = (k: number): Vec => [0.5 + Math.cos((k / 8) * TAU) * 0.52, 0.5 + Math.sin((k / 8) * TAU) * 0.52, 0.29];
-      const tip: Vec = [0.5 + Math.cos(((i + 0.5) / 8) * TAU) * 0.62, 0.5 + Math.sin(((i + 0.5) / 8) * TAU) * 0.62, 0.86];
-      b.triangle(at(i), at(i + 1), tip, GOLD);
-      b.ball(...tip, 0.075, [RED, 0x5cc8ff][i % 2]!);
-      b.ball(0.5 + Math.cos((i / 8) * TAU) * 0.52, 0.5 + Math.sin((i / 8) * TAU) * 0.52, 0.17, 0.05, [PINK, 0x4fc04a][i % 2]!);
-    }
-    b.gloss = 0;
   },
 };

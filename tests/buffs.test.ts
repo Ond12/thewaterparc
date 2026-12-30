@@ -8,7 +8,7 @@ import { TICK_MS, type GameState } from "../src/core/state.ts";
 import { breakdownRiskOf } from "../src/core/systems/maintenance.ts";
 import { attendanceOf } from "../src/core/systems/visitors.ts";
 import { tipValueOf } from "../src/core/tips.ts";
-import { describeBuffFault, describeEvent, listBuffs, viewBuff } from "../src/text/fr.ts";
+import { describeBuffFault, describeBuffHow, describeEvent, listBuffs, viewBuff } from "../src/text/fr.ts";
 import { startWithoutGoals } from "./helpers.ts";
 
 /** Petit parc complet et surveillé, avec les séries données. */
@@ -235,6 +235,7 @@ describe("textes", () => {
     expect(viewBuff(park(all(20)).session.state, "modelPark")).toMatchObject({ active: true, progress: "actif" });
     expect(listBuffs(park().session.state).split("\n")).toHaveLength(BUFFS.length + 1);
     for (const id of BUFFS) expect(describeBuffFault(id)).not.toMatch(/undefined|NaN/);
+    for (const id of BUFFS) expect(describeBuffHow(id)).toContain(`${buffOf(id).startDays} jours de suite`);
     expect(describeEvent({ type: "buffStarted", buff: "modelPark" })).toBe("Buff actif : Parc modèle, +2 % de recettes.");
     expect(describeEvent({ type: "buffLost", buff: "oiledMachines" })).toBe("Buff perdu : Mécanique huilée.");
   });

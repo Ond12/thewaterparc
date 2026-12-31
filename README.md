@@ -54,5 +54,6 @@ Les commandes du joueur passent par `dispatch`, celles réservées aux tests par
 - [x] Objectifs payés, dont les premiers gestes du jeu (`src/catalog/goals.json`), avec celui en cours affiché en haut à gauche
 - [x] Actions du joueur : animations, pourboires, coup de main, accueil à l'entrée (clic rapide, chiffres dans `src/catalog/greeting.json`)
 - [x] Formations des chefs d'équipe, en temps réel (`src/core/training.ts`, chiffres dans `src/catalog/training.json`)
+- [x] Nouvelle saison : on ferme le parc et on en rouvre un avec un bonus permanent et un thème (`src/core/season.ts`, chiffres dans `src/catalog/seasons.json`)
 - [ ] 5. Partie complète
 - [ ] 6. Équilibrage

@@ -8,7 +8,6 @@ import {
   SERVICES,
   statsOf,
   upgradePriceOf,
-  visitorsOf,
   pointsOf,
   TRAITS,
   type ModelId,
@@ -25,6 +24,7 @@ import { nextPurchaseOf } from "../core/next.ts";
 import type { Result } from "../core/commands.ts";
 import { isSeed } from "../core/lib/random.ts";
 import { SaveError } from "../core/save.ts";
+import { themedVisitorsOf, type ThemeId } from "../core/season.ts";
 import { GameSession } from "../core/session.ts";
 import { currentWeatherOf, WEATHERS, type WeatherId } from "../core/weather.ts";
 import balance from "../catalog/balance.json" with { type: "json" };
@@ -63,6 +63,8 @@ import {
   listAchievements,
   listBuffs,
   findStat,
+  findTheme,
+  listSeason,
   listTraining,
   models,
   needs,
@@ -106,6 +108,8 @@ const HELP = `Commandes :
   objectifs         voir les objectifs à atteindre et leur récompense
   succes            voir les succès et leurs paliers
   buffs [jours]     voir les buffs, ou ajouter des jours à leurs séries (test)
+  saison [thème]    voir la saison, ou fermer le parc et en ouvrir un autre : saison détente
+  record <euros>    fixer le meilleur prix d'entrée de la saison (test)
   formations        voir les chefs d'équipe et leurs stats
   former <stat> <${TRAINING_KINDS.map((kind) => trainingOf(kind).hours).join("|")}> envoyer un chef en formation, par exemple : former soin 5
   geste <0-${GESTURE_TRIES}>       jouer le geste d'adresse au retour, avec ce nombre d'essais réussis
@@ -235,6 +239,14 @@ export class TestConsole {
         return `${summarizeAchievements(this.#session.state)}\n${listAchievements(this.#session.state)}`;
       case "buffs":
         return arg === "" ? listBuffs(this.#session.state) : this.#report(this.#session.admin({ type: "addBuffDays", days: Number(arg) }));
+      case "saison": {
+        const result: Result = arg === "" ? { ok: true } : this.#session.dispatch({ type: "startSeason", theme: findTheme(arg) as ThemeId });
+        return result.ok ? listSeason(this.#session.state) : refusals[result.reason];
+      }
+      case "record": {
+        const result = this.#session.admin({ type: "setSeasonBest", cents: parseMoney(arg) ?? NaN });
+        return result.ok ? listSeason(this.#session.state) : refusals[result.reason];
+      }
       case "formations":
         return listTraining(this.#session.state);
       case "former": {
@@ -332,7 +344,7 @@ export class TestConsole {
 
   #stats(model: ModelId, level: number): string {
     const dailyCost = statsOf(model, level).dailyCostCents;
-    const attracted = isAttraction(model) ? ` · attire ${Math.round(visitorsOf(model, level))} visiteurs` : "";
+    const attracted = isAttraction(model) ? ` · attire ${themedVisitorsOf(this.#session.state, model, level)} visiteurs` : "";
     return `${statsOf(model, level).capacity} places · ${formatMoney(dailyCost)} par jour${attracted}`;
   }
 

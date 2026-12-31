@@ -86,6 +86,7 @@
         <button id="tab-buffs" role="tab" aria-controls="page-buffs" aria-label="Buffs" title="Buffs"><i data-icon="buffs"></i></button>
         <button id="tab-achievements" role="tab" aria-controls="page-achievements" aria-label="Succès" title="Succès"><i data-icon="achievements"></i></button>
         <button id="tab-history" role="tab" aria-controls="page-history" aria-label="Bilan" title="Bilan"><i data-icon="history"></i></button>
+        <button id="tab-season" role="tab" aria-controls="page-season" aria-label="Nouvelle saison" title="Nouvelle saison"><i data-icon="season"></i></button>
         <button id="tab-save" role="tab" aria-controls="page-save" aria-label="Partie" title="Partie"><i data-icon="save"></i></button>
       </div>
       <div id="menu-pages">
@@ -128,6 +129,9 @@
             <div id="history-bars" tabindex="0" role="group" aria-label="Historique des gains, des visiteurs et de la note. Flèches gauche et droite pour lire chaque période."></div>
           </div>
           <details><summary>Voir les chiffres</summary><ol id="history-rows"></ol></details>
+        </section>
+        <section id="page-season" role="tabpanel" aria-labelledby="tab-season" hidden>
+          <div id="season"></div>
         </section>
         <section id="page-save" role="tabpanel" aria-labelledby="tab-save" hidden>
           <p>Pour reprendre une partie du panneau admin, copiez son texte de sauvegarde et collez-le ici.</p>

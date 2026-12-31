@@ -97,7 +97,7 @@ export function measureOf(state: ReadState, id: AchievementId): number {
     case "entryPriceCents":
       return entryPriceOf(state);
     case "days":
-      return state.clock.day;
+      return state.season.pastDays + state.clock.day;
     case "snackLead": {
       const snackLevel = state.buildings.find(({ model }) => model === "snackBar")?.level ?? 0;
       return levels.length > 0 && snackLevel > Math.max(...levels) ? snackLevel : 0;

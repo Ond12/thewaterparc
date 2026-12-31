@@ -11,6 +11,7 @@ import { countBuffDays, watchFaults } from "./systems/buffs.ts";
 import { updateGreeting } from "./systems/greeting.ts";
 import { updateGoals } from "./systems/goals.ts";
 import { updateMaintenance } from "./systems/maintenance.ts";
+import { updateSeason } from "./systems/season.ts";
 import { updateTips } from "./systems/tips.ts";
 import { advanceClock, closeDay, isClosingTime } from "./systems/time.ts";
 import { sendEveryoneHome, updateArrivals, updateVisitors } from "./systems/visitors.ts";
@@ -39,5 +40,6 @@ function endDay(state: GameState, emit: Emit): void {
   recordDay(state);
   closeDay(state, dayReport(state, dailyCostCents, fullCostCents), emit);
   countBuffDays(state, emit);
+  updateSeason(state, emit);
   updateAchievements(state, emit);
 }

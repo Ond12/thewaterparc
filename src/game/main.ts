@@ -1,12 +1,13 @@
 import * as Phaser from "phaser";
 import "./style.css";
-import { isAttraction, MAX_POINTS, MIN_LEVEL, pointsOf, priceOf, resaleValueOf, statsOf, TRAITS, upgradePriceOf, visitorsOf, type ModelId } from "../core/catalog.ts";
+import { isAttraction, MAX_POINTS, MIN_LEVEL, pointsOf, priceOf, resaleValueOf, statsOf, TRAITS, upgradePriceOf, type ModelId } from "../core/catalog.ts";
 import type { Command, Result } from "../core/commands.ts";
 import { debuffsOf } from "../core/debuffs.ts";
 import { goalOf, goalProgressOf, pendingGoalsOf } from "../core/goals.ts";
 import { closureOf } from "../core/places.ts";
 import { overallRatingOf } from "../core/reputation.ts";
 import { SaveError } from "../core/save.ts";
+import { canStartSeason, themedVisitorsOf } from "../core/season.ts";
 import { GameSession } from "../core/session.ts";
 import { TICKS_PER_DAY, type Speed } from "../core/state.ts";
 import { resultOf } from "../core/stats.ts";
@@ -14,7 +15,7 @@ import { MIN_AWAY_MS } from "../core/systems/absence.ts";
 import { helpNeededBy } from "../core/systems/maintenance.ts";
 import { entryPriceOf } from "../core/systems/visitors.ts";
 import { currentWeatherOf } from "../core/weather.ts";
-import { closures, describeEffect, describeEvent, describeGoal, formatEuros, formatMoneyShort, formatSpeed, hintGoal, models, nameDebuff, refusals, saveProblems, serviceRoles, traits, weathers } from "../text/fr.ts";
+import { closures, describeEffect, describeEvent, describeGoal, formatEuros, formatMoneyShort, formatSpeed, hintGoal, models, nameDebuff, refusals, saveProblems, serviceRoles, traits, viewSeason, weathers } from "../text/fr.ts";
 import { project } from "./art/geometry.ts";
 import { prepareBuffBar, renderBuffBar } from "./buffbar.ts";
 import { Calm, type QueueSize } from "./calm.ts";
@@ -56,6 +57,7 @@ const calm = new Calm();
 /** Change à chaque partie commencée ou chargée. */
 let gameNumber = 0;
 let justCameBack = false;
+let seasonShown = false;
 
 function say(text: string): void {
   setText("message", text);
@@ -71,14 +73,27 @@ function use(next: GameSession): void {
   speed = clock.speed === 0 ? 1 : clock.speed;
   running = clock.speed !== 0 && (clock.phase === "open" || history.length > 0);
   session.on((event) => {
-    if (["goalReached", "achievementReached", "buffStarted", "buffLost", "closed", "cameBack", "animationReady", "animationStarted"].includes(event.type)) say(describeEvent(event));
+    if (["goalReached", "achievementReached", "buffStarted", "buffLost", "closed", "cameBack", "animationReady", "animationStarted", "seasonReady"].includes(event.type)) say(describeEvent(event));
     if (event.type === "built" || event.type === "upgraded") scene.celebrate(event.model);
+    if (event.type === "seasonStarted") openPark(describeEvent(event));
     if (event.type === "tipCaught") scene.pickUpTip();
     if (event.type === "animationStarted") scene.startAnimation(event.kind);
     // Au retour d'une absence, ses gains sont annoncés juste avant.
     if (event.type === "trainingEnded") say([justCameBack ? el("message").textContent : "", describeEvent(event)].filter(Boolean).join(" "));
     if (event.type === "dayEnded" || event.type === "trainingEnded") store();
   });
+}
+
+/** Le parc vient d'être remplacé par un autre : l'affichage repart avec lui. */
+function openPark(message: string): void {
+  calm.clear();
+  gameNumber += 1;
+  running = false;
+  scene.settle();
+  select(null);
+  menu.close();
+  // Après les succès que cette ouverture peut donner : c'est la nouvelle à lire.
+  queueMicrotask(() => say(message));
 }
 
 function store(): boolean {
@@ -177,8 +192,16 @@ function render(): void {
   setText("speed", nameSpeed(speed));
 
   const goal = pendingGoalsOf(state)[0];
-  if (el("goal").hidden !== !goal) el("goal").hidden = !goal;
-  if (goal) {
+  // Une saison prête passe devant les objectifs : c'est l'étape la plus importante du jeu.
+  seasonShown = canStartSeason(state);
+  const nothing = !goal && !seasonShown;
+  if (el("goal").hidden !== nothing) el("goal").hidden = nothing;
+  if (seasonShown) {
+    setText("goal-label", "Votre record le permet");
+    setText("goal-name", "Ouvrir une nouvelle saison");
+    setText("goal-hint", viewSeason(state).progress);
+    el("goal-bar").style.width = "100%";
+  } else if (goal) {
     const { value, target } = goalProgressOf(state, goal);
     setText("goal-label", `Objectif : +${formatMoneyShort(goalOf(goal).rewardCents)}`);
     setText("goal-name", describeGoal(goal));
@@ -213,7 +236,7 @@ function renderCard(model: ModelId): void {
   setText("col-now", building ? `Niv. ${level}` : "");
   setText("col-then", building ? (price === null ? "" : `Niv. ${level + 1}`) : "À l'achat");
   const fill = (column: "now" | "then", at: number | null) => {
-    setText(`${column}-crowd`, at === null || !isAttraction(model) ? "–" : String(visitorsOf(model, at)));
+    setText(`${column}-crowd`, at === null || !isAttraction(model) ? "–" : String(themedVisitorsOf(state, model, at)));
     setText(`${column}-seats`, at === null ? "–" : String(statsOf(model, at).capacity));
     setText(`${column}-cost`, at === null ? "–" : formatEuros(statsOf(model, at).dailyCostCents));
   };
@@ -311,7 +334,7 @@ function askRestart(on: boolean): void {
 }
 menu.addEventListener("close", () => askRestart(false));
 prepareBuffBar(() => openMenu("buffs"));
-el("goal").addEventListener("click", () => openMenu("goals"));
+el("goal").addEventListener("click", () => openMenu(seasonShown ? "season" : "goals"));
 el("animate").addEventListener("click", () => openMenu("show"));
 const act = (command: Command): Result => {
   const result = session.dispatch(command);

@@ -1,6 +1,7 @@
 import { prepareAchievements, renderAchievements } from "../admin/achievements.ts";
 import { prepareBuffs, renderBuffs } from "../admin/buffs.ts";
 import { prepareHistory, renderHistory } from "../admin/history.ts";
+import { prepareSeason, renderSeason } from "../admin/season.ts";
 import { prepareTraining, renderTraining } from "../admin/training.ts";
 import { ANIMATIONS, CHARGE_TICKS, animationOf, isAnimationReady } from "../core/animations.ts";
 import { BUFFS } from "../core/buffs.ts";
@@ -29,7 +30,7 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, id = "", text = "")
   return element;
 }
 
-export const TABS = ["show", "staff", "goals", "buffs", "achievements", "history", "save"] as const;
+export const TABS = ["show", "staff", "goals", "buffs", "achievements", "history", "season", "save"] as const;
 export type Tab = (typeof TABS)[number];
 let open: Tab = "show";
 
@@ -136,6 +137,12 @@ export function prepareMenu(act: (command: Command) => Result, playGesture: () =
     playGesture,
   );
 
+  prepareSeason(el("season"), (command) => {
+    const result = act(command);
+    setText("menu-message", result.ok ? "" : refusals[result.reason]);
+    return result;
+  });
+
   for (const id of GOALS) {
     const row = node("li", `goal-${id}`);
     const bar = node("progress", `goal-bar-${id}`);
@@ -163,6 +170,7 @@ export function renderMenu(state: ReadState, game: number): void {
   else if (open === "goals") renderGoals(state);
   else if (open === "buffs") renderBuffs(state, el("buffs-count"));
   else if (open === "achievements") renderAchievements(state, el("achievements-summary"));
+  else if (open === "season") renderSeason(state);
   else if (open === "history") renderHistory(state.history, game);
 }
 

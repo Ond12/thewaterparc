@@ -10,6 +10,7 @@ import type { Debuff } from "../core/debuffs.ts";
 import type { PeriodUnit } from "../core/history.ts";
 import type { AwayReport, DayReport, GameEvent } from "../core/events.ts";
 import { goalOf, goalProgressOf, type GoalId } from "../core/goals.ts";
+import { BONUS_FROM_CENTS, BONUS_PER_EURO, canStartSeason, nextSeasonBonusOf, seasonBestOf, seasonBonusOf, seasonStartCashOf, seasonTargetOf, themeOf, THEMES, type ThemeId } from "../core/season.ts";
 import type { StaffAdvice } from "../core/staffing.ts";
 import type { Job } from "../core/staff.ts";
 import type { NextPurchase } from "../core/next.ts";
@@ -144,6 +145,8 @@ export const refusals: Record<RefusalReason, string> = {
   maxStat: "Cette stat est déjà au maximum.",
   noGesture: "Aucun chef n'attend de geste d'adresse.",
   invalidHits: `Indiquez un nombre d'essais réussis, de 0 à ${GESTURE_TRIES}.`,
+  unknownTheme: "Ce thème n'existe pas : tapez « saison » pour voir la liste.",
+  seasonNotReady: "Le prix d'entrée n'est pas encore assez haut pour une nouvelle saison.",
   helpNotReady: "Reprenez votre souffle avant le prochain coup de main.",
 };
 
@@ -227,6 +230,7 @@ export const variables: Record<Variable, { name: string; whenOff: string }> = {
   weather: { name: "Météo", whenOff: "Il fait toujours soleil." },
   buffs: { name: "Buffs", whenOff: "Aucun buff n'agit, et les séries de jours attendent." },
   training: { name: "Formations", whenOff: "Les stats des équipes n'agissent plus, et les formations attendent." },
+  seasons: { name: "Saisons", whenOff: "Le bonus et le thème de la saison n'agissent plus." },
 };
 
 /** Ce que fait un visiteur, avec le nom du lieu quand il y en a un. */
@@ -821,6 +825,41 @@ function formatDuration(ms: number): string {
   return minutes % 60 === 0 ? `${hours} h` : `${hours} h ${minutes % 60} min`;
 }
 
+export const themeNames: Record<ThemeId, string> = { family: "Familles", thrills: "Sensations fortes", relax: "Détente" };
+const themeModels: Record<ThemeId, string> = {
+  family: "la pataugeoire, la structure de jeux et la rivière lente",
+  thrills: "les toboggans et les montagnes russes aquatiques",
+  relax: "les bassins, les vagues et les bains à remous",
+};
+export const describeTheme = (id: ThemeId): string => `+${themeOf(id).visitorsPercent - 100} % de visiteurs attirés par ${themeModels[id]}`;
+export const findTheme = (name: string): ThemeId | null => THEMES.find((id) => plain(themeNames[id]) === plain(name)) ?? null;
+
+export const seasonLost = "Repart de zéro : l'argent, les attractions, les services, le personnel, les buffs et la note.";
+export const seasonKept = "Reste : les succès, les formations, les objectifs déjà atteints et leur récompense, donnée dès l'ouverture.";
+
+export type SeasonView = { current: string; progress: string; gain: string; ratio: number };
+
+/** Où en est la saison, et ce que rapporterait la suivante. */
+export function viewSeason(state: DeepReadonly<GameState>): SeasonView {
+  const { number, theme } = state.season;
+  const [best, target] = [seasonBestOf(state), seasonTargetOf(state)];
+  const next = nextSeasonBonusOf(state);
+  return {
+    current: `Saison ${number}${theme ? `, ${themeNames[theme]}` : ""} : ${number === 1 ? "pas encore de bonus" : `+${seasonBonusOf(state)} % de recettes`}`,
+    progress: canStartSeason(state) ? `Record de la saison : ${formatMoney(best)} l'entrée` : `Entrée : ${formatMoney(best)} sur ${formatMoney(target)}`,
+    gain: canStartSeason(state)
+      ? `Une nouvelle saison donnerait +${next} % de recettes et ${formatMoneyShort(seasonStartCashOf(state))} au départ. Chaque euro d'entrée de plus ajoute ${BONUS_PER_EURO} %.`
+      : `À ${formatMoney(target)} l'entrée, vous pourrez ouvrir un nouveau parc avec un bonus permanent : +${BONUS_PER_EURO} % de recettes par euro au-dessus de ${formatMoneyShort(BONUS_FROM_CENTS)}.`,
+    ratio: Math.min(1, best / target),
+  };
+}
+
+/** Pour la console. */
+export function listSeason(state: DeepReadonly<GameState>): string {
+  const { current, progress, gain } = viewSeason(state);
+  return [current, progress, gain, seasonLost, seasonKept, ...THEMES.map((id) => `${themeNames[id]} : ${describeTheme(id)}`)].join("\n");
+}
+
 export const animations: Record<AnimationId, string> = { advertising: "Publicité", show: "Spectacle", cleanup: "Grand ménage" };
 
 export function describeAnimation(id: AnimationId): string {
@@ -928,6 +967,10 @@ export function describeEvent(event: GameEvent): string {
       return `Geste d'adresse : ${event.hits} sur ${GESTURE_TRIES}, +${event.points} en ${statNames[event.stat]}.`;
     case "statRaised":
       return `${statNames[event.stat]} niveau ${event.level} : ${describeStat(event.stat, event.level)}.`;
+    case "seasonReady":
+      return `Entrée à ${formatMoney(event.bestCents)} : vous pouvez ouvrir une nouvelle saison (Gérer, Nouvelle saison).`;
+    case "seasonStarted":
+      return `Saison ${event.number}, ${themeNames[event.theme]} : un nouveau parc, avec +${event.bonusPercent} % de recettes.`;
     case "cameBack":
       return describeAbsence(event.report);
   }

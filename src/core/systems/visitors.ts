@@ -3,7 +3,8 @@ import staffing from "../../catalog/staff.json" with { type: "json" };
 import settings from "../../catalog/visitors.json" with { type: "json" };
 import { runningAnimationOf } from "../animations.ts";
 import { buffEffectOf } from "../buffs.ts";
-import { isAttraction, NEEDS, prestigeOf, reliefOf, statsOf, useTicksOf, visitorsOf, type ModelId } from "../catalog.ts";
+import { isAttraction, NEEDS, prestigeOf, reliefOf, statsOf, useTicksOf, type ModelId } from "../catalog.ts";
+import { themedVisitorsOf } from "../season.ts";
 import { effectsOf, parkEffectOf } from "../effects.ts";
 import { closureOf, placeOf } from "../places.ts";
 import { nextRandom } from "../lib/random.ts";
@@ -51,7 +52,7 @@ export type Attendance = {
 function attractedBy(state: DeepReadonly<GameState>): Attendance["attracted"] {
   const attracted = state.buildings
     .filter(({ model }) => isAttraction(model))
-    .map(({ model, level }) => ({ model, level, visitors: visitorsOf(model, level) }));
+    .map(({ model, level }) => ({ model, level, visitors: themedVisitorsOf(state, model, level) }));
   const needsLifeguard = ({ model }: { model: ModelId }) => effectsOf(state, model).needsLifeguard;
   const guarded = new Set(
     attracted

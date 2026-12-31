@@ -270,6 +270,12 @@ h3 { margin: 0; font-size: 21px; font-weight: 400; color: var(--title); }
 .medals i { width: 13px; height: 13px; border: 2px solid var(--line); }
 .medals .won { border-color: var(--medal); background: var(--medal); }
 .bronze { --medal: #a9652b; } .argent { --medal: #8c9aa3; } .or { --medal: #d19a00; } .diamant { --medal: #2b9fe0; } .maître { --medal: #8a4fd0; } .légende { --medal: #d8327a; }
+#season { display: grid; gap: 8px; }
+#season .current { font-size: 22px; line-height: 1; color: var(--title); }
+#season .gain { min-height: 66px; }
+#season .rule { font-size: 17px; line-height: 1.1; color: var(--soft); }
+#season li { display: grid; grid-template-columns: minmax(0, 1fr) 104px; align-items: center; column-gap: 8px; }
+#season li button { grid-area: 1 / 2 / 3; padding-inline: 4px; }
 #history-verdict { font-size: 22px; line-height: 1; }
 #history-verdict.up { color: var(--up); }
 #history-verdict.down { color: var(--down); }
@@ -329,6 +335,7 @@ summary { min-height: 44px; padding-top: 10px; cursor: pointer; }
   #buffbar { --buffs: 3; }
 }
 @media (max-width: 480px) {
+  #season .gain { min-height: 110px; }
   #buffs li { grid-template-columns: 33px minmax(0, 1fr) 72px; }
   #buffs .progress { grid-row: 1; grid-column: 3; }
   #buffs progress { grid-row: 2; grid-column: 3; }

@@ -6,6 +6,7 @@ import { isGoalId } from "./goals.ts";
 import { FAMILY_EVERY, MAX_WAITING, NEXT_WAITING_TICKS } from "./greeting.ts";
 import { recordOf } from "./history.ts";
 import { isSeed } from "./lib/random.ts";
+import { firstSeason, isThemeId } from "./season.ts";
 import { JOBS, MAX_PER_JOB, noStaff } from "./staff.ts";
 import { resultOf } from "./stats.ts";
 import { allVariablesOn, COMPLAINTS, emptyDay, emptyPlace, newActions, newAnimations, newGreeting, PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type Building, type DayRecord, type DayStats, type GameState, type Visitor, VARIABLES } from "./state.ts";
@@ -111,6 +112,11 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
   }
   // La version 28 ajoute l'accueil à l'entrée, avec une file déjà formée.
   if (current.version === 27) current = { ...current, version: 28, greeting: newGreeting() };
+  // La version 29 ajoute les saisons. Le meilleur prix d'entrée repart de celui du parc actuel.
+  if (current.version === 28) {
+    const { variables } = current;
+    current = { ...current, version: 29, season: firstSeason(), variables: isRecord(variables) ? { ...variables, seasons: true } : variables };
+  }
   return current;
 }
 
@@ -318,6 +324,7 @@ function isGameState(data: Record<string, unknown>): data is GameState {
     isWeather(data.weather) &&
     isTraining(data.training) &&
     isGreeting(data.greeting) &&
+    isSeason(data.season) &&
     hasAll(data.help, ["waitTicks"], isCount) &&
     hasAll(data.staff, JOBS, (count) => isCount(count) && (count as number) <= MAX_PER_JOB) &&
     hasAll(variables, VARIABLES, (value) => typeof value === "boolean")
@@ -352,6 +359,11 @@ const isGreeting = (value: unknown) =>
   (value as GameState["greeting"]).waiting <= MAX_WAITING &&
   (value as GameState["greeting"]).nextTicks <= NEXT_WAITING_TICKS &&
   (value as GameState["greeting"]).streak < FAMILY_EVERY;
+
+const isSeason = (value: unknown) =>
+  hasAll(value, ["number", "recordCents", "bestCents", "pastDays"], isCount) &&
+  (value as GameState["season"]).number >= 1 &&
+  ((value as GameState["season"]).number === 1 ? (value as GameState["season"]).theme === null : isThemeId((value as GameState["season"]).theme));
 
 const isWeather = (value: unknown) =>
   isRecord(value) &&

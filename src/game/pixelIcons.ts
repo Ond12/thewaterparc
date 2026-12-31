@@ -4,7 +4,7 @@ import type { WeatherId } from "../core/weather.ts";
 export type IconId =
   | "coin" | "ticket" | "people" | "star" | WeatherId
   | "pools" | "slides" | "family" | "services"
-  | "manage" | "show" | "staff" | "goals" | "buffs" | "achievements" | "history" | "save" | `launch-${AnimationId}`;
+  | "manage" | "show" | "staff" | "goals" | "buffs" | "achievements" | "history" | "season" | "save" | `launch-${AnimationId}`;
 
 /** Couleur de chaque lettre des dessins. Le point est vide. */
 export const PIXEL_COLORS: Record<string, string> = {
@@ -97,6 +97,11 @@ export const PIXEL_ICONS: Record<IconId, readonly string[]> = {
   history: [
     "..........vvvV", "..........vvvV", "..........vvvV", "..........vvvV", ".....Yyyo.vvvV", ".....Yyyo.vvvV", ".....Yyyo.vvvV",
     ".....Yyyo.vvvV", "cbbB.Yyyo.vvvV", "cbbB.Yyyo.vvvV", "cbbB.Yyyo.vvvV", "cbbB.Yyyo.vvvV", "cbbB.Yyyo.vvvV", "cbbB.Yyyo.vvvV",
+  ],
+  // Un soleil qui se lève derrière une flèche de retour
+  season: [
+    "......vv......", "...vvvvvvV....", "..vvvVVvvvV..v", ".vvV....vvV.vv", ".vV..yy..vvvvv", "vvV.yyyy..vvvv", "vV.yYYyyo..vvv",
+    "vvv.yYyyo.vVV.", "vvvv..yo..vVV.", "vvvvv....vvV..", "vv.vvv.vvvV...", "v...vvvvvV....", ".....VVV......", "..............",
   ],
   save: [
     "bbbbbbbbbbbbb.", "bbbLLLLLLLbbbb", "bbbLLLLkkLbbbB", "bbbLLLLkkLbbbB", "bbbLLLLLLLbbbB", "bbbbbbbbbbbbbB", "bbbbbbbbbbbbbB",

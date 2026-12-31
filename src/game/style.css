@@ -75,16 +75,28 @@ button:disabled { background: #e2d5b4; box-shadow: inset 2px 2px 0 #efe5c9, inse
 #speed { width: 52px; padding-inline: 0; }
 #play { width: 92px; padding-inline: 4px; }
 
-/* Le prochain achat */
+/* En haut à gauche : l'objectif en cours */
 #hints { position: fixed; left: var(--left); top: calc(60px + var(--gap) + env(safe-area-inset-top)); display: flex; align-items: flex-start; gap: 6px; pointer-events: none; }
 #hints button { pointer-events: auto; }
-#next { display: grid; grid-template-columns: 88px 1fr; column-gap: 6px; width: 268px; padding: 3px 10px 6px 4px; background: var(--sand); text-align: left; line-height: 1; }
-#next-picture { grid-row: 1 / 5; }
-#next span { font-size: 16px; }
-#next strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; font-size: 20px; }
-#next #next-delay { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#next b { align-self: end; height: 7px; border: 1px solid var(--ink); background: #e8e3d4; overflow: hidden; }
-#next-bar { display: block; height: 100%; background: var(--sun); }
+/* Ce qu'il faut faire, puis où aller. */
+#goal { display: grid; align-content: space-between; width: 230px; height: 72px; padding: 3px 8px 6px; background: var(--sand); text-align: left; line-height: 1; }
+#goal span, #goal strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; font-size: 16px; }
+#goal strong { font-size: 18px; line-height: 19px; }
+#goal #goal-label { color: var(--up); }
+#goal b { height: 7px; border: 1px solid var(--ink); background: #e8e3d4; overflow: hidden; }
+#goal-bar { display: block; height: 100%; background: #4fb84a; }
+
+/* En haut à droite : les buffs, posés sur le parc. Gris : pas encore actif. Le trait dessous montre la série de jours en cours. */
+#buffbar { position: fixed; z-index: 1; right: var(--right); top: calc(60px + var(--gap) + env(safe-area-inset-top)); display: grid; grid-template-columns: repeat(var(--buffs, 8), 22px); gap: 3px 4px; min-height: 0; padding: 4px 5px; border: 0; background: rgb(35 48 74 / 0.3); box-shadow: none; }
+#buffbar:hover { background: rgb(35 48 74 / 0.5); }
+#buffbar:active:not(:disabled) { background: rgb(35 48 74 / 0.65); box-shadow: none; }
+#buffbar span { display: grid; justify-items: center; gap: 2px; }
+.buff-icon { display: block; width: 33px; height: 33px; background-size: 100% 100%; image-rendering: pixelated; }
+#buffbar .buff-icon { width: 22px; height: 22px; filter: grayscale(1); opacity: 0.7; }
+#buffbar b { width: 18px; height: 2px; background: rgb(255 255 255 / 0.3); overflow: hidden; }
+#buffbar b i { display: block; height: 100%; background: #fff; }
+#buffbar .active .buff-icon { filter: none; opacity: 1; }
+#buffbar .active b i { background: var(--sun); }
 
 #zoom { position: fixed; left: var(--left); bottom: calc(var(--bottom) + 72px); display: grid; gap: 4px; }
 #zoom button { width: 44px; padding: 0; font-size: 26px; line-height: 1; }
@@ -136,7 +148,7 @@ button:disabled { background: #e2d5b4; box-shadow: inset 2px 2px 0 #efe5c9, inse
 #greet-floats span { position: absolute; white-space: nowrap; font-size: 24px; color: #ffe58a; text-shadow: 2px 0 var(--ink), -2px 0 var(--ink), 0 2px var(--ink), 0 -2px var(--ink), 2px 2px var(--ink), -2px -2px var(--ink), 2px -2px var(--ink), -2px 2px var(--ink); }
 #greet-floats .family { font-size: 32px; color: #ff9cc4; }
 
-#card { position: fixed; z-index: 2; right: var(--right); top: calc(60px + var(--gap) + env(safe-area-inset-top)); width: 280px; max-height: calc(100% - 68px - var(--gap) - env(safe-area-inset-top) - var(--bottom)); overflow-y: auto; scrollbar-width: none; }
+#card { position: fixed; z-index: 2; right: var(--right); top: calc(60px + var(--gap) + 60px + env(safe-area-inset-top)); width: 280px; max-height: calc(100% - 128px - var(--gap) - env(safe-area-inset-top) - var(--bottom)); overflow-y: auto; scrollbar-width: none; }
 #card h2 { position: sticky; top: 0; padding-left: 0; }
 #card h2 #card-name { font-size: 20px; line-height: 18px; max-height: 37px; white-space: normal; }
 #card-picture { margin: 0 -14px 0 -8px; transform: scale(0.72); }
@@ -181,6 +193,8 @@ textarea { width: 100%; padding: 6px; border: 2px solid; border-color: var(--san
 @media (max-height: 480px) {
   #manage { grid-template-columns: 1fr 1fr; width: 372px; }
   #manage li:nth-child(2) { border-top: 0; }
+  /* Pas assez de hauteur pour les deux : la fiche passe devant les buffs. */
+  #card { top: calc(60px + var(--gap) + env(safe-area-inset-top)); max-height: calc(100% - 68px - var(--gap) - env(safe-area-inset-top) - var(--bottom)); }
 }
 @media (max-width: 900px) {
   /* La boutique suit le bouton Gérer, pour laisser la droite à la fiche. */
@@ -192,6 +206,7 @@ textarea { width: 100%; padding: 6px; border: 2px solid; border-color: var(--san
   .cash { width: 118px; } .people { width: 78px; } .price { width: 96px; } .rating { width: 84px; } .day { width: 108px; }
   .pill { padding-right: 6px; }
   #pills, #time { gap: 4px; }
+  #buffbar { --buffs: 4; }
   #play { width: 84px; }
   #speed { width: 48px; }
 }
@@ -203,7 +218,9 @@ textarea { width: 100%; padding: 6px; border: 2px solid; border-color: var(--san
   .day { flex: 1; }
   #hints { top: calc(112px + var(--gap) + env(safe-area-inset-top)); }
   #hints { right: var(--right); }
-  #next { flex: 0 1 238px; padding-right: 6px; }
+  #hints { flex-direction: column; }
+  #buffbar { top: calc(112px + var(--gap) + env(safe-area-inset-top)); }
+  #goal { width: min(238px, 100vw - 132px); }
   #bottom { left: var(--left); }
   #dock { margin-left: 72px; padding: 5px 3px; gap: 1px; }
   #dock button { width: 55px; font-size: 15px; }
@@ -235,8 +252,11 @@ h3 { margin: 0; font-size: 21px; font-weight: 400; color: var(--title); }
 #goals progress { grid-column: 1 / 2; }
 #goals span { grid-column: 2 / 4; text-align: right; min-height: 20px; }
 #goals .done { color: var(--soft); }
-#buffs li { display: grid; grid-template-columns: minmax(0, 1fr) 96px 92px; align-items: center; column-gap: 8px; }
-#buffs .effect { grid-column: 1 / -1; }
+#buffs li { display: grid; grid-template-columns: 33px minmax(0, 1fr) 96px 92px; align-items: center; column-gap: 8px; }
+#buffs i { grid-row: 1 / 3; }
+#buffs small { grid-column: 1 / -1; margin-top: 4px; font-size: 15px; line-height: 1.1; color: #5a5a50; }
+#buffs .effect { grid-column: 2 / -1; }
+#buffs li:not(.active) i { filter: grayscale(0.6); opacity: 0.75; }
 #buffs .progress { text-align: right; }
 #menu-pages #buffs .active strong, #menu-pages #buffs .active .effect { color: var(--up); }
 #achievements { display: grid; gap: 14px; }
@@ -305,7 +325,15 @@ summary { min-height: 44px; padding-top: 10px; cursor: pointer; }
 #gesture-pips i { width: 18px; height: 18px; border: 2px solid var(--ink); background: #e2d5b4; }
 #gesture-pips .won { background: #4fb84a; } #gesture-pips .lost { background: #d8553f; }
 #gesture-stop { height: 60px; font-size: 26px; touch-action: none; }
+@media (max-width: 396px) {
+  #buffbar { --buffs: 3; }
+}
 @media (max-width: 480px) {
+  #buffs li { grid-template-columns: 33px minmax(0, 1fr) 72px; }
+  #buffs .progress { grid-row: 1; grid-column: 3; }
+  #buffs progress { grid-row: 2; grid-column: 3; }
+  #buffs .effect { grid-row: 2; grid-column: 2; }
+  #menu-pages #buffs strong { font-size: 18px; }
   #training { grid-template-columns: minmax(0, 1fr) 118px; }
   #training .stat { grid-template-columns: minmax(0, 1fr) 46px; column-gap: 2px; padding-inline: 5px; }
   #menu-pages .stat strong { font-size: 18px; }

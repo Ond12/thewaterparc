@@ -119,6 +119,7 @@ export const refusals: Record<RefusalReason, string> = {
   alreadyOwned: "Vous avez déjà cet élément : améliorez-le pour agrandir le parc.",
   unknownBuilding: "Cet élément n'est pas dans le parc.",
   maxLevel: "Cet élément est déjà au niveau maximum.",
+  invalidLevel: "Ce niveau n'existe pas.",
   notEnoughCash: "Il n'y a pas assez d'argent.",
   unknownVariable: "Variable inconnue : tapez « variables » pour voir la liste.",
   unknownJob: "Ce métier n'existe pas : tapez « personnel » pour voir la liste.",
@@ -293,13 +294,68 @@ export function describeGoal(id: GoalId): string {
     case "hire":
       return `Embaucher : ${jobs[goal.job].one}`;
     case "attractions":
-      return goal.count === 1 ? "Acheter une attraction" : `Avoir ${goal.count} attractions différentes`;
+      return goal.count === 1 ? "Acheter une attraction" : `Avoir ${goal.count} attractions`;
     case "level":
-      return `Monter une attraction au niveau ${goal.level}`;
+      return `Une attraction au niveau ${goal.level}`;
     case "visitors":
-      return `Accueillir ${goal.count} visiteurs en tout`;
+      return `Avoir ${goal.count} visiteurs en tout`;
     case "rating":
-      return `Finir un jour avec une note de ${decimal(goal.rating)}`;
+      return `Finir un jour noté ${decimal(goal.rating)}`;
+    case "open":
+      return "Ouvrir le parc";
+    case "days":
+      return goal.count === 1 ? "Finir une première journée" : `Finir ${goal.count} journées`;
+    case "speed":
+      return `Passer le temps en ${formatSpeed(goal.speed)}`;
+    case "greet":
+      return `Accueillir ${goal.count} personnes`;
+    case "animation":
+      return "Lancer une animation";
+    case "tips":
+      return "Ramasser un pourboire";
+    case "helps":
+      return "Donner un coup de main";
+    case "training":
+      return "Envoyer un chef en formation";
+    case "buffs":
+      return "Obtenir un premier buff";
+  }
+}
+
+/** Où aller dans le jeu pour remplir un objectif, en une ligne courte. */
+export function hintGoal(id: GoalId): string {
+  const goal = goalOf(id);
+  switch (goal.kind) {
+    case "own":
+      return "Boutique du bas : Services";
+    case "attractions":
+      return "Boutique : Bassins, Glisse, Famille";
+    case "hire":
+      return "Gérer, puis Personnel";
+    case "level":
+      return "Touchez une attraction : Améliorer";
+    case "visitors":
+      return "Laissez le parc ouvert";
+    case "rating":
+      return "Peu d'attente, propre, sans panne";
+    case "open":
+      return "Bouton Ouvrir, en haut à droite";
+    case "days":
+      return "La journée avance en haut";
+    case "speed":
+      return "Bouton x1, à côté de Pause";
+    case "greet":
+      return "Bouton Accueillir, en bas à droite";
+    case "animation":
+      return "Bouton Animer, en bas";
+    case "tips":
+      return "Touchez le billet dans une allée";
+    case "helps":
+      return "Touchez un lieu sale : Nettoyer";
+    case "training":
+      return "Gérer, Personnel : Formations";
+    case "buffs":
+      return "Quelques jours de suite sans faute";
   }
 }
 
@@ -542,7 +598,30 @@ export function describeStrength(effect: BuffEffect, strength: number): string {
 export const describeBuffRule = (id: BuffId): string => `${count(buffOf(id).startDays, "jour")} ${buffRules[id]}`;
 export const describeBuffFault = (id: BuffId): string => buffFaults[id];
 
-export type BuffView = { name: string; effect: string; progress: string; ratio: number; active: boolean; hint: string };
+/** Comment l'obtenir, en une ou deux phrases courtes. */
+export function describeBuffHow(id: BuffId | "modelPark"): string {
+  if (id === "modelPark") return `Gardez ${MODEL_PARK.activeBuffs} autres buffs actifs en même temps.`;
+  const days = `${count(buffOf(id).startDays, "jour")} de suite`;
+  switch (id) {
+    case "oiledMachines":
+      return `Aucune panne pendant ${days}. Embauchez des techniciens.`;
+    case "sparklingPark":
+      return `Aucun lieu sous ${buffSettings.minCleanliness} % de propreté pendant ${days}. Embauchez des agents d'entretien ou touchez Nettoyer.`;
+    case "wordOfMouth":
+      return `Une note du jour de ${decimal(buffSettings.minRating)} ou plus, ${days}. Peu d'attente, un parc propre et sans panne.`;
+    case "guardedSwim":
+      return `Un maître-nageur partout où il en faut, ${days}.`;
+    case "expressQueue":
+      return `Aucune attente trop longue pendant ${days}. Améliorez les lieux où l'on fait la queue.`;
+    case "unitedTeam":
+      return `Au moins un employé et aucun renvoi pendant ${days}.`;
+    case "fullBellies":
+      return `Pas plus de ${buffSettings.maxHungryPercent} % de visiteurs partis affamés, ${days}. Ouvrez un snack et améliorez-le.`;
+  }
+}
+
+/** `gain` : ce que le buff donne, sans la règle. */
+export type BuffView = { name: string; effect: string; gain: string; progress: string; ratio: number; active: boolean; hint: string };
 
 /** Tout ce qu'une ligne de la liste affiche : la série en cours, puis la force du buff une fois actif. */
 export function viewBuff(state: DeepReadonly<GameState>, id: BuffId | "modelPark"): BuffView {
@@ -554,6 +633,7 @@ export function viewBuff(state: DeepReadonly<GameState>, id: BuffId | "modelPark
     return {
       name: buffNames[id],
       effect: active ? text : `${activeBuffs} buffs actifs : ${text}`,
+      gain: text,
       progress: active ? "actif" : `${found} sur ${activeBuffs}`,
       ratio: Math.min(1, found / activeBuffs),
       active,
@@ -567,6 +647,7 @@ export function viewBuff(state: DeepReadonly<GameState>, id: BuffId | "modelPark
   return {
     name: buffNames[id],
     effect: active ? describeStrength(effect, strength) : `${describeBuffRule(id)} : ${describeStrength(effect, start)}`,
+    gain: active ? describeStrength(effect, strength) : `${describeStrength(effect, start)} (max. ${decimal(max)})`,
     progress: active ? (strength === max ? "maximum" : `max. ${decimal(max)}`) : `${Math.min(days, startDays)} sur ${startDays} j`,
     ratio: active ? strength / max : Math.min(1, days / startDays),
     active,

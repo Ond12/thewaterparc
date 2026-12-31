@@ -3,16 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <title>Showroom des bâtiments</title>
-  <meta name="claude:search" content="Showroom des 17 bâtiments d'un jeu de parc aquatique en pixel art isométrique : 13 attractions et 4 services. On choisit un bâtiment, on fait varier son niveau et on voit ses décorations et ses chiffres changer. On peut laisser des commentaires sur un dessin, avec un repère. Une vue compare tous les bâtiments à toutes les étapes d'amélioration.">
+  <meta name="claude:search" content="Showroom des 17 bâtiments d'un jeu de parc aquatique en pixel art isométrique : 13 attractions et 4 services. On choisit un bâtiment, on fait varier son niveau et on voit ses décorations et ses chiffres changer. On peut laisser des commentaires sur un dessin, avec un repère. Une vue compare quatre palettes de couleurs sur le même bâtiment. Une autre compare tous les bâtiments à toutes les étapes d'amélioration.">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <header>
-    <h1>Showroom des bâtiments</h1>
+    <h1>Showroom <span>des bâtiments</span></h1>
+    <select id="palette" aria-label="Couleurs du showroom"></select>
     <nav aria-label="Vues">
       <button id="view-one" aria-pressed="true">Un par un</button>
       <button id="view-all" aria-pressed="false">Tout comparer</button>
+      <button id="view-styles" aria-pressed="false">Palettes</button>
       <button id="view-notes" aria-pressed="false">Commentaires (0)</button>
     </nav>
     <button id="pause" aria-pressed="false">Figer</button>
@@ -62,6 +64,13 @@
 
   <main id="all" hidden>
     <table><thead><tr id="heads"></tr></thead><tbody id="rows"></tbody></table>
+  </main>
+  <main id="styles" hidden>
+    <div id="styles-bar">
+      <select id="styles-model" aria-label="Bâtiment"></select>
+      <select id="styles-stage" aria-label="Étape d'amélioration"></select>
+    </div>
+    <ul id="styles-list"></ul>
   </main>
   <main id="notes" hidden>
     <ul id="all-notes"></ul>

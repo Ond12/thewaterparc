@@ -57,10 +57,13 @@ export function centerOf(model: ModelId, level = 0): [number, number] {
   return [cx, cy - playAreaOf(model, level).height * 10];
 }
 
-/** Coins d'un emplacement au sol, avec sa pelouse. */
+/** Le cadre passe un peu autour de l'emplacement : posé pile au bord, il coupait la bordure et ce qui en dépasse. */
+const FRAME_MARGIN = 0.25;
+/** Coins du cadre d'un emplacement au sol, avec sa pelouse. */
 function cornersOf(model: ModelId): Phaser.Math.Vector2[] {
   const { x, y, w, d } = groundOf(model);
-  return [project(x, y), project(x + w, y), project(x + w, y + d), project(x, y + d)].map(([px, py]) => new Phaser.Math.Vector2(px, py));
+  const [left, back, right, front] = [x - FRAME_MARGIN, y - FRAME_MARGIN, x + w + FRAME_MARGIN, y + d + FRAME_MARGIN];
+  return [project(left, back), project(right, back), project(right, front), project(left, front)].map(([px, py]) => new Phaser.Math.Vector2(px, py));
 }
 
 /** Affiche le parc. Lit l'état du moteur, ne le change jamais. */

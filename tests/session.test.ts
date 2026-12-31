@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { GameEvent } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
+import { startWithoutGoals } from "./helpers.ts";
 import { TICK_MS, TICKS_PER_DAY, type Speed } from "../src/core/state.ts";
 
 /** Une journée à la vitesse normale. */
 const DAY_MS = 5_625;
 
 function openPark() {
-  const session = GameSession.create(42);
+  const session = startWithoutGoals(42);
   const events: GameEvent[] = [];
   session.dispatch({ type: "build", model: "changingRooms" });
   session.on((event) => events.push(event));
@@ -128,7 +129,7 @@ describe("commandes d'administration", () => {
 
 describe("événements", () => {
   it("arrivent quand l'état est à jour, et l'écoute peut s'arrêter", () => {
-    const session = GameSession.create(42);
+    const session = startWithoutGoals(42);
     session.dispatch({ type: "build", model: "changingRooms" });
     const phases: string[] = [];
     const stop = session.on(() => phases.push(session.state.clock.phase));

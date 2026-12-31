@@ -1,25 +1,26 @@
 /**
  * Fabrique toutes les images du jeu et les range dans src/game/assets : `npm run dessins`. Compter une dizaine de minutes.
+ * Les icônes n'en font pas partie : elles sont écrites dans src/game/pixelIcons.ts et buffIcons.ts.
  * Pour voir vite un bâtiment pendant qu'on le dessine : `npm run apercu`.
  * À relancer après chaque changement dans src/game/art, src/game/layout.ts, src/game/fun.ts, src/game/tiers.ts ou src/game/plan.ts.
  */
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { isMainThread, parentPort, Worker } from "node:worker_threads";
-import { deflateSync } from "node:zlib";
-import { Baker, newPicture, SHADOW, type Picture, type Slice } from "../src/game/art/baker.ts";
-import { UI_ICONS } from "../src/game/art/icons.ts";
+import type { Picture } from "../src/game/art/baker.ts";
+import { closest, labOf, near, type Lab } from "../src/game/art/lab.ts";
 import { drawPerson } from "../src/game/art/people.ts";
 import { drawGround } from "../src/game/art/scenery.ts";
 import type { Atlas, BakedPiece } from "../src/game/atlas.ts";
 import { LOOKS, personFrame, POSES } from "../src/game/looks.ts";
+import { centered, flatten } from "./dessins/crop.ts";
+import { pack, pngOf } from "./dessins/sheets.ts";
 import { BUILDINGS, buildingOf, CARD, stills, type Building, type Still } from "./dessins/jobs.ts";
-import { closest, index, labOf, layersOf, near, piecesOf, Store, tighten, usePalette, type Indexed, type Lab } from "./dessins/pixels.ts";
+import { index, layersOf, piecesOf, Store, tighten, usePalette, type Indexed } from "./dessins/pixels.ts";
 
 const OUT = new URL("../src/game/assets/", import.meta.url);
 const SHEET = 2048;
 const COLORS = 254;
-const ICON = 64;
 
 const started = performance.now();
 const log = (text: string) => console.log(`${((performance.now() - started) / 1000).toFixed(1).padStart(6)} s  ${text}`);
@@ -63,51 +64,9 @@ const ground = drawGround();
 const rendered = await pending;
 log("dessins fixes");
 
-/** Rassemble les tranches d'un dessin en une image, sans l'ombre portée au sol, et la recadre. */
-function flatten(slices: readonly Slice[]): Picture {
-  const [left, top] = [Math.min(...slices.map(({ x }) => x)), Math.min(...slices.map(({ y }) => y))];
-  const [right, bottom] = [Math.max(...slices.map(({ x, image }) => x + image.width)), Math.max(...slices.map(({ y, image }) => y + image.height))];
-  const whole = newPicture(right - left, bottom - top);
-  const box = { left: whole.width, right: 0, top: whole.height, bottom: 0 };
-  for (const { x, y, image } of slices) {
-    for (let i = 0; i < image.width * image.height; i++) {
-      if (image.data[i * 4 + 3] !== 255) continue;
-      const [px, py] = [x - left + (i % image.width), y - top + Math.floor(i / image.width)];
-      whole.data.set(image.data.subarray(i * 4, i * 4 + 4), (py * whole.width + px) * 4);
-      Object.assign(box, { left: Math.min(box.left, px), right: Math.max(box.right, px), top: Math.min(box.top, py), bottom: Math.max(box.bottom, py) });
-    }
-  }
-  return crop(whole, box.left, box.top, box.right - box.left + 1, box.bottom - box.top + 1);
-}
-function crop(from: Picture, left: number, top: number, width: number, height: number): Picture {
-  const to = newPicture(width, height);
-  for (let y = Math.max(0, -top); y < height && y + top < from.height; y++) {
-    for (let x = Math.max(0, -left); x < width && x + left < from.width; x++) {
-      const at = ((y + top) * from.width + x + left) * 4;
-      to.data.set(from.data.subarray(at, at + 4), (y * width + x) * 4);
-    }
-  }
-  return to;
-}
-const centered = (image: Picture, width: number, height: number) => crop(image, Math.round((image.width - width) / 2), Math.round((image.height - height) / 2), width, height);
-
 const ui = new Map<string, Picture>();
 for (const { key, slices } of rendered) if (key.startsWith("card-")) ui.set(key.slice(5), centered(flatten(slices), CARD.width, CARD.height));
-for (const [id, draw] of Object.entries(UI_ICONS)) {
-  // Un premier essai donne la taille, un second remplit la case.
-  const at = (scale: number) => {
-    const baker = new Baker(1.4, 1.4, 1.5, scale);
-    draw(baker);
-    return flatten(baker.finish());
-  };
-  const first = at(0.8);
-  const scale = (0.8 * (ICON - 2)) / Math.max(first.width, first.height);
-  const icon = centered(at(scale), ICON, ICON);
-  // Petites et posées sur du blanc, les icônes sont un peu plus claires que le parc.
-  for (let i = 0; i < icon.data.length; i++) if (i % 4 !== 3) icon.data[i] = 255 * (icon.data[i]! / 255) ** 0.78;
-  ui.set(id, icon);
-}
-log("cartes et icônes du menu");
+log("cartes du menu");
 const people = new Map<string, Picture>();
 for (let look = 0; look < LOOKS; look++) for (const pose of POSES) people.set(personFrame(look, pose), drawPerson(look, pose));
 
@@ -186,70 +145,10 @@ const persons = Object.fromEntries([...people].map(([name, image]) => [name, sto
 
 // 4. Rangement dans les planches
 
-function pack(list: readonly Indexed[], size: number): { sheets: Indexed[]; places: number[][] } {
-  const places: number[][] = [];
-  const order = list.map((_, i) => i).sort((a, b) => list[b]!.height - list[a]!.height || list[b]!.width - list[a]!.width);
-  const sheets: { shelves: { y: number; height: number; x: number }[]; bottom: number }[] = [];
-  for (const i of order) {
-    const { width, height } = list[i]!;
-    let place: number[] | null = null;
-    for (const [s, sheet] of sheets.entries()) {
-      const shelf = sheet.shelves.find((item) => item.height >= height && item.x + width <= size);
-      if (shelf) {
-        place = [s, shelf.x, shelf.y];
-        shelf.x += width + 1;
-      } else if (sheet.bottom + height <= size) {
-        place = [s, 0, sheet.bottom];
-        sheet.shelves.push({ y: sheet.bottom, height, x: width + 1 });
-        sheet.bottom += height + 1;
-      }
-      if (place) break;
-    }
-    if (!place) {
-      place = [sheets.length, 0, 0];
-      sheets.push({ shelves: [{ y: 0, height, x: width + 1 }], bottom: height + 1 });
-    }
-    places[i] = [...place, width, height];
-  }
-  const drawn = sheets.map(({ bottom }): Indexed => ({ width: size, height: Math.min(size, bottom), data: new Uint8Array(size * Math.min(size, bottom)) }));
-  list.forEach(({ width, height, data }, i) => {
-    const [s = 0, x = 0, y = 0] = places[i]!;
-    for (let line = 0; line < height; line++) drawn[s]!.data.set(data.subarray(line * width, (line + 1) * width), (y + line) * size + x);
-  });
-  return { sheets: drawn, places };
-}
-
-const TABLE = Int32Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c;
-});
-function chunk(type: string, body: Uint8Array): Buffer {
-  const part = Buffer.concat([Buffer.from(type, "latin1"), body]);
-  let crc = -1;
-  for (const byte of part) crc = TABLE[(crc ^ byte) & 255]! ^ (crc >>> 8);
-  const [size, check] = [Buffer.alloc(4), Buffer.alloc(4)];
-  size.writeUInt32BE(body.length);
-  check.writeUInt32BE(~crc >>> 0);
-  return Buffer.concat([size, part, check]);
-}
-function writePng(name: string, { width, height, data }: Indexed): void {
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width, 0);
-  header.writeUInt32BE(height, 4);
-  header.set([8, 3, 0, 0, 0], 8);
-  const lines = Buffer.alloc((width + 1) * height);
-  for (let y = 0; y < height; y++) lines.set(data.subarray(y * width, (y + 1) * width), y * (width + 1) + 1);
-  const file = Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk("IHDR", header),
-    chunk("PLTE", Uint8Array.from([0, 0, 0, ...SHADOW.slice(0, 3), ...palette.flat()])),
-    chunk("tRNS", Uint8Array.from([0, SHADOW[3]])),
-    chunk("IDAT", deflateSync(lines, { level: 9 })),
-    chunk("IEND", new Uint8Array()),
-  ]);
+function writePng(name: string, image: Indexed): void {
+  const file = pngOf(image, palette);
   writeFileSync(new URL(name, OUT), file);
-  log(`${name} ${width}×${height}, ${Math.round(file.length / 1024)} Ko`);
+  log(`${name} ${image.width}×${image.height}, ${Math.round(file.length / 1024)} Ko`);
 }
 
 mkdirSync(OUT, { recursive: true });

@@ -3,7 +3,7 @@ import "./style.css";
 import { isAttraction, MAX_POINTS, MIN_LEVEL, pointsOf, priceOf, resaleValueOf, statsOf, TRAITS, upgradePriceOf, visitorsOf, type ModelId } from "../core/catalog.ts";
 import type { Command, Result } from "../core/commands.ts";
 import { debuffsOf } from "../core/debuffs.ts";
-import { nextPurchaseOf } from "../core/next.ts";
+import { goalOf, goalProgressOf, pendingGoalsOf } from "../core/goals.ts";
 import { closureOf } from "../core/places.ts";
 import { overallRatingOf } from "../core/reputation.ts";
 import { SaveError } from "../core/save.ts";
@@ -14,8 +14,9 @@ import { MIN_AWAY_MS } from "../core/systems/absence.ts";
 import { helpNeededBy } from "../core/systems/maintenance.ts";
 import { entryPriceOf } from "../core/systems/visitors.ts";
 import { currentWeatherOf } from "../core/weather.ts";
-import { closures, describeEffect, describeEvent, describeNextPurchase, formatEuros, formatMoneyShort, formatSpeed, models, nameDebuff, refusals, saveProblems, serviceRoles, traits, weathers } from "../text/fr.ts";
+import { closures, describeEffect, describeEvent, describeGoal, formatEuros, formatMoneyShort, formatSpeed, hintGoal, models, nameDebuff, refusals, saveProblems, serviceRoles, traits, weathers } from "../text/fr.ts";
 import { project } from "./art/geometry.ts";
+import { prepareBuffBar, renderBuffBar } from "./buffbar.ts";
 import { Calm, type QueueSize } from "./calm.ts";
 import { Viewpoint } from "./camera.ts";
 import { prepareGesture } from "./gesture.ts";
@@ -175,21 +176,20 @@ function render(): void {
   setText("play", running ? "Pause" : clock.phase === "open" ? "Reprendre" : "Ouvrir");
   setText("speed", nameSpeed(speed));
 
-  const next = nextPurchaseOf(state);
-  if (next) {
-    const { name, delay } = describeNextPurchase(next);
-    showPicture(el("next-picture"), next.model);
-    // « Toilettes niveau 4, 120 € » : le prix va sur la première ligne, toujours visible.
-    const cut = name.lastIndexOf(", ");
-    setText("next-label", `Prochain : ${name.slice(cut + 2)}`);
-    setText("next-name", name.slice(0, cut).replace("niveau", "niv."));
-    setText("next-delay", delay);
-    el("next-bar").style.width = `${Math.round(100 * (1 - next.missingCents / next.priceCents))}%`;
+  const goal = pendingGoalsOf(state)[0];
+  if (el("goal").hidden !== !goal) el("goal").hidden = !goal;
+  if (goal) {
+    const { value, target } = goalProgressOf(state, goal);
+    setText("goal-label", `Objectif : +${formatMoneyShort(goalOf(goal).rewardCents)}`);
+    setText("goal-name", describeGoal(goal));
+    setText("goal-hint", hintGoal(goal));
+    el("goal-bar").style.width = `${Math.round(100 * Math.min(1, value / target))}%`;
   }
   if (messageUntil < performance.now()) el("message").classList.add("gone");
   if (selected) renderCard(selected);
   el("animate").classList.toggle("main", canLaunch(state));
   renderShop(state);
+  renderBuffBar(state);
   renderGreeting(state, canOpen());
   renderAlert(state);
   if (isMenuOpen()) renderMenu(state, gameNumber);
@@ -280,10 +280,6 @@ el("play").addEventListener("click", () => setRunning(!running));
 el("zoom-in").addEventListener("click", () => view.zoomBy(1));
 el("zoom-out").addEventListener("click", () => view.zoomBy(-1));
 el("card-close").addEventListener("click", () => select(null));
-el("next").addEventListener("click", () => {
-  const next = nextPurchaseOf(session.state);
-  if (next) select(next.model, true);
-});
 el("help").addEventListener("click", () => {
   const building = session.state.buildings.find(({ model }) => model === selected);
   if (building) report(session.dispatch({ type: "help", building: building.id }), `Coup de main : ${models[building.model]}.`);
@@ -314,13 +310,16 @@ function askRestart(on: boolean): void {
   setText("restart", on ? "Effacer et recommencer" : "Nouvelle partie");
 }
 menu.addEventListener("close", () => askRestart(false));
+prepareBuffBar(() => openMenu("buffs"));
+el("goal").addEventListener("click", () => openMenu("goals"));
 el("animate").addEventListener("click", () => openMenu("show"));
 const act = (command: Command): Result => {
   const result = session.dispatch(command);
   if (result.ok) store();
   return result;
 };
-prepareMenu(act, prepareGesture(() => session.state, act));
+const playGesture = prepareGesture(() => session.state, act);
+prepareMenu(act, playGesture);
 // Sans sauvegarde à chaque clic : elle se fait chaque soir et en quittant le jeu.
 prepareGreeting(() => session.state, () => session.dispatch({ type: "greet" }), (count) => scene.crowd.hurry(count), (result) => report(result, ""));
 function replaceGame(next: GameSession, message: string): void {
@@ -412,5 +411,20 @@ loadPictures().then(
   () => setText("loading", "Les dessins du parc n'ont pas pu s'ouvrir. Rechargez la page."),
 );
 
-// Le code de la console n'entre pas dans la version normale du jeu.
-if (__CHEATS__) import("./cheats.ts").then(({ prepareCheats }) => prepareCheats(() => session, store, () => menu.close()));
+// Le code du panneau n'entre pas dans la version normale du jeu.
+if (__ADMIN__) {
+  import("./panel.ts").then(({ preparePanel }) =>
+    preparePanel({
+      session: () => session,
+      store,
+      replaceGame,
+      playGesture,
+      openTraining: () => openMenu("staff"),
+      closeMenu: () => menu.close(),
+      look: (model) => {
+        select(null);
+        view.goTo(centerOf(model, session.state.buildings.find((item) => item.model === model)?.level), innerWidth > 700 ? [-200, 0] : [0, 200]);
+      },
+    }),
+  );
+}

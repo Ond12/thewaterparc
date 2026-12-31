@@ -3,7 +3,7 @@ import data from "../game/assets/atlas.json";
 import { project } from "../game/art/geometry.ts";
 import type { Atlas, BakedPiece } from "../game/atlas.ts";
 import { GROWTH, LOTS } from "../game/layout.ts";
-import type { Pictures } from "../game/sprites.ts";
+import type { Pictures } from "./recolor.ts";
 import { STAGES } from "./stages.ts";
 
 const atlas = data as unknown as Atlas;
@@ -67,7 +67,7 @@ function clipToTop(context: CanvasRenderingContext2D, model: ModelId): void {
 
 export class Painter {
   readonly #pictures: Pictures;
-  readonly #pieces = new Map<string, BakedPiece[]>();
+  readonly #stages = new Map<string, { pieces: BakedPiece[]; sheets: number[] }>();
   readonly #bases = new Map<ModelId, HTMLCanvasElement>();
   readonly #sheet = document.createElement("canvas");
 
@@ -76,9 +76,11 @@ export class Painter {
   }
 
   /** Le morceau de parc sous l'emplacement, posé sur un socle de terre. */
-  #base(model: ModelId): HTMLCanvasElement {
+  #base(model: ModelId): HTMLCanvasElement | null {
     const known = this.#bases.get(model);
     if (known) return known;
+    const ground = this.#pictures.ground();
+    if (!ground) return null;
     const { x, y } = LOTS[model];
     const { x0, x1, y0, y1 } = standOf(model);
     const { left, top, width, height } = frameOf(model);
@@ -93,30 +95,39 @@ export class Painter {
       for (const point of points) context.lineTo(...point);
       context.fill();
     };
+    const [light, dark] = this.#pictures.earth();
     const under = ([px, py]: readonly [number, number]) => [px, py + EARTH] as const;
-    fill("#a9713f", [e, c, under(c), under(e)]);
-    fill("#7d5030", [c, b, under(b), under(c)]);
+    fill(light, [e, c, under(c), under(e)]);
+    fill(dark, [c, b, under(b), under(c)]);
     clipToTop(context, model);
     const [ox, oy] = project(x, y);
-    context.drawImage(this.#pictures.ground, atlas.ground.x - ox, atlas.ground.y - oy);
+    context.drawImage(ground, atlas.ground.x - ox, atlas.ground.y - oy);
     this.#bases.set(model, canvas);
     return canvas;
   }
 
-  /** Dessine une étape à taille réelle, sur une feuille réutilisée à chaque appel. */
-  paint(model: ModelId, stage: number, time: number): HTMLCanvasElement {
+  /** Dessine une étape à taille réelle, sur une feuille réutilisée à chaque appel. `null` tant que ses images s'ouvrent. */
+  paint(model: ModelId, stage: number, time: number): HTMLCanvasElement | null {
     const key = `${model}-${stage}`;
-    let pieces = this.#pieces.get(key);
-    if (!pieces) this.#pieces.set(key, (pieces = piecesOf(model, stage)));
+    let known = this.#stages.get(key);
+    if (!known) {
+      const pieces = piecesOf(model, stage);
+      known = { pieces, sheets: [...new Set(pieces.flatMap(({ frames }) => frames.map((frame) => atlas.images[frame]![0]!)))] };
+      this.#stages.set(key, known);
+    }
+    const { pieces } = known;
+    const base = this.#base(model);
+    const sheets = new Map(known.sheets.map((sheet) => [sheet, this.#pictures.sheet(sheet)]));
+    if (!base || [...sheets.values()].includes(null)) return null;
     const { left, top, width, height } = frameOf(model);
     // Changer la taille efface aussi la feuille.
     [this.#sheet.width, this.#sheet.height] = [width, height];
     const context = this.#sheet.getContext("2d")!;
-    context.drawImage(this.#base(model), 0, 0);
+    context.drawImage(base, 0, 0);
     const put = (image: number, piece: BakedPiece, alpha: number) => {
       const [sheet = 0, x = 0, y = 0, w = 0, h = 0] = atlas.images[image]!;
       context.globalAlpha = alpha;
-      context.drawImage(this.#pictures.sheets[sheet]!, x, y, w, h, piece.x, piece.y, w, h);
+      context.drawImage(sheets.get(sheet)!, x, y, w, h, piece.x, piece.y, w, h);
     };
     context.save();
     context.translate(-left, -top);

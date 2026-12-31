@@ -8,6 +8,8 @@ import type { PropId } from "./plan.ts";
 
 const atlas = data as unknown as Atlas;
 const sheetUrls = import.meta.glob<string>("./assets/parc-*.png", { eager: true, import: "default", query: "?url" });
+/** Le terrain, puis les planches dans l'ordre de l'atlas. */
+export const PICTURE_URLS = { ground: groundUrl, sheets: Array.from({ length: atlas.sheets }, (_, i) => sheetUrls[`./assets/parc-${i}.png`]!) };
 
 /** Planche et image. */
 type Picture = [texture: string, frame: string];
@@ -137,7 +139,7 @@ async function open(url: string, ready = true): Promise<HTMLImageElement> {
 
 /** À attendre avant de lancer la scène. */
 export async function loadPictures(): Promise<{ ground: HTMLImageElement; sheets: HTMLImageElement[] }> {
-  const [ground, ...sheets] = await Promise.all([open(groundUrl), ...Array.from({ length: atlas.sheets }, (_, i) => open(sheetUrls[`./assets/parc-${i}.png`]!, i < atlas.common))]);
+  const [ground, ...sheets] = await Promise.all([open(PICTURE_URLS.ground), ...PICTURE_URLS.sheets.map((url, i) => open(url, i < atlas.common))]);
   return { ground: ground!, sheets };
 }
 export type Pictures = Awaited<ReturnType<typeof loadPictures>>;

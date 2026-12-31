@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import { GOALS, goalOf, goalProgressOf, pendingGoalsOf } from "../src/core/goals.ts";
 import type { GameEvent } from "../src/core/events.ts";
+import { FAMILY_EVERY } from "../src/core/greeting.ts";
+import { hintGoal } from "../src/text/fr.ts";
 import { withoutUpkeep } from "./helpers.ts";
 import { JOBS } from "../src/core/staff.ts";
 import { GameSession } from "../src/core/session.ts";
@@ -76,6 +78,41 @@ it("tous les objectifs peuvent être atteints", () => {
     session.dispatch({ type: "startDay" });
     session.admin({ type: "finishDay" });
   }
+  // Les premiers gestes : chacun est payé aussitôt.
+  session.dispatch({ type: "setSpeed", speed: 2 });
+  session.dispatch({ type: "launchAnimation", kind: "advertising" });
+  for (let i = 0; i < 10; i++) session.dispatch({ type: "greet" });
+  session.dispatch({ type: "startTraining", stat: "care", kind: "course" });
+  if (!session.state.tips.offered) session.admin({ type: "offerTip" });
+  session.dispatch({ type: "catchTip" });
+  session.dispatch({ type: "startDay" });
+  session.admin({ type: "soil", building: 1 });
+  session.dispatch({ type: "help", building: 1 });
+  session.admin({ type: "addBuffDays", days: 20 });
+  session.dispatch({ type: "setSpeed", speed: 1 });
   expect(pendingGoalsOf(session.state)).toEqual([]);
   expect([...session.state.goals].sort()).toEqual([...GOALS].sort());
+});
+
+it("les premiers gestes ne sont pas donnés d'avance", () => {
+  const { session, reached } = start();
+  for (const model of ["changingRooms", "paddlingPool"] as const) session.dispatch({ type: "build", model });
+  expect(reached).toEqual(["rooms", "firstAttraction"]);
+  session.dispatch({ type: "startDay" });
+  expect(reached.at(-1)).toBe("open");
+  for (let i = 0; i < 9; i++) session.dispatch({ type: "greet" });
+  expect(reached.at(-1)).toBe("open");
+  session.dispatch({ type: "greet" });
+  expect(reached.at(-1)).toBe("greet10");
+  session.admin({ type: "finishDay" });
+  expect(reached).toContain("firstDay");
+  expect(reached.some((id) => ["speed", "animation", "help", "training", "buff"].includes(id))).toBe(false);
+});
+
+it("l'accueil demandé reste sous une famille, et chaque objectif dit où aller", () => {
+  for (const id of GOALS) {
+    const goal = goalOf(id);
+    if (goal.kind === "greet") expect(goal.count).toBeLessThan(FAMILY_EVERY);
+    expect(hintGoal(id).length).toBeLessThanOrEqual(35);
+  }
 });

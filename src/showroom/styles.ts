@@ -8,6 +8,8 @@ export type Style = {
   url: string;
   /** Avant de prendre la couleur la plus proche : clarté du noir et du blanc, vivacité, teinte ajoutée aux couleurs claires. */
   light: readonly [number, number];
+  /** Moins de 1 : les tons moyens s'éclaircissent, les ombres restent foncées. 1 si absent. */
+  middle?: number;
   vivid: number;
   tint: readonly [number, number];
   colors: readonly string[];
@@ -60,13 +62,14 @@ export const STYLES: readonly Style[] = [
   {
     id: "pastel",
     name: "Pastel",
-    text: "Tout est clair et doux, sans noir. Ambiance calme et mignonne.",
+    text: "Des teintes douces et claires, avec des ombres nettes. Ambiance calme et mignonne.",
     palette: "TinyHS-36",
     author: "TinyJustice24",
     url: "https://lospec.com/palette-list/tinyhs-36",
-    light: [0.28, 1],
-    vivid: 0.95,
-    tint: [0.005, 0],
+    light: [0, 1.02],
+    middle: 0.8,
+    vivid: 1.25,
+    tint: [0, 0],
     colors: (
       "dcc3dc b1a6d3 8c7ac2 6e4da8 b56b91 d87e87 f4a5a5 fbcdb1 fee3c7 eef6ff eda92c d17335 b5433b 7d3434 1e1710 362a21 635046 7f6c65 999492 cfb48c " +
       "ffde5c f7e9a1 a5be2f 94d954 b5efa2 6bdca0 5aaa8d 45776d 5c8a82 76a5af 97c2c1 a8d3f5 76aeef 577bc1 3f5592 2d3a7b"

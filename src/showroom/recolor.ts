@@ -8,12 +8,12 @@ const rgbOf = (hex: string): Rgb => [0, 2, 4].map((at) => parseInt(hex.slice(at,
 const weigh = ([l, a, b]: Lab): Lab => [l * 1.26, a, b];
 
 /** Pour un style, la couleur qui remplace chaque couleur du jeu. */
-export function matcherOf({ colors, light: [black, white], vivid, tint }: Style): (rgb: Rgb) => Rgb {
+export function matcherOf({ colors, light: [black, white], middle = 1, vivid, tint }: Style): (rgb: Rgb) => Rgb {
   const choices = colors.map(rgbOf);
   const labs = choices.map((rgb) => weigh(labOf(...rgb)));
   return (rgb) => {
     const [l, a, b] = labOf(...rgb);
-    return choices[closest(labs, weigh([black + l * (white - black), a * vivid + tint[0] * l, b * vivid + tint[1] * l]))]!;
+    return choices[closest(labs, weigh([black + Math.max(0, l) ** middle * (white - black), a * vivid + tint[0] * l, b * vivid + tint[1] * l]))]!;
   };
 }
 

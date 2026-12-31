@@ -6,6 +6,8 @@ import { drawPixels, PIXEL_ICONS, type IconId } from "./pixelIcons.ts";
 
 const { ui } = data as unknown as Atlas;
 
+/** Les vignettes des attractions, pour le showroom. */
+export const CARDS_URL = url;
 const isIcon = (id: IconId | ModelId): id is IconId => id in PIXEL_ICONS;
 
 /** Montre une icône, où chaque pixel dessiné en fait 2 à l'écran, ou la vignette d'une attraction, à la moitié de sa taille réelle. */

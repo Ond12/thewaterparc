@@ -8,6 +8,7 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { isMainThread, parentPort, Worker } from "node:worker_threads";
 import type { Picture } from "../src/game/art/baker.ts";
+import { closest, labOf, near, type Lab } from "../src/game/art/lab.ts";
 import { drawPerson } from "../src/game/art/people.ts";
 import { drawGround } from "../src/game/art/scenery.ts";
 import type { Atlas, BakedPiece } from "../src/game/atlas.ts";
@@ -15,7 +16,7 @@ import { LOOKS, personFrame, POSES } from "../src/game/looks.ts";
 import { centered, flatten } from "./dessins/crop.ts";
 import { pack, pngOf } from "./dessins/sheets.ts";
 import { BUILDINGS, buildingOf, CARD, stills, type Building, type Still } from "./dessins/jobs.ts";
-import { closest, index, labOf, layersOf, near, piecesOf, Store, tighten, usePalette, type Indexed, type Lab } from "./dessins/pixels.ts";
+import { index, layersOf, piecesOf, Store, tighten, usePalette, type Indexed } from "./dessins/pixels.ts";
 
 const OUT = new URL("../src/game/assets/", import.meta.url);
 const SHEET = 2048;

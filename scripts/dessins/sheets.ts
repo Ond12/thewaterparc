@@ -1,7 +1,8 @@
 /** Rangement des images dans des planches, et fichiers PNG. */
 import { deflateSync, inflateSync } from "node:zlib";
 import { SHADOW } from "../../src/game/art/baker.ts";
-import type { Indexed, Lab } from "./pixels.ts";
+import type { Lab } from "../../src/game/art/lab.ts";
+import type { Indexed } from "./pixels.ts";
 
 export function pack(list: readonly Indexed[], size: number): { sheets: Indexed[]; places: number[][] } {
   const places: number[][] = [];

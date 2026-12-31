@@ -1,12 +1,13 @@
 import { isAttraction, maxLevelOf, priceOf, spentOn, statsOf, upgradePriceOf, visitorsOf, type ModelId } from "../core/catalog.ts";
 import { PLACES } from "../game/layout.ts";
-import { picture } from "../game/pictures.ts";
+import { CARDS_URL, picture } from "../game/pictures.ts";
 import { CATEGORIES } from "../game/shop.ts";
-import { loadPictures } from "../game/sprites.ts";
 import { describeEffect, formatEuros, models, serviceRoles } from "../text/fr.ts";
 import { frameOf, Painter } from "./painter.ts";
 import { Comments } from "./comments.ts";
+import { matcherOf, Pictures, recolor } from "./recolor.ts";
 import { FREE, lookOf, nameLevel, shortStage, stageOf, STAGES } from "./stages.ts";
+import { STYLES, type Style } from "./styles.ts";
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", className = ""): HTMLElementTagNameMap[K] {
@@ -22,9 +23,20 @@ const ORDER = Object.values(CATEGORIES).flatMap((category) => [...category.model
 
 let model: ModelId = ORDER[0]!;
 let level = 0;
-type View = "one" | "all" | "notes";
+type View = "one" | "all" | "styles" | "notes";
 let view: View = "one";
-let painter: Painter | null = null;
+
+// Un peintre par palette, créé au premier usage. `null` : les couleurs actuelles du jeu.
+let chosen: Style | null = null;
+const painters = new Map<Style | null, { painter: Painter; pictures: Pictures }>();
+function painterOf(style: Style | null) {
+  let found = painters.get(style);
+  if (!found) {
+    const pictures = new Pictures(style);
+    painters.set(style, (found = { painter: new Painter(pictures), pictures }));
+  }
+  return found;
+}
 
 // 1. Vignettes : une étape d'un bâtiment, réduite à la taille de sa case
 
@@ -45,6 +57,13 @@ function thumbOf(of: ModelId, stage: number): HTMLCanvasElement {
   return canvas;
 }
 
+let loading = true;
+function showLoading(text: string): void {
+  loading = text !== "";
+  el("loading").textContent = text;
+  el("loading").hidden = !loading;
+}
+
 /** Où tombe le dessin dans sa case, en pixels d'écran. */
 function placeIn(canvas: HTMLCanvasElement, of: ModelId, zoom: number | null, [panX, panY]: readonly [number, number] = [0, 0]) {
   const ratio = devicePixelRatio || 1;
@@ -55,15 +74,22 @@ function placeIn(canvas: HTMLCanvasElement, of: ModelId, zoom: number | null, [p
   const y = Math.round((height - frame.height * scale) / 2 + panY * ratio);
   return { width, height, frame, scale, x, y, ratio };
 }
-function drawFitted(canvas: HTMLCanvasElement, of: ModelId, stage: number, time: number, zoom: number | null, pan?: readonly [number, number]): void {
+function drawFitted(canvas: HTMLCanvasElement, of: ModelId, stage: number, time: number, zoom: number | null, pan?: readonly [number, number], style = chosen): void {
   const { width, height, frame, scale, x, y } = placeIn(canvas, of, zoom, pan);
   if (!width || !height) return;
+  const { painter, pictures } = painterOf(style);
+  const drawing = painter.paint(of, stage, time);
+  if (!drawing) {
+    if (pictures.failed) showLoading("Les dessins n'ont pas pu s'ouvrir. Rechargez la page.");
+    return;
+  }
+  if (loading) showLoading("");
   if (canvas.width !== width || canvas.height !== height) [canvas.width, canvas.height] = [width, height];
   const context = canvas.getContext("2d")!;
   context.clearRect(0, 0, width, height);
   context.imageSmoothingEnabled = scale % 1 !== 0;
   context.imageSmoothingQuality = "high";
-  context.drawImage(painter!.paint(of, stage, time), x, y, frame.width * scale, frame.height * scale);
+  context.drawImage(drawing, x, y, frame.width * scale, frame.height * scale);
 }
 
 // 2. Le grand dessin
@@ -232,11 +258,65 @@ for (const id of ORDER) {
   el("rows").append(row);
 }
 
+// 5. Les palettes : le même bâtiment dans chaque style, côte à côte
+
+/** Les couleurs qu'on voit partout dans le parc. */
+const SAMPLES = { eau: "3a9fe0", écume: "a5e4f7", sable: "f0d9a0", herbe: "62b53c", feuillage: "2f7d35", bois: "a9713f", rouge: "e2483d", jaune: "ffc929", violet: "8450c8", ombre: "23304a" };
+const palettePick = el<HTMLSelectElement>("palette");
+const buildingPick = el<HTMLSelectElement>("styles-model");
+const stagePick = el<HTMLSelectElement>("styles-stage");
+buildingPick.append(...ORDER.map((id) => new Option(models[id], id)));
+stagePick.append(...STAGES.map((at) => new Option(nameLevel(at), String(at))));
+const pickStage = () => go(buildingPick.value as ModelId, Number(stagePick.value), "styles");
+buildingPick.addEventListener("change", pickStage);
+stagePick.addEventListener("change", pickStage);
+
+const cards = [null, ...STYLES].map((style) => {
+  const card = make("li");
+  const canvas = make("canvas");
+  canvas.setAttribute("aria-hidden", "true");
+  const samples = make("div", "", "samples");
+  const match = style && matcherOf(style);
+  for (const [name, hex] of Object.entries(SAMPLES)) {
+    const sample = make("i");
+    sample.title = name;
+    const rgb = [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16)) as [number, number, number];
+    sample.style.background = `rgb(${(match ? match(rgb) : rgb).join(" ")})`;
+    samples.append(sample);
+  }
+  const source = make("p", style ? "Palette : " : "Palette propre au jeu, 254 couleurs.", "source");
+  if (style) {
+    const link = make("a", style.palette);
+    Object.assign(link, { href: style.url, target: "_blank", rel: "noopener" });
+    source.append(link, `, ${style.author}, ${style.colors.length} couleurs.`);
+  }
+  const button = make("button", "Voir tout le showroom ainsi");
+  button.addEventListener("click", () => {
+    choose(style);
+    go(model, level);
+  });
+  card.append(canvas, make("h2", style?.name ?? "Actuel"), make("p", style?.text ?? "Les couleurs du jeu aujourd'hui, pour comparer."), samples, source, button);
+  el("styles-list").append(card);
+  palettePick.append(new Option(style?.name ?? "Couleurs actuelles", style?.id ?? ""));
+  return { canvas, style };
+});
+
+/** Change les couleurs de tout le showroom. Rien ne change dans le jeu. */
+function choose(style: Style | null): void {
+  chosen = style;
+  palettePick.value = style?.id ?? "";
+  void Promise.resolve(style ? recolor(CARDS_URL, matcherOf(style)) : CARDS_URL).then((url) => {
+    if (chosen !== style) return;
+    for (const button of shelf.values()) button.querySelector("i")!.style.backgroundImage = `url(${url})`;
+  });
+}
+palettePick.addEventListener("change", () => choose(STYLES.find(({ id }) => id === palettePick.value) ?? null));
+
 const comments = new Comments(() => ({ model, level }), (id, to) => go(id, to));
 
-// 5. Navigation : l'adresse garde le bâtiment et le niveau, par exemple #snackBar-10
+// 6. Navigation : l'adresse garde le bâtiment et le niveau, par exemple #snackBar-10
 
-const hashOf = () => (view === "all" ? "tout" : view === "notes" ? "commentaires" : `${model}-${level === FREE ? "libre" : level}`);
+const hashOf = () => (view === "all" ? "tout" : view === "styles" ? "palettes" : view === "notes" ? "commentaires" : `${model}-${level === FREE ? "libre" : level}`);
 function go(id: ModelId, to: number, next: View = "one"): void {
   const changed = id !== model || stepButtons.length === 0;
   model = id;
@@ -250,7 +330,9 @@ function go(id: ModelId, to: number, next: View = "one"): void {
   }
   show();
   comments.show();
-  for (const name of ["one", "all", "notes"] as const) {
+  buildingPick.value = id;
+  stagePick.value = String(STAGES[stageOf(level)]);
+  for (const name of ["one", "all", "styles", "notes"] as const) {
     el(name).hidden = name !== view;
     el(`view-${name}`).setAttribute("aria-pressed", String(name === view));
   }
@@ -271,6 +353,7 @@ function follow(): void {
   const [id, at = "0"] = hash.split("-");
   const found = PLACES.find((place) => place === id);
   if (hash === "tout") return go(model, level, "all");
+  if (hash === "palettes") return go(model, level, "styles");
   if (hash === "commentaires") return go(model, level, "notes");
   const wanted = at === "libre" ? FREE : Number(at);
   go(found ?? model, found ? (Number.isInteger(wanted) ? wanted : 0) : level);
@@ -278,12 +361,13 @@ function follow(): void {
 addEventListener("hashchange", follow);
 el("view-one").addEventListener("click", () => go(model, level));
 el("view-all").addEventListener("click", () => go(model, level, "all"));
+el("view-styles").addEventListener("click", () => go(model, level, "styles"));
 el("view-notes").addEventListener("click", () => go(model, level, "notes"));
 el("less").addEventListener("click", () => go(model, level - 1));
 el("more").addEventListener("click", () => go(model, level + 1));
 el<HTMLInputElement>("slider").addEventListener("input", (event) => go(model, Number((event.target as HTMLInputElement).value)));
 
-// 6. Animation
+// 7. Animation
 
 let frozen = false;
 let clock = 0;
@@ -303,6 +387,13 @@ function draw(now: number): void {
     const { x, y, frame, ratio } = placeIn(big, model, scale, pan);
     comments.movePins((spot) => [(x + (spot.x - frame.left) * scale) / ratio, (y + (spot.y - frame.top) * scale) / ratio]);
   }
+  if (view === "styles") {
+    for (const { canvas, style } of cards) {
+      const { width, height, frame, ratio } = placeIn(canvas, model, null);
+      const whole = Math.floor(Math.min(width / frame.width, height / frame.height));
+      drawFitted(canvas, model, stageOf(level), clock, ratio < 2 && whole ? whole : null, undefined, style);
+    }
+  }
   const visible = [...thumbs.values()].filter((thumb) => thumb.visible);
   const started = performance.now();
   for (let i = 0; i < visible.length && performance.now() - started < THUMBS_BUDGET_MS; i++) {
@@ -311,11 +402,4 @@ function draw(now: number): void {
   }
 }
 follow();
-loadPictures().then(
-  (pictures) => {
-    painter = new Painter(pictures);
-    el("loading").remove();
-    requestAnimationFrame(draw);
-  },
-  () => (el("loading").textContent = "Les dessins n'ont pas pu s'ouvrir. Rechargez la page."),
-);
+requestAnimationFrame(draw);

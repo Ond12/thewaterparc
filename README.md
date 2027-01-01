@@ -38,6 +38,7 @@ Si PowerShell refuse d'exécuter `npm`, utiliser « Invite de commandes » à la
   - `tiers.ts` : les niveaux où un bâtiment change de dessin (11 paliers, du niveau 1 au niveau 20). `fun.ts` donne la forme de ses pistes et de ses bassins à chaque palier, `art/annexes.ts` ce qu'il gagne sur sa pelouse, `art/levels.ts` ses drapeaux et ses guirlandes. `GROWTH`, dans `layout.ts`, réserve la pelouse où il s'étend.
   - `gesture.ts` : le geste d'adresse au retour d'une formation.
   - `panel.ts` : le panneau admin du jeu. Ses raccourcis gratuits sont dans `src/core/systems/testing.ts`. Absent de `npm run build:jeu`.
+  - `shop.ts` : la boutique. Un ticket montre le prix d'achat ou de la prochaine amélioration, et les soucis du bâtiment (`stateIcons.ts`).
   - `menu.ts` : les onglets du menu. Les succès, les buffs et le bilan partagent leur code avec le panneau admin.
   - `crowd.ts` : les personnages. Leur nombre suit le moteur, mais ils marchent à leur propre allure.
 - `src/showroom` : la page qui montre les dessins des attractions et des services, niveau par niveau. Elle lit les images et les chiffres du jeu, sans partie. Les commentaires (`notes.ts`, `comments.ts`) sont gardés par claude.ai avec la page en ligne : ils ne marchent pas en local.

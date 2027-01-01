@@ -6,6 +6,7 @@ import { LOOKS, personFrame, POSES } from "../src/game/looks.ts";
 import { PIXEL_COLORS, PIXEL_ICONS } from "../src/game/pixelIcons.ts";
 import { sceneryPlan } from "../src/game/plan.ts";
 import { CATEGORIES } from "../src/game/shop.ts";
+import { TROUBLE_ICONS } from "../src/game/stateIcons.ts";
 import { TIER_LEVELS } from "../src/game/tiers.ts";
 
 const sprites = atlas.sprites as Record<string, unknown[]>;
@@ -28,7 +29,7 @@ it("tout ce que le jeu affiche a été dessiné (sinon : npm run dessins)", () =
   expect(PLACES.filter((id) => !ui[id])).toEqual([]);
 });
 
-it.each([["menus", PIXEL_ICONS, 14], ["buffs", BUFF_ICONS, 9]] as const)("les icônes des %s ont la bonne taille et des couleurs connues", (_name, icons, size) => {
+it.each([["menus", PIXEL_ICONS, 14], ["buffs", BUFF_ICONS, 9], ["états", TROUBLE_ICONS, 9]] as const)("les icônes des %s ont la bonne taille et des couleurs connues", (_name, icons, size) => {
   for (const [id, lines] of Object.entries(icons)) {
     expect(lines.map(({ length }) => length), id).toEqual(Array(size).fill(size));
     expect([...lines.join("")].filter((letter) => letter !== "." && !PIXEL_COLORS[letter]), id).toEqual([]);

@@ -6,7 +6,6 @@
   "animation": { "kind": "animation", "rewardCents": 1000 },
   "visitors10": { "kind": "visitors", "count": 10, "rewardCents": 3000 },
   "firstDay": { "kind": "days", "count": 1, "rewardCents": 1000 },
-  "speed": { "kind": "speed", "speed": 2, "rewardCents": 500 },
   "toilets": { "kind": "own", "model": "toilets", "rewardCents": 3000 },
   "attractions2": { "kind": "attractions", "count": 2, "rewardCents": 4500 },
   "lifeguard": { "kind": "hire", "job": "lifeguard", "rewardCents": 1500 },

@@ -12,7 +12,7 @@ import { noStaff, type Staff } from "./staff.ts";
 import { newTraining, type Training } from "./training.ts";
 import { newWeather, type WeatherState } from "./weather.ts";
 
-export const SAVE_VERSION = 29;
+export const SAVE_VERSION = 30;
 /** Durée réelle d'un tour à la vitesse normale : une journée dure 5,6 secondes. */
 export const TICK_MS = 3.125;
 export const TICKS_PER_DAY = balance.ticksPerDay;

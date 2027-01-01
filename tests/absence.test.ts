@@ -14,14 +14,14 @@ function openPark() {
   return session;
 }
 
-it("15 minutes d'absence rapportent le gain d'un jour, sans plafond de durée", () => {
+it("5 minutes d'absence rapportent le gain d'un jour, sans plafond de durée", () => {
   const session = openPark();
   const { gainCents, visitors } = forecastOf(session.state);
   expect(gainCents).toBeGreaterThan(0);
   const before = session.state.finance.cashCents;
-  expect(session.comeBack(15 * MINUTE)).toMatchObject({ days: 1, visitors, gainCents });
+  expect(session.comeBack(5 * MINUTE)).toMatchObject({ days: 1, visitors, gainCents });
   expect(session.state.finance.cashCents - before).toBe(gainCents);
-  expect(session.comeBack(30 * 24 * 60 * MINUTE)).toMatchObject({ days: 2_880, gainCents: 2_880 * gainCents });
+  expect(session.comeBack(30 * 24 * 60 * MINUTE)).toMatchObject({ days: 8_640, gainCents: 8_640 * gainCents });
 });
 
 it("le gain prévu reste proche d'une vraie journée", () => {

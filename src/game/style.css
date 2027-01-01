@@ -72,7 +72,6 @@ button:disabled { background: #e2d5b4; box-shadow: inset 2px 2px 0 #efe5c9, inse
 #clock::-webkit-progress-bar { background: #d8d3c4; }
 #clock::-webkit-progress-value { background: var(--title-light); }
 #clock::-moz-progress-bar { background: var(--title-light); }
-#speed { width: 52px; padding-inline: 0; }
 #play { width: 92px; padding-inline: 4px; }
 
 /* En haut à gauche : l'objectif en cours */
@@ -217,7 +216,6 @@ textarea { width: 100%; padding: 6px; border: 2px solid; border-color: var(--san
   #pills, #time { gap: 4px; }
   #buffbar { --buffs: 4; }
   #play { width: 84px; }
-  #speed { width: 48px; }
 }
 @media (max-width: 700px) {
   #top { flex-direction: column; }

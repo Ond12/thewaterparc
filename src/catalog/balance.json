@@ -10,7 +10,7 @@
   "resalePercent": 50,
   "maxCostPercent": 80,
   "away": {
-    "minutesPerDay": 15,
+    "minutesPerDay": 5,
     "minMinutes": 1
   },
   "levels": [

@@ -15,7 +15,6 @@ export type Goal = { rewardCents: number } & (
   /** Les premiers gestes du jeu, un par mécanique. */
   | { kind: "open" }
   | { kind: "days"; count: number }
-  | { kind: "speed"; speed: number }
   /** Moins de `familyEvery` : on compte sur la série vers la prochaine famille, qui repart alors de zéro. */
   | { kind: "greet"; count: number }
   | { kind: "animation" }
@@ -59,8 +58,6 @@ export function goalProgressOf(state: DeepReadonly<GameState>, id: GoalId): Goal
       return { value: clock.phase !== "preparation" || clock.day > 1 ? 1 : 0, target: 1 };
     case "days":
       return { value: history.length, target: goal.count };
-    case "speed":
-      return { value: clock.speed >= goal.speed ? 1 : 0, target: 1 };
     case "greet":
       return { value: state.greeting.streak, target: goal.count };
     case "animation":

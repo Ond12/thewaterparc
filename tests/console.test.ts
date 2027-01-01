@@ -121,7 +121,7 @@ it("montre les objectifs, le prochain achat, et simule une absence", () => {
   expect(game.run("absence 8")).toContain("rien rapporté");
   expect(game.run("acheter vestiaires")).toContain("Objectif atteint : Acheter : Vestiaires");
   game.run("acheter pataugeoire");
-  expect(game.run("absence 8")).toContain("Pendant votre absence de 8 h, le parc a tourné 32 jours");
+  expect(game.run("absence 8")).toContain("Pendant votre absence de 8 h, le parc a tourné 96 jours");
   for (const wrong of ["absence", "absence -1", "absence demain", "absence 99999"]) expect(game.run(wrong)).toContain("Indiquez une durée");
 });
 

@@ -117,6 +117,11 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
     const { variables } = current;
     current = { ...current, version: 29, season: firstSeason(), variables: isRecord(variables) ? { ...variables, seasons: true } : variables };
   }
+  // Depuis la version 30, le joueur ne choisit plus la vitesse : l'objectif « passer en x2 » disparaît.
+  if (current.version === 29) {
+    const { goals } = current;
+    current = { ...current, version: 30, goals: Array.isArray(goals) ? goals.filter((id) => id !== "speed") : goals };
+  }
   return current;
 }
 

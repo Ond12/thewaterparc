@@ -15,7 +15,7 @@ import { MIN_AWAY_MS } from "../core/systems/absence.ts";
 import { helpNeededBy } from "../core/systems/maintenance.ts";
 import { entryPriceOf } from "../core/systems/visitors.ts";
 import { currentWeatherOf } from "../core/weather.ts";
-import { closures, describeEffect, describeEvent, describeGoal, formatEuros, formatMoneyShort, formatSpeed, hintGoal, models, nameDebuff, refusals, saveProblems, serviceRoles, traits, viewSeason, weathers } from "../text/fr.ts";
+import { closures, describeEffect, describeEvent, describeGoal, formatEuros, formatMoneyShort, hintGoal, models, nameDebuff, refusals, saveProblems, serviceRoles, traits, viewSeason, weathers } from "../text/fr.ts";
 import { project } from "./art/geometry.ts";
 import { prepareBuffBar, renderBuffBar } from "./buffbar.ts";
 import { Calm, type QueueSize } from "./calm.ts";
@@ -32,10 +32,11 @@ import { loadPictures } from "./sprites.ts";
 const STORAGE_KEY = "thewaterparc.jeu";
 const LAST_SEEN_KEY = "thewaterparc.jeu.derniereVisite";
 const MAX_FRAME_MS = 250;
-/** Temps entre deux journées, à la vitesse normale. */
+/** Temps entre deux journées. */
 const NIGHT_MS = 700;
 const MESSAGE_MS = 5_000;
-const PLAY_SPEEDS = [0.125, 1, 2, 4, 8] as const satisfies readonly Speed[];
+/** La seule vitesse du jeu : une journée dure 45 secondes. Les autres restent au panneau admin et à la console. */
+const PLAY_SPEED: Speed = 0.125;
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 function setText(id: string, text: string): void {
@@ -47,7 +48,6 @@ let lastSeen = Date.now();
 let session!: GameSession;
 /** Le joueur fait tourner le parc : les journées s'enchaînent. */
 let running = false;
-let speed: Speed = 1;
 let nightMs = 0;
 let selected: ModelId | null = null;
 let messageUntil = 0;
@@ -70,7 +70,8 @@ function use(next: GameSession): void {
   calm.clear();
   gameNumber += 1;
   const { clock, history } = session.state;
-  speed = clock.speed === 0 ? 1 : clock.speed;
+  // Une partie neuve, ou gardée avec une autre vitesse, prend celle du jeu. Une pause reste une pause.
+  if (clock.speed !== 0) session.dispatch({ type: "setSpeed", speed: PLAY_SPEED });
   running = clock.speed !== 0 && (clock.phase === "open" || history.length > 0);
   session.on((event) => {
     if (["goalReached", "achievementReached", "buffStarted", "buffLost", "closed", "cameBack", "animationReady", "animationStarted", "seasonReady"].includes(event.type)) say(describeEvent(event));
@@ -130,7 +131,6 @@ function report(result: Result, success: string): void {
   else if (success) say(success);
 }
 
-const nameSpeed = (value: Speed) => (value < 1 ? "Lent" : formatSpeed(value));
 const canOpen = () => {
   const { buildings } = session.state;
   return buildings.some(({ model }) => model === "changingRooms") && buildings.some(({ model }) => isAttraction(model));
@@ -140,7 +140,7 @@ function setRunning(on: boolean): void {
   if (on && !canOpen()) return say("Pour ouvrir le parc, il faut des vestiaires et une première attraction.");
   running = on;
   nightMs = Infinity;
-  report(session.dispatch({ type: "setSpeed", speed: on ? speed : 0 }), "");
+  report(session.dispatch({ type: "setSpeed", speed: on ? PLAY_SPEED : 0 }), "");
 }
 
 /** Appelé par la scène à chaque image, avant de dessiner. */
@@ -157,7 +157,7 @@ function advance(elapsedMs: number): void {
   const ms = Math.min(elapsedMs, MAX_FRAME_MS);
   session.advance(ms);
   if (running && session.state.clock.phase !== "open") {
-    nightMs += ms * Math.max(1, speed);
+    nightMs += ms;
     if (nightMs >= NIGHT_MS) {
       nightMs = 0;
       const result = session.dispatch({ type: "startDay" });
@@ -189,7 +189,6 @@ function render(): void {
   showPicture(el("weather-icon"), weather);
   el<HTMLProgressElement>("clock").value = clock.tick / TICKS_PER_DAY;
   setText("play", running ? "Pause" : clock.phase === "open" ? "Reprendre" : "Ouvrir");
-  setText("speed", nameSpeed(speed));
 
   const goal = pendingGoalsOf(state)[0];
   // Une saison prête passe devant les objectifs : c'est l'étape la plus importante du jeu.
@@ -293,10 +292,6 @@ function select(model: ModelId | null, focus = false): void {
 /** La fiche couvre la droite de l'écran, la barre couvre le haut. À la verticale, la fiche est en bas. */
 const cardShift = (): [number, number] => (innerWidth > 700 ? [140, -26] : [0, 130]);
 
-el("speed").addEventListener("click", () => {
-  speed = PLAY_SPEEDS[(PLAY_SPEEDS.indexOf(speed as (typeof PLAY_SPEEDS)[number]) + 1) % PLAY_SPEEDS.length]!;
-  if (running) report(session.dispatch({ type: "setSpeed", speed }), "");
-});
 fillPictures();
 prepareShop((model) => select(model, true));
 el("play").addEventListener("click", () => setRunning(!running));

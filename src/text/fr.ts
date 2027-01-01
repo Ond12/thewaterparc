@@ -309,8 +309,6 @@ export function describeGoal(id: GoalId): string {
       return "Ouvrir le parc";
     case "days":
       return goal.count === 1 ? "Finir une première journée" : `Finir ${goal.count} journées`;
-    case "speed":
-      return `Passer le temps en ${formatSpeed(goal.speed)}`;
     case "greet":
       return `Accueillir ${goal.count} personnes`;
     case "animation":
@@ -346,8 +344,6 @@ export function hintGoal(id: GoalId): string {
       return "Bouton Ouvrir, en haut à droite";
     case "days":
       return "La journée avance en haut";
-    case "speed":
-      return "Bouton x1, à côté de Pause";
     case "greet":
       return "Bouton Accueillir, en bas à droite";
     case "animation":

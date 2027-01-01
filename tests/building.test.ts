@@ -211,7 +211,7 @@ describe("journée", () => {
     expect(cash()).toBe(0);
     session.advance(5000 * TICK_MS);
     expect(cash()).toBe(0);
-    expect(events.at(-1)).toMatchObject({ type: "dayEnded", report: { day: 1, dailyCostCents: 0, fullCostCents: 150 } });
+    expect(events.at(-1)).toMatchObject({ type: "dayEnded", report: { day: 1, dailyCostCents: 0, fullCostCents: 300 } });
   });
 
   it("permet d'acheter pendant la pause", () => {

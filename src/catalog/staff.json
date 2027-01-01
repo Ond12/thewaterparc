@@ -1,8 +1,8 @@
 {
   "jobs": {
-    "lifeguard": { "wagePercent": 200 },
-    "cleaner": { "wagePercent": 150 },
-    "technician": { "wagePercent": 230 }
+    "lifeguard": { "wagePercent": 400 },
+    "cleaner": { "wagePercent": 300 },
+    "technician": { "wagePercent": 460 }
   },
   "maxPerJob": 99,
   "unguardedVisitorsPercent": 70,

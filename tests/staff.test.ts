@@ -51,8 +51,8 @@ describe("salaires", () => {
     expect(wagesOf(session.state)).toBe(0);
     hire(session, "lifeguard");
     hire(session, "cleaner", 2);
-    expect(wagesOf(session.state)).toBe(200 + 2 * 150);
-    expect(wageOf("lifeguard", 250)).toBe(500);
+    expect(wagesOf(session.state)).toBe(400 + 2 * 300);
+    expect(wageOf("lifeguard", 250)).toBe(1_000);
   });
 
   it("restent dus pour une journée commencée, même après un renvoi", () => {
@@ -61,7 +61,7 @@ describe("salaires", () => {
     session.dispatch({ type: "startDay" });
     hire(session, "cleaner");
     for (let i = 0; i < 2; i++) session.dispatch({ type: "fire", job: "cleaner" });
-    expect(wagesOf(session.state)).toBe(300);
+    expect(wagesOf(session.state)).toBe(600);
     session.admin({ type: "finishDay" });
     expect(wagesOf(session.state)).toBe(0);
   });

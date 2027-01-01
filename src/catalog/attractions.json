@@ -1,7 +1,6 @@
 {
   "paddlingPool": {
     "priceCents": 36000,
-    "dailyCostCents": 300,
     "force": 7,
     "points": {
       "crowd": 2,
@@ -18,7 +17,6 @@
   "smallPool": {
     "priceCents": 68000,
     "firstPriceCents": 20400,
-    "dailyCostCents": 450,
     "force": 7,
     "points": {
       "crowd": 2,
@@ -34,7 +32,6 @@
   },
   "jacuzzi": {
     "priceCents": 94000,
-    "dailyCostCents": 350,
     "force": 7,
     "points": {
       "crowd": 2,
@@ -52,7 +49,6 @@
   },
   "largePool": {
     "priceCents": 124000,
-    "dailyCostCents": 540,
     "force": 7.5,
     "points": {
       "crowd": 3,
@@ -68,7 +64,6 @@
   },
   "playStructure": {
     "priceCents": 150000,
-    "dailyCostCents": 580,
     "force": 8,
     "points": {
       "crowd": 3,
@@ -84,7 +79,6 @@
   },
   "sportsPool": {
     "priceCents": 180000,
-    "dailyCostCents": 500,
     "force": 8.5,
     "points": {
       "crowd": 2,
@@ -100,7 +94,6 @@
   },
   "straightSlide": {
     "priceCents": 249000,
-    "dailyCostCents": 720,
     "force": 9,
     "points": {
       "crowd": 4,
@@ -111,12 +104,11 @@
     "useTicks": 50,
     "relief": {},
     "effect": {
-      "dailyCostPercent": 50
+      "wearPercent": 50
     }
   },
   "racingSlide": {
     "priceCents": 333000,
-    "dailyCostCents": 850,
     "force": 9.5,
     "points": {
       "crowd": 4,
@@ -132,7 +124,6 @@
   },
   "lazyRiver": {
     "priceCents": 465000,
-    "dailyCostCents": 700,
     "force": 10,
     "points": {
       "crowd": 1,
@@ -151,7 +142,6 @@
   },
   "tubeSlide": {
     "priceCents": 558000,
-    "dailyCostCents": 1440,
     "force": 10.5,
     "points": {
       "crowd": 3,
@@ -167,7 +157,6 @@
   },
   "freeFall": {
     "priceCents": 666000,
-    "dailyCostCents": 1700,
     "force": 11,
     "points": {
       "crowd": 4,
@@ -183,7 +172,6 @@
   },
   "wavePool": {
     "priceCents": 774000,
-    "dailyCostCents": 2160,
     "force": 11.5,
     "points": {
       "crowd": 4,
@@ -199,7 +187,6 @@
   },
   "waterCoaster": {
     "priceCents": 1167000,
-    "dailyCostCents": 2800,
     "force": 13,
     "points": {
       "crowd": 5,

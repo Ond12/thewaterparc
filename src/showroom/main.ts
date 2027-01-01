@@ -1,4 +1,4 @@
-import { isAttraction, maxLevelOf, priceOf, spentOn, statsOf, upgradePriceOf, visitorsOf, type ModelId } from "../core/catalog.ts";
+import { isAttraction, maxLevelOf, priceOf, spentOn, capacityOf, upgradePriceOf, visitorsOf, type ModelId } from "../core/catalog.ts";
 import { PLACES } from "../game/layout.ts";
 import { CARDS_URL, picture } from "../game/pictures.ts";
 import { CATEGORIES } from "../game/shop.ts";
@@ -193,14 +193,13 @@ function forget(parent: Element): void {
 type Figure = { name: string; value: string; change: string };
 function figuresOf(): Figure[] {
   const at = Math.max(0, level);
-  const { capacity, dailyCostCents } = statsOf(model, at);
-  const before = level > 0 ? statsOf(model, at - 1) : null;
+  const capacity = capacityOf(model, at);
+  const before = level > 0;
   const more = (value: number, show: (value: number) => string) => (value === 0 ? "" : `${value > 0 ? "+" : "−"}${show(Math.abs(value))}`);
   const price = level > 0 ? upgradePriceOf(model, level - 1)! : priceOf(model);
   return [
     ...(isAttraction(model) ? [{ name: "Visiteurs attirés par jour", value: String(visitorsOf(model, at)), change: before ? more(visitorsOf(model, at) - visitorsOf(model, at - 1), String) : "" }] : []),
-    { name: "Places", value: String(capacity), change: before ? more(capacity - before.capacity, String) : "" },
-    { name: "Coût par jour", value: formatEuros(dailyCostCents), change: before ? more(dailyCostCents - before.dailyCostCents, formatEuros) : "" },
+    { name: "Places", value: String(capacity), change: before ? more(capacity - capacityOf(model, at - 1), String) : "" },
     { name: level > 0 ? "Prix de cette amélioration" : "Prix d'achat", value: formatEuros(price), change: "" },
     { name: "Dépensé en tout", value: level === FREE ? "0 €" : formatEuros(spentOn(model, level)), change: "" },
   ];

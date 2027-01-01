@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ATTRACTIONS, effectOf, MAX_POINTS, pointsOf, reliefOf, statsOf, TRAITS, useTicksOf, visitorsOf, type ModelId } from "../src/core/catalog.ts";
+import { ATTRACTIONS, effectOf, MAX_POINTS, pointsOf, reliefOf, capacityOf, TRAITS, useTicksOf, visitorsOf, type ModelId } from "../src/core/catalog.ts";
 import { animationIn } from "../src/core/animations.ts";
 import { GameSession } from "../src/core/session.ts";
 import { TICK_MS, type Activity, type GameState } from "../src/core/state.ts";
@@ -41,7 +41,7 @@ describe("points des attractions", () => {
   });
 
   it("donnent des chiffres opposés à la chute libre et à la rivière lente", () => {
-    const flow = (model: ModelId) => statsOf(model, 1).capacity / useTicksOf(model);
+    const flow = (model: ModelId) => capacityOf(model, 1) / useTicksOf(model);
     expect(visitorsOf("freeFall", 1)).toBeGreaterThan(4 * visitorsOf("lazyRiver", 1));
     expect(flow("lazyRiver")).toBeGreaterThan(4 * flow("freeFall"));
     expect(reliefOf("freeFall").fun).toBeGreaterThan(reliefOf("lazyRiver").fun!);
@@ -115,9 +115,9 @@ describe("effets uniques", () => {
     expect(hungerAfter(false)).toBe(0);
   });
 
-  it("toboggan droit : son coût par jour est réduit de moitié", () => {
-    expect(effectOf("straightSlide").dailyCostPercent).toBe(50);
-    expect(statsOf("straightSlide", 1).dailyCostCents).toBe(360);
+  it("toboggan droit : s'use deux fois moins vite", () => {
+    expect(effectOf("straightSlide").wearPercent).toBe(50);
+    expect(describeEffect("straightSlide")).toBe("S'use 2 fois moins vite");
   });
 
   it("toboggan multipiste : passe plus vite quand il y a du monde, jusqu'à la moitié du temps", () => {

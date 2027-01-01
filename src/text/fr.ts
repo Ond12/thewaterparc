@@ -61,9 +61,8 @@ export function describeEffect(model: ModelId): string {
   const rest = reliefOf(model).rest;
   return [
     effect.needsLifeguard === false && "Pas besoin de maître-nageur",
-    effect.dailyCostPercent !== undefined && `Coût par jour réduit de ${100 - effect.dailyCostPercent} %`,
     effect.wearPercent === 0 && "Jamais en panne",
-    effect.wearPercent && `S'use ${formatFactor(effect.wearPercent / 100)} fois plus vite`,
+    effect.wearPercent && (effect.wearPercent > 100 ? `S'use ${formatFactor(effect.wearPercent / 100)} fois plus vite` : `S'use ${formatFactor(100 / effect.wearPercent)} fois moins vite`),
     effect.dirtPercent !== undefined && `Se salit ${formatFactor(100 / effect.dirtPercent)} fois moins vite`,
     effect.stayPercent !== undefined && `Les visiteurs restent ${effect.stayPercent - 100} % plus longtemps`,
     effect.hunger && "Donne faim, donc plus de ventes au snack",
@@ -84,7 +83,7 @@ export const serviceRoles: Partial<Record<ModelId, string>> = {
   changingRooms: "Chaque visite commence ici. Sans eux, le parc reste fermé.",
   toilets: "Répond au besoin d'hygiène des visiteurs.",
   snackBar: "Nourrit les visiteurs et rapporte un peu.",
-  deckchairs: "Repose les visiteurs, sans coût par jour.",
+  deckchairs: "Repose les visiteurs.",
 };
 
 /** « en panne » ou « trop sale », après le mot « fermé ». */
@@ -226,7 +225,7 @@ export const variables: Record<Variable, { name: string; whenOff: string }> = {
   lifeguards: { name: "Surveillance", whenOff: "Les attractions attirent autant de monde sans maître-nageur." },
   cleanliness: { name: "Propreté", whenOff: "Tout redevient propre et le reste." },
   breakdowns: { name: "Pannes", whenOff: "Tout est réparé, plus rien ne s'use." },
-  effects: { name: "Effets uniques", whenOff: "Chaque attraction perd son effet unique, sauf le coût par jour réduit." },
+  effects: { name: "Effets uniques", whenOff: "Chaque attraction perd son effet unique." },
   weather: { name: "Météo", whenOff: "Il fait toujours soleil." },
   buffs: { name: "Buffs", whenOff: "Aucun buff n'agit, et les séries de jours attendent." },
   training: { name: "Formations", whenOff: "Les stats des équipes n'agissent plus, et les formations attendent." },
@@ -283,7 +282,7 @@ function describeReport(report: DayReport): string {
     `Jour ${report.day} : le parc ferme`,
     `${report.visitors} visiteurs`,
     `recettes ${formatMoney(report.incomeCents)}`,
-    `coûts ${formatMoney(report.dailyCostCents)}${report.dailyCostCents < report.fullCostCents ? ` (réduits, au lieu de ${formatMoney(report.fullCostCents)})` : ""}`,
+    `salaires ${formatMoney(report.dailyCostCents)}${report.dailyCostCents < report.fullCostCents ? ` (réduits, au lieu de ${formatMoney(report.fullCostCents)})` : ""}`,
   ];
   if (report.averageRating !== null) parts.splice(2, 0, `note ${formatRating(report.averageRating)}`);
   if (report.mainComplaint) parts.push(`plainte principale : ${complaints[report.mainComplaint]}`);
@@ -906,7 +905,7 @@ export function describeAbsence({ awayMs, days, visitors, incomeCents, costCents
     `Pendant votre absence de ${formatDuration(awayMs)}, le parc a tourné ${decimal(days)} jour${days >= 2 ? "s" : ""}`,
     count(visitors, "visiteur"),
     `recettes ${formatMoneyShort(incomeCents)}`,
-    `coûts ${formatMoneyShort(costCents)}`,
+    `salaires ${formatMoneyShort(costCents)}`,
     `gain ${formatMoneyShort(gainCents)}`,
   ].join(" · ") + ".";
 }

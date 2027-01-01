@@ -1,4 +1,4 @@
-import { dailyCostsOf } from "./costs.ts";
+import { wagesOf } from "./costs.ts";
 import type { Emit } from "./events.ts";
 import { recordOf } from "./history.ts";
 import type { GameState } from "./state.ts";
@@ -33,7 +33,7 @@ export function runTick(state: GameState, emit: Emit): void {
 
 function endDay(state: GameState, emit: Emit): void {
   sendEveryoneHome(state);
-  const fullCostCents = dailyCostsOf(state);
+  const fullCostCents = wagesOf(state);
   const dailyCostCents = payDailyCosts(state, fullCostCents);
   state.today.dailyCostCents = dailyCostCents;
   state.history.push(recordOf(state.today));

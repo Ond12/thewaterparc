@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ATTRACTIONS, maxLevelOf, priceOf, resaleValueOf, SERVICES, statsOf, upgradePriceOf, type ModelId } from "../src/core/catalog.ts";
+import { ATTRACTIONS, maxLevelOf, priceOf, resaleValueOf, SERVICES, capacityOf, upgradePriceOf, type ModelId } from "../src/core/catalog.ts";
 import type { GameEvent } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
 import { newBuilding, TICK_MS } from "../src/core/state.ts";
@@ -103,32 +103,29 @@ describe("amélioration", () => {
     session.admin({ type: "setCash", cents: 100_000_000 });
     build("toilets");
     for (let i = 0; i < 6; i++) expect(upgrade(1)).toEqual({ ok: true });
-    expect([3, 4, 5, 6].map((level) => statsOf("toilets", level).capacity)).toEqual([6, 8, 9, 10]);
-    expect([2, 3, 4, 5].map((level) => statsOf("lazyRiver", level).capacity)).toEqual([35, 43, 51, 59]);
+    expect([3, 4, 5, 6].map((level) => capacityOf("toilets", level))).toEqual([6, 8, 9, 10]);
+    expect([2, 3, 4, 5].map((level) => capacityOf("lazyRiver", level))).toEqual([35, 43, 51, 59]);
   });
 
   it("garde des montants exacts jusqu'à la limite technique", () => {
     for (const model of [...ATTRACTIONS, ...SERVICES]) {
       expect(upgradePriceOf(model, maxLevelOf(model))).toBeNull();
       for (let level = 0; level <= maxLevelOf(model); level++) {
-        const amounts = [resaleValueOf(model, level), statsOf(model, level).dailyCostCents, upgradePriceOf(model, level) ?? 0];
+        const amounts = [resaleValueOf(model, level), upgradePriceOf(model, level) ?? 0];
         expect(amounts.every(Number.isSafeInteger), `${model} ${level}`).toBe(true);
       }
     }
   });
 
-  it("augmente la capacité et le coût par jour", () => {
-    expect([0, 1, 2, 3].map((level) => statsOf("lazyRiver", level))).toEqual([
-      { capacity: 19, dailyCostCents: 560 },
-      { capacity: 27, dailyCostCents: 700 },
-      { capacity: 35, dailyCostCents: 840 },
-      { capacity: 43, dailyCostCents: 980 },
+  it("augmente la capacité du même pas pour les premiers niveaux", () => {
+    expect([0, 1, 2, 3].map((level) => capacityOf("lazyRiver", level))).toEqual([
+      19, 27, 35, 43,
     ]);
   });
 
   it("augmente la capacité de chaque élément à chaque niveau", () => {
     for (const model of [...ATTRACTIONS, ...SERVICES]) {
-      const capacities = [0, 1, 2, 3].map((level) => statsOf(model, level).capacity);
+      const capacities = [0, 1, 2, 3].map((level) => capacityOf(model, level));
       expect(capacities, model).toEqual([...new Set(capacities)].sort((a, b) => a - b));
     }
   });
@@ -207,13 +204,14 @@ describe("journée", () => {
     const { session, events, build, cash } = start();
     build("changingRooms");
     build("toilets");
+    session.dispatch({ type: "hire", job: "cleaner" });
     session.dispatch({ type: "startDay" });
     session.admin({ type: "setCash", cents: 0 });
     session.advance(1000 * TICK_MS);
     expect(cash()).toBe(0);
     session.advance(5000 * TICK_MS);
     expect(cash()).toBe(0);
-    expect(events.at(-1)).toMatchObject({ type: "dayEnded", report: { day: 1, dailyCostCents: 0, fullCostCents: 232 } });
+    expect(events.at(-1)).toMatchObject({ type: "dayEnded", report: { day: 1, dailyCostCents: 0, fullCostCents: 150 } });
   });
 
   it("permet d'acheter pendant la pause", () => {

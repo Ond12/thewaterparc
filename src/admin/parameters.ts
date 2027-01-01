@@ -9,7 +9,7 @@ import greetingSettings from "../catalog/greeting.json" with { type: "json" };
 import tipSettings from "../catalog/tips.json" with { type: "json" };
 import settings from "../catalog/visitors.json" with { type: "json" };
 import attractions from "../catalog/attractions.json" with { type: "json" };
-import { ATTRACTIONS, MIN_LEVEL, NEEDS, pointsOf, prestigeOf, priceGrowth, TRAITS, priceOf, reliefOf, satisfactionFactorOf, SERVICES, upgradePercentOf, upgradePriceOf, statsOf, TOP_LEVEL, useTicksOf, visitorsOf, type ModelId } from "../core/catalog.ts";
+import { ATTRACTIONS, MIN_LEVEL, NEEDS, pointsOf, prestigeOf, priceGrowth, TRAITS, priceOf, reliefOf, satisfactionFactorOf, SERVICES, upgradePercentOf, upgradePriceOf, capacityOf, TOP_LEVEL, useTicksOf, visitorsOf, type ModelId } from "../core/catalog.ts";
 import { ANIMATIONS, animationOf, runningAnimationOf } from "../core/animations.ts";
 import { forecastOf } from "../core/forecast.ts";
 import { BUFFS, buffOf, MODEL_PARK } from "../core/buffs.ts";
@@ -18,7 +18,7 @@ import { TIER_COUNT, tiersReachedOf } from "../core/achievements.ts";
 import { GOALS, goalOf } from "../core/goals.ts";
 import { reputationFactorOf } from "../core/reputation.ts";
 import { TICK_MS, type DeepReadonly, type GameState } from "../core/state.ts";
-import { buildingCostsOf, currentWageOf, wagesOf } from "../core/costs.ts";
+import { currentWageOf, wagesOf } from "../core/costs.ts";
 import { JOBS } from "../core/staff.ts";
 import { GESTURE_TRIES, jobOf, MAX_STAT_LEVEL, pointsForLevel, STATS, statLevelOf, TRAINING_KINDS, trainingOf } from "../core/training.ts";
 import { cappedCostsOf } from "../core/systems/finance.ts";
@@ -68,7 +68,7 @@ function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
   const bonus = incomeBonusOf(state);
   const income = Math.round(expected * entryPriceCents * (1 + bonus / 100));
   const factor = (1 + bonus / 100).toLocaleString("fr-FR", { maximumFractionDigits: 3 });
-  const fullCosts = buildingCostsOf(state) + wagesOf(state);
+  const fullCosts = wagesOf(state);
   const costs = cappedCostsOf(fullCosts, income);
   const { neutralRating, perStar, days } = settings.reputation;
   const ratingDetail = !state.variables.reputation
@@ -90,8 +90,8 @@ function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
       ["Prix d'entrée", `${formatMoney(balance.entryPriceCents)} × prestige ${formatFactor(prestige)}`, formatMoney(entryPriceCents)],
       ["Bonus de recettes", `succès : ${number(achievementSettings.bonusPercent)} % × ${tiersReachedOf(state)} paliers, plus les buffs et les saisons passées`, `× ${factor}`],
       ["Entrées prévues", `${number(expected)} × ${formatMoney(entryPriceCents)} × ${factor}`, formatMoney(income)],
-      ["Coûts du jour", `installations ${formatMoney(buildingCostsOf(state))} + salaires ${formatMoney(wagesOf(state))}`, `− ${formatMoney(fullCosts)}`],
-      ["Coûts payés", `au plus ${balance.maxCostPercent} % des recettes`, `− ${formatMoney(costs)}`],
+      ["Salaires du jour", "les installations ne coûtent rien par jour", `− ${formatMoney(fullCosts)}`],
+      ["Salaires payés", `au plus ${balance.maxCostPercent} % des recettes`, `− ${formatMoney(costs)}`],
       ["Gain prévu", "par jour, sans compter le snack", formatMoney(income - costs)],
     ],
     "Le nombre réel de visiteurs varie un peu, car chaque arrivée est tirée au hasard.",
@@ -106,12 +106,11 @@ function catalogTable(): HTMLElement {
     }).join(", ") + (satisfactionFactorOf(model) === 1 ? "" : `, satisfaction × ${number(satisfactionFactorOf(model))}`) || "–";
   const section = table(
     `Attractions et services à l'achat, niveau ${MIN_LEVEL}`,
-    ["Élément", "Prix", "Coût par jour", "Places", "Durée", "Effet sur les besoins"],
+    ["Élément", "Prix", "Places", "Durée", "Effet sur les besoins"],
     [...ATTRACTIONS, ...SERVICES].map((model) => [
       models[model],
       formatMoney(priceOf(model)),
-      formatMoney(statsOf(model, MIN_LEVEL).dailyCostCents),
-      String(statsOf(model, MIN_LEVEL).capacity),
+      String(capacityOf(model, MIN_LEVEL)),
       formatWait(useTicksOf(model)),
       describeRelief(model),
     ]),
@@ -165,28 +164,26 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
     pointsTable(),
     table(
       "Améliorations et vente",
-      ["Niveau", "Prix", "Places", "Coût par jour", "Visiteurs"],
-      balance.levels.map(({ pricePercent, capacityPercent, dailyCostPercent, visitorsPercent }, i) => [
+      ["Niveau", "Prix", "Places", "Visiteurs"],
+      balance.levels.map(({ pricePercent, capacityPercent, visitorsPercent }, i) => [
         i === MIN_LEVEL ? `${i} (achat)` : String(i),
         `${pricePercent} %`,
         `${capacityPercent} %`,
-        `${dailyCostPercent} %`,
         `${visitorsPercent} %`,
       ]),
       `100 % = prix de référence de l'élément. Exception : l'achat coûte ${formatMoney(priceOf("changingRooms"))} pour les vestiaires et ${formatMoney(priceOf("smallPool"))} pour le petit bassin, pour un début plus facile. La vente rend ${balance.resalePercent} % de tout ce qui a été dépensé pour l'élément.`,
     ),
     table(
       `Après le niveau ${TOP_LEVEL}, sans limite`,
-      ["Niveau", "Prix", "Coût par jour", "Places", "Visiteurs", "Prestige"],
+      ["Niveau", "Prix", "Places", "Visiteurs", "Prestige"],
       [TOP_LEVEL, TOP_LEVEL + 1, 5, 6, 10, 20, 30].map((level) => [
         String(level),
         `× ${formatFactor(priceGrowth(level))}`,
-        `× ${formatFactor((balance.beyond.dailyCostPercent / 100) ** (level - TOP_LEVEL))}`,
         `${balance.levels[TOP_LEVEL]!.capacityPercent + balance.beyond.capacityPoints * (level - TOP_LEVEL)} %`,
         `${balance.levels[TOP_LEVEL]!.visitorsPercent + balance.beyond.visitorsPoints * (level - TOP_LEVEL)} %`,
         `+${number(prestigeOf("paddlingPool", level))} à +${number(prestigeOf("waterCoaster", level))}`,
       ]),
-      `Prix et coût comparés au niveau ${TOP_LEVEL}. Prix : +${balance.beyond.pricePercent - 100} % par niveau, puis +${balance.beyond.steepPricePercent - 100} % à partir du niveau ${balance.beyond.steepFromLevel}. Coût : +${balance.beyond.dailyCostPercent - 100} % par niveau. Places : +${balance.beyond.capacityPoints} points par niveau. Visiteurs : +${balance.beyond.visitorsPoints} points par niveau. Un service n'attire personne et n'a pas de prestige. Prestige apporté : de la pataugeoire aux montagnes russes aquatiques, selon la colonne Prestige du tableau des points, sans l'effet unique. Le prestige du parc vaut 1 plus la somme de ces apports. Il multiplie le prix d'entrée et celui du snack.`,
+      `Prix comparé au niveau ${TOP_LEVEL}. Prix : +${balance.beyond.pricePercent - 100} % par niveau, puis +${balance.beyond.steepPricePercent - 100} % à partir du niveau ${balance.beyond.steepFromLevel}. Places : +${balance.beyond.capacityPoints} points par niveau. Visiteurs : +${balance.beyond.visitorsPoints} points par niveau. Un service n'attire personne et n'a pas de prestige. Prestige apporté : de la pataugeoire aux montagnes russes aquatiques, selon la colonne Prestige du tableau des points, sans l'effet unique. Le prestige du parc vaut 1 plus la somme de ces apports. Il multiplie le prix d'entrée et celui du snack.`,
     ),
     table(
       "Prix pour atteindre un niveau, services",
@@ -196,7 +193,7 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
         ...SERVICE_LEVELS.map((level) => formatEuros(upgradePriceOf(model, level - 1)!)),
         upgradePercentOf(model) === null ? "tableaux" : `+${upgradePercentOf(model)! - 100} %`,
       ]),
-      "Un service qui a sa propre hausse la suit à chaque niveau, à la place des colonnes Prix des deux tableaux des niveaux. Ses places et son coût par jour, eux, suivent ces tableaux.",
+      "Un service qui a sa propre hausse la suit à chaque niveau, à la place des colonnes Prix des deux tableaux des niveaux. Ses places, elles, suivent ces tableaux.",
     ),
     table(
       "Visiteurs attirés par jour",
@@ -265,7 +262,7 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
         `${formatFactor(staffing.jobs[job].wagePercent / 100)} × l'entrée`,
         formatMoney(currentWageOf(state, job)),
       ]),
-      `${JOBS.map((job) => `${jobs[job].one} : ${jobs[job].role}.`).join(" ")} Sans maître-nageur, une attraction attire ${100 - staffing.unguardedVisitorsPercent} % de visiteurs en moins. Embaucher ne coûte rien, mais une journée commencée est due. Les salaires comptent dans les coûts du jour, donc dans leur limite. Au plus ${staffing.maxPerJob} employés par métier.`,
+      `${JOBS.map((job) => `${jobs[job].one} : ${jobs[job].role}.`).join(" ")} Sans maître-nageur, une attraction attire ${100 - staffing.unguardedVisitorsPercent} % de visiteurs en moins. Embaucher ne coûte rien, mais une journée commencée est due. Les salaires ne prennent jamais plus de ${balance.maxCostPercent} % des recettes du jour. Au plus ${staffing.maxPerJob} employés par métier.`,
     ),
     table(
       "Formations",
@@ -395,14 +392,14 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
         ["Durée maximum", "aucune"],
         ["Gain par jour", formatMoney(forecastOf(state).gainCents)],
       ],
-      "Entrées attendues, fermetures et snack comme le dernier jour terminé, moins les coûts payés. Le numéro du jour, l'historique et les objectifs ne bougent pas. Compte aussi quand l'onglet est caché ou l'ordinateur en veille.",
+      "Entrées attendues, fermetures et snack comme le dernier jour terminé, moins les salaires payés. Le numéro du jour, l'historique et les objectifs ne bougent pas. Compte aussi quand l'onglet est caché ou l'ordinateur en veille.",
     ),
     table(
       "Départ et journée",
       [],
       [
         ["Trésorerie de départ", formatMoney(balance.startCashCents)],
-        ["Coûts payés au maximum", `${balance.maxCostPercent} % des recettes du jour`],
+        ["Salaires payés au maximum", `${balance.maxCostPercent} % des recettes du jour`],
         ["Prix d'entrée de départ", formatMoney(balance.entryPriceCents)],
         ["Prix du snack", `${balance.snackPricePercent} % de l'entrée, soit ${formatMoney(snackPriceOf(state))}`],
         ["Horaires du parc", `${formatClock(0)} à ${formatClock(balance.ticksPerDay)}`],

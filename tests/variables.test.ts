@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NEEDS, statsOf, type ModelId } from "../src/core/catalog.ts";
+import { NEEDS, capacityOf, type ModelId } from "../src/core/catalog.ts";
 import { GameSession } from "../src/core/session.ts";
 import { TICK_MS, VARIABLES, type Variable } from "../src/core/state.ts";
 import { occupancyOf } from "../src/core/stats.ts";
@@ -88,7 +88,7 @@ it("files coupées : personne n'attend, et la capacité s'applique de nouveau un
 
   const crowded = openPark("queues");
   const using = () => occupancyOf(crowded.state).get(TOILETS)?.using ?? 0;
-  const { capacity } = statsOf("toilets", 0);
+  const capacity = capacityOf("toilets", 0);
   while (using() <= capacity && crowded.state.clock.phase === "open") crowded.advance(TICK_MS);
   expect(using()).toBeGreaterThan(capacity);
   set(crowded, "queues", true);

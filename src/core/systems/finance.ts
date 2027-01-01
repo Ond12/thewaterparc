@@ -44,7 +44,7 @@ export function earn(state: GameState, cents: number): void {
   state.finance.cashCents += cents;
 }
 
-/** Les coûts ne prennent jamais plus qu'une part des recettes : une journée ne peut pas faire perdre d'argent. */
+/** Les salaires ne prennent jamais plus qu'une part des recettes : une journée ne peut pas faire perdre d'argent. */
 export const cappedCostsOf = (costCents: number, incomeCents: number): number =>
   Math.min(costCents, Math.floor((incomeCents * balance.maxCostPercent) / 100));
 

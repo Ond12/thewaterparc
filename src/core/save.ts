@@ -1,7 +1,7 @@
 import { achievementOf, isAchievementId, newRecords, recordsFrom } from "./achievements.ts";
 import { isAnimationId } from "./animations.ts";
 import { BUFFS, newBuffs } from "./buffs.ts";
-import { isAttraction, isModelId, maxLevelOf, MIN_LEVEL, NEEDS, spentOn, statsOf, type ModelId } from "./catalog.ts";
+import { isAttraction, isModelId, maxLevelOf, MIN_LEVEL, NEEDS, spentOn, capacityOf, type ModelId } from "./catalog.ts";
 import { isGoalId } from "./goals.ts";
 import { FAMILY_EVERY, MAX_WAITING, NEXT_WAITING_TICKS } from "./greeting.ts";
 import { recordOf } from "./history.ts";
@@ -164,9 +164,9 @@ function withoutDoubles(data: Record<string, unknown>): Record<string, unknown> 
       for (const { level } of all.filter((building) => building !== best)) refundCents += spentOn(model, level);
       continue;
     }
-    const seats = all.reduce((sum, { level }) => sum + statsOf(model, level).capacity, 0);
+    const seats = all.reduce((sum, { level }) => sum + capacityOf(model, level), 0);
     let { level } = best;
-    while (level < maxLevelOf(model) && statsOf(model, level).capacity < seats) level += 1;
+    while (level < maxLevelOf(model) && capacityOf(model, level) < seats) level += 1;
     kept.set(model, { ...best, level });
   }
   const list = [...kept.values()].sort((a, b) => a.id - b.id);

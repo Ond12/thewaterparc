@@ -152,7 +152,7 @@ export type DayStats = {
   bonusCents: number;
   /** Fraction de centime de bonus pas encore versée, en dix-millièmes. */
   bonusRest: number;
-  /** Coûts payés à la fermeture, ou null tant qu'ils ne le sont pas. */
+  /** Salaires payés à la fermeture, ou null tant qu'ils ne le sont pas. */
   dailyCostCents: number | null;
   /** Plainte principale de chaque visiteur parti mécontent de quelque chose. */
   complaints: Record<Complaint, number>;

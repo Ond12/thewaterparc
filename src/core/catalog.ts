@@ -5,14 +5,13 @@ import services from "../catalog/services.json" with { type: "json" };
 export const NEEDS = ["fun", "hunger", "rest", "hygiene"] as const;
 export type Need = (typeof NEEDS)[number];
 
-/** Prix, coût et capacité sont ceux de référence : `balance.json` en donne une part à chaque niveau. */
+/** Prix et capacité sont ceux de référence : `balance.json` en donne une part à chaque niveau. */
 type Model = {
   priceCents: number;
   /** Prix d'achat fixé à part, pour ne pas freiner le début. Sinon, la part habituelle de `priceCents`. */
   firstPriceCents?: number;
   /** Prix de chaque amélioration comparé à la précédente, dès la deuxième. Sinon, le tableau des niveaux puis `beyond`. */
   upgradePercent?: number;
-  dailyCostCents: number;
   capacity: number;
   /** Durée d'une utilisation, en tours. */
   useTicks: number;
@@ -30,7 +29,6 @@ export const MAX_POINTS = 5;
 /** Ce qu'une attraction a d'unique. Les pourcentages valent 100 quand l'effet ne change rien. */
 export type Effects = {
   needsLifeguard: boolean;
-  dailyCostPercent: number;
   wearPercent: number;
   dirtPercent: number;
   /** Durée de la visite de ceux qui arrivent quand elle est ouverte. */
@@ -55,7 +53,6 @@ export type Effects = {
 
 export const NO_EFFECT: Effects = {
   needsLifeguard: true,
-  dailyCostPercent: 100,
   wearPercent: 100,
   dirtPercent: 100,
   stayPercent: 100,
@@ -72,7 +69,6 @@ export const NO_EFFECT: Effects = {
 type Attraction = {
   priceCents: number;
   firstPriceCents?: number;
-  dailyCostCents: number;
   /** Ce que vaut un point : une attraction plus chère est plus forte, mais garde ses points faibles. */
   force: number;
   points: Record<Trait, number>;
@@ -91,13 +87,12 @@ const details: Record<string, Attraction> = attractions;
 const TICKS_PER_HOUR = balance.ticksPerMinute * 60;
 
 /** Traduit les points d'une attraction en chiffres. */
-function modelFrom({ priceCents, firstPriceCents, dailyCostCents, force, points, useTicks, relief, effect }: Attraction): Model {
+function modelFrom({ priceCents, firstPriceCents, force, points, useTicks, relief }: Attraction): Model {
   const { visitsPerHourPerSeats, baseFun, funPerJoy, baseSatisfaction, satisfactionPerJoy, averageForce } = balance.points;
   const joy = (points.joy * force) / averageForce;
   return {
     priceCents,
     firstPriceCents,
-    dailyCostCents: percent(dailyCostCents, effect.dailyCostPercent ?? 100),
     capacity: Math.round((points.seats * force * visitsPerHourPerSeats * useTicks) / TICKS_PER_HOUR),
     useTicks,
     relief: { fun: Math.round(baseFun + funPerJoy * joy), ...relief },
@@ -152,12 +147,11 @@ export const effectOf = (model: ModelId): Partial<Effects> => details[model]?.ef
 function rates(level: number) {
   const found = balance.levels[Math.min(level, TOP_LEVEL)];
   if (!found) throw new RangeError(`Niveau inconnu : ${level}`);
-  const { dailyCostPercent, capacityPoints, visitorsPoints } = balance.beyond;
+  const { capacityPoints, visitorsPoints } = balance.beyond;
   const extraLevels = Math.max(0, level - TOP_LEVEL);
   return {
     ...found,
     pricePercent: found.pricePercent * priceGrowth(level),
-    dailyCostPercent: found.dailyCostPercent * growth(dailyCostPercent, level),
     capacityPercent: found.capacityPercent + capacityPoints * extraLevels,
     visitorsPercent: found.visitorsPercent + visitorsPoints * extraLevels,
   };
@@ -196,14 +190,8 @@ export function satisfactionFactorOf(model: ModelId, joyPercent = 100): number {
 }
 export const reliefOf = (model: ModelId): Partial<Record<Need, number>> => models[model].relief;
 
-/** Capacité et coût par jour d'un élément à un niveau donné. */
-export function statsOf(model: ModelId, level: number): { capacity: number; dailyCostCents: number } {
-  const { capacityPercent, dailyCostPercent } = rates(level);
-  return {
-    capacity: percent(models[model].capacity, capacityPercent),
-    dailyCostCents: amount(models[model].dailyCostCents, dailyCostPercent, level),
-  };
-}
+/** Places d'un élément à un niveau donné. */
+export const capacityOf = (model: ModelId, level: number): number => percent(models[model].capacity, rates(level).capacityPercent);
 
 /** Visiteurs attirés par jour, arrondis, avant l'effet de la note. Un service n'attire personne. */
 export function visitorsOf(model: ModelId, level: number): number {

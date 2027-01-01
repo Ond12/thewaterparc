@@ -1,7 +1,7 @@
 import { incomeBonusOf } from "./income.ts";
 import { TICKS_PER_DAY, type DayStats, type DeepReadonly, type GameState } from "./state.ts";
 import { onOrdinaryDay } from "./animations.ts";
-import { dailyCostsOf } from "./costs.ts";
+import { wagesOf } from "./costs.ts";
 import { cappedCostsOf } from "./systems/finance.ts";
 import { attendanceOf } from "./systems/visitors.ts";
 
@@ -28,6 +28,6 @@ export function forecastOf(state: DeepReadonly<GameState>): Forecast {
   const visitors = canOpen ? Math.round(expected * openShareOf(state, lastDay)) : 0;
   const snackPerVisitor = hasSnackBar && lastDay && lastDay.arrivals > 0 ? lastDay.snackIncomeCents / lastDay.arrivals : 0;
   const incomeCents = Math.round(visitors * (entryPriceCents + snackPerVisitor) * (1 + incomeBonusOf(state) / 100));
-  const costCents = cappedCostsOf(dailyCostsOf(state), incomeCents);
+  const costCents = cappedCostsOf(wagesOf(state), incomeCents);
   return { visitors, incomeCents, costCents, gainCents: incomeCents - costCents };
 }

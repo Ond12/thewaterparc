@@ -17,9 +17,9 @@ export type DayReport = {
   averageRating: number | null;
   mainComplaint: Complaint | null;
   incomeCents: number;
-  /** Coûts payés. */
+  /** Salaires payés. */
   dailyCostCents: number;
-  /** Coûts prévus, avant leur limite. */
+  /** Salaires prévus, avant leur limite. */
   fullCostCents: number;
 };
 

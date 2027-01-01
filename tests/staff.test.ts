@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ModelId } from "../src/core/catalog.ts";
-import { dailyCostsOf, wagesOf } from "../src/core/costs.ts";
+import { wagesOf } from "../src/core/costs.ts";
 import { MAX_PER_JOB, noStaff, wageOf, type Job } from "../src/core/staff.ts";
 import { busyPercentOf, staffAdviceOf } from "../src/core/staffing.ts";
 import type { GameSession } from "../src/core/session.ts";
@@ -46,13 +46,12 @@ describe("embauche et renvoi", () => {
 });
 
 describe("salaires", () => {
-  it("s'ajoutent aux coûts du jour et suivent le prix d'entrée", () => {
+  it("sont le seul coût du jour et suivent le prix d'entrée", () => {
     const session = park("paddlingPool");
-    const before = dailyCostsOf(session.state);
+    expect(wagesOf(session.state)).toBe(0);
     hire(session, "lifeguard");
     hire(session, "cleaner", 2);
     expect(wagesOf(session.state)).toBe(200 + 2 * 150);
-    expect(dailyCostsOf(session.state)).toBe(before + 500);
     expect(wageOf("lifeguard", 250)).toBe(500);
   });
 

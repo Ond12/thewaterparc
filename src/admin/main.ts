@@ -7,7 +7,7 @@ import {
   priceOf,
   resaleValueOf,
   SERVICES,
-  statsOf,
+  capacityOf,
   TOP_LEVEL,
   upgradePriceOf,
   pointsOf,
@@ -16,7 +16,7 @@ import {
   type Trait,
   type ModelId,
 } from "../core/catalog.ts";
-import { currentWageOf, dailyCostsOf, wagesOf } from "../core/costs.ts";
+import { currentWageOf, wagesOf } from "../core/costs.ts";
 import { debuffsOf, type Debuff } from "../core/debuffs.ts";
 import { closureOf, latestReportOf, reportOf, worstPlaceOf } from "../core/places.ts";
 import { busyPercentOf, staffAdviceOf } from "../core/staffing.ts";
@@ -194,7 +194,7 @@ function render(): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]")) {
     button.setAttribute("aria-pressed", String(Number(button.dataset.speed) === clock.speed));
   }
-  setText("daily-cost", formatMoney(dailyCostsOf(session.state)));
+  setText("daily-cost", formatMoney(wagesOf(session.state)));
   setText("present", String(session.state.visitors.length));
   renderNext();
   renderGoals();
@@ -282,13 +282,9 @@ const entryPriceAfter = (id: number) =>
     ),
   });
 
-/** Les centimes ne comptent plus dès 100 €. */
-const formatDaily = (cents: number) => `${cents < 10_000 ? formatMoney(cents) : formatEuros(cents)}/j`;
-
 const describeStats = (model: ModelId, level: number) => {
-  const dailyCost = statsOf(model, level).dailyCostCents;
   const attracted = isAttraction(model) ? `attire ${themedVisitorsOf(session.state, model, level)} · ` : "";
-  return `${attracted}${statsOf(model, level).capacity} places · ${formatDaily(dailyCost)}`;
+  return `${attracted}${capacityOf(model, level)} places`;
 };
 
 function button(key: string, text: string, purpose: string, onClick: () => void): HTMLButtonElement {
@@ -525,8 +521,7 @@ function renderPark(): void {
         ),
       );
     }
-    const cost = formatDaily(statsOf(model, level).dailyCostCents);
-    const row = itemRow(title, isAttraction(model) ? `attire ${themedVisitorsOf(session.state, model, level)} · ${cost}` : `${cost} · ${details}`, buttons);
+    const row = itemRow(title, isAttraction(model) ? `attire ${themedVisitorsOf(session.state, model, level)}` : details, buttons);
     if (isAttraction(model)) {
       // Trop long pour tenir à côté des boutons.
       const next = document.createElement("span");
@@ -701,7 +696,7 @@ function renderOccupancy(): void {
   const occupancy = occupancyOf(session.state);
   for (const { id, model, level } of session.state.buildings) {
     const { using, queue } = occupancy.get(id) ?? { using: 0, queue: [] };
-    setText(`occupancy-${id}`, `${using}/${statsOf(model, level).capacity} places · ${queue.length} en file`);
+    setText(`occupancy-${id}`, `${using}/${capacityOf(model, level)} places · ${queue.length} en file`);
   }
 }
 
@@ -731,7 +726,7 @@ function prepareVisitors(): void {
         value.append(" ", trend);
       }
       if (i === RATING) box.title = "Moyenne de tous les visiteurs depuis l'ouverture du parc. La note de chaque jour est dans l'historique.";
-      if (i === RESULT) box.title = `Recettes moins coûts du jour, à la fin de la journée. Jamais négatif : les coûts ne prennent pas plus de ${balance.maxCostPercent} % des recettes. Les achats et les ventes ne comptent pas.`;
+      if (i === RESULT) box.title = `Recettes moins salaires du jour, à la fin de la journée. Jamais négatif : les salaires ne prennent pas plus de ${balance.maxCostPercent} % des recettes. Les achats et les ventes ne comptent pas.`;
       box.append(name, value);
       return box;
     }),

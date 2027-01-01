@@ -6,7 +6,7 @@ import {
   priceOf,
   resaleValueOf,
   SERVICES,
-  statsOf,
+  capacityOf,
   upgradePriceOf,
   pointsOf,
   TRAITS,
@@ -343,9 +343,8 @@ export class TestConsole {
   }
 
   #stats(model: ModelId, level: number): string {
-    const dailyCost = statsOf(model, level).dailyCostCents;
     const attracted = isAttraction(model) ? ` · attire ${themedVisitorsOf(this.#session.state, model, level)} visiteurs` : "";
-    return `${statsOf(model, level).capacity} places · ${formatMoney(dailyCost)} par jour${attracted}`;
+    return `${capacityOf(model, level)} places${attracted}`;
   }
 
   #park(): string {

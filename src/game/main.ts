@@ -1,6 +1,6 @@
 import * as Phaser from "phaser";
 import "./style.css";
-import { isAttraction, MAX_POINTS, MIN_LEVEL, pointsOf, priceOf, resaleValueOf, statsOf, TRAITS, upgradePriceOf, type ModelId } from "../core/catalog.ts";
+import { isAttraction, MAX_POINTS, MIN_LEVEL, pointsOf, priceOf, resaleValueOf, capacityOf, TRAITS, upgradePriceOf, type ModelId } from "../core/catalog.ts";
 import type { Command, Result } from "../core/commands.ts";
 import { debuffsOf } from "../core/debuffs.ts";
 import { goalOf, goalProgressOf, pendingGoalsOf } from "../core/goals.ts";
@@ -236,11 +236,10 @@ function renderCard(model: ModelId): void {
   setText("col-then", building ? (price === null ? "" : `Niv. ${level + 1}`) : "À l'achat");
   const fill = (column: "now" | "then", at: number | null) => {
     setText(`${column}-crowd`, at === null || !isAttraction(model) ? "–" : String(themedVisitorsOf(state, model, at)));
-    setText(`${column}-seats`, at === null ? "–" : String(statsOf(model, at).capacity));
-    setText(`${column}-cost`, at === null ? "–" : formatEuros(statsOf(model, at).dailyCostCents));
+    setText(`${column}-seats`, at === null ? "–" : String(capacityOf(model, at)));
   };
   fill("now", building ? level : null);
-  if (building) setText("now-seats", `${crowd!.using}/${statsOf(model, level).capacity}`);
+  if (building) setText("now-seats", `${crowd!.using}/${capacityOf(model, level)}`);
   fill("then", building ? (price === null ? null : level + 1) : MIN_LEVEL);
 
   const buy = el<HTMLButtonElement>("buy");

@@ -475,6 +475,6 @@ export function preparePanel(game: Game): void {
   const open = make("button", "", "Admin");
   open.id = "admin-open";
   open.addEventListener("click", () => show(box.hidden !== false));
-  document.getElementById("zoom")!.prepend(open);
+  document.getElementById("side")!.prepend(open);
   press(open, false);
 }

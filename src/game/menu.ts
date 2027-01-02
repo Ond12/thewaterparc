@@ -88,6 +88,10 @@ export function prepareMenu(act: (command: Command) => Result, playGesture: () =
     row.append(button);
     el("manage").append(row);
   }
+  el("staff-open").addEventListener("click", () => {
+    showList(false);
+    openMenu("staff");
+  });
   el("manage-open").addEventListener("click", () => showList(el("manage").hidden !== false));
   document.addEventListener("pointerdown", ({ target }) => {
     if (!el("manage-corner").contains(target as Node)) showList(false);
@@ -160,7 +164,7 @@ export function prepareMenu(act: (command: Command) => Result, playGesture: () =
 /** Un chef de retour attend son geste d'adresse : le chemin jusqu'à lui est en jaune. */
 export function renderAlert(state: ReadState): void {
   const waiting = state.training.returned !== null && state.variables.training;
-  for (const id of ["manage-open", "manage-staff", "tab-staff"]) el(id).classList.toggle("main", waiting);
+  for (const id of ["staff-open", "manage-open", "manage-staff", "tab-staff"]) el(id).classList.toggle("main", waiting);
 }
 
 /** Appelé à chaque image quand le menu est ouvert. `game` change à chaque nouvelle partie. */

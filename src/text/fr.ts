@@ -832,7 +832,7 @@ export const findTheme = (name: string): ThemeId | null => THEMES.find((id) => p
 export const seasonLost = "Repart de zéro : l'argent, les attractions, les services, le personnel, les buffs et la note.";
 export const seasonKept = "Reste : les succès, les formations, les objectifs déjà atteints et leur récompense, donnée dès l'ouverture.";
 
-export type SeasonView = { current: string; progress: string; gain: string; ratio: number };
+export type SeasonView = { name: string; price: string; current: string; progress: string; gain: string; ratio: number };
 
 /** Où en est la saison, et ce que rapporterait la suivante. */
 export function viewSeason(state: DeepReadonly<GameState>): SeasonView {
@@ -841,6 +841,8 @@ export function viewSeason(state: DeepReadonly<GameState>): SeasonView {
   const next = nextSeasonBonusOf(state);
   return {
     current: `Saison ${number}${theme ? `, ${themeNames[theme]}` : ""} : ${number === 1 ? "pas encore de bonus" : `+${seasonBonusOf(state)} % de recettes`}`,
+    name: `Saison ${number}`,
+    price: `${formatMoney(best)} sur ${formatMoneyShort(target)}`,
     progress: canStartSeason(state) ? `Record de la saison : ${formatMoney(best)} l'entrée` : `Entrée : ${formatMoney(best)} sur ${formatMoney(target)}`,
     gain: canStartSeason(state)
       ? `Une nouvelle saison donnerait +${next} % de recettes et ${formatMoneyShort(seasonStartCashOf(state))} au départ. Chaque euro d'entrée de plus ajoute ${BONUS_PER_EURO} %.`

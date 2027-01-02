@@ -57,7 +57,6 @@ const calm = new Calm();
 /** Change à chaque partie commencée ou chargée. */
 let gameNumber = 0;
 let justCameBack = false;
-let seasonShown = false;
 
 function say(text: string): void {
   setText("message", text);
@@ -191,22 +190,21 @@ function render(): void {
   setText("play", running ? "Pause" : clock.phase === "open" ? "Reprendre" : "Ouvrir");
 
   const goal = pendingGoalsOf(state)[0];
-  // Une saison prête passe devant les objectifs : c'est l'étape la plus importante du jeu.
-  seasonShown = canStartSeason(state);
-  const nothing = !goal && !seasonShown;
-  if (el("goal").hidden !== nothing) el("goal").hidden = nothing;
-  if (seasonShown) {
-    setText("goal-label", "Votre record le permet");
-    setText("goal-name", "Ouvrir une nouvelle saison");
-    setText("goal-hint", viewSeason(state).progress);
-    el("goal-bar").style.width = "100%";
-  } else if (goal) {
+  if (el("goal").hidden !== !goal) el("goal").hidden = !goal;
+  if (goal) {
     const { value, target } = goalProgressOf(state, goal);
     setText("goal-label", `Objectif : +${formatMoneyShort(goalOf(goal).rewardCents)}`);
     setText("goal-name", describeGoal(goal));
     setText("goal-hint", hintGoal(goal));
     el("goal-bar").style.width = `${Math.round(100 * Math.min(1, value / target))}%`;
   }
+  const season = viewSeason(state);
+  const ready = canStartSeason(state);
+  el("season-open").hidden = !state.variables.seasons;
+  el("season-open").classList.toggle("main", ready);
+  setText("season-name", ready ? "Nouvelle saison prête" : season.name);
+  setText("season-price", ready ? "" : season.price);
+  el("season-bar").style.width = `${Math.floor(100 * season.ratio)}%`;
   if (messageUntil < performance.now()) el("message").classList.add("gone");
   if (selected) renderCard(selected);
   el("animate").classList.toggle("main", canLaunch(state));
@@ -294,8 +292,6 @@ const cardShift = (): [number, number] => (innerWidth > 700 ? [140, -26] : [0, 1
 fillPictures();
 prepareShop((model) => select(model, true));
 el("play").addEventListener("click", () => setRunning(!running));
-el("zoom-in").addEventListener("click", () => view.zoomBy(1));
-el("zoom-out").addEventListener("click", () => view.zoomBy(-1));
 el("card-close").addEventListener("click", () => select(null));
 el("help").addEventListener("click", () => {
   const building = session.state.buildings.find(({ model }) => model === selected);
@@ -328,7 +324,8 @@ function askRestart(on: boolean): void {
 }
 menu.addEventListener("close", () => askRestart(false));
 prepareBuffBar(() => openMenu("buffs"));
-el("goal").addEventListener("click", () => openMenu(seasonShown ? "season" : "goals"));
+el("goal").addEventListener("click", () => openMenu("goals"));
+el("season-open").addEventListener("click", () => openMenu("season"));
 el("animate").addEventListener("click", () => openMenu("show"));
 const act = (command: Command): Result => {
   const result = session.dispatch(command);

@@ -409,6 +409,7 @@ export const achievementGroups: Record<AchievementGroup, string> = {
   rating: "Note et satisfaction",
   team: "Équipe et entretien",
   actions: "Actions et fidélité",
+  pearls: "Perles et étoiles",
   secret: "Secrets",
 };
 
@@ -440,10 +441,16 @@ const achievementNames: Record<AchievementId, string | readonly string[]> = {
   tipHunter: "Chasseur de pourboires",
   welcomeBack: "De retour",
   centenary: "Centenaire",
+  pearlDiver: "Pêcheur de perles",
+  rarePearl: "Perle rare",
+  necklace: "Collier de perles",
+  starrySky: "Ciel étoilé",
+  constellation: "Constellation",
   alone: "Seul au monde",
   allForTheSnack: "Tout pour le snack",
   underTheRain: "Sous l'orage",
   heatStroke: "Coup de chaud",
+  tooEager: "Trop pressé",
 };
 
 /** `tier` : 1 pour le premier palier. */
@@ -503,6 +510,18 @@ export function describeAchievement(id: AchievementId, tier: number): string {
       return `Revenir après ${decimal(step / MS_PER_HOUR)} h d'absence`;
     case "centenary":
       return `Atteindre le jour ${decimal(step)}`;
+    case "pearlDiver":
+      return `${count(step, "perle")} cueillies en tout`;
+    case "rarePearl":
+      return "Cueillir une perle dorée";
+    case "necklace":
+      return `Garder ${count(step, "perle")} en réserve`;
+    case "starrySky":
+      return `${count(step, "étoile")} en tout dans le parc`;
+    case "constellation":
+      return step === 1 ? `Une installation à ${MAX_STARS} étoiles` : `${count(step, "installation")} à ${MAX_STARS} étoiles`;
+    case "tooEager":
+      return "Perdre une perle cueillie trop tôt";
     case "alone":
       return `${count(step, "jour")} de suite sans aucun employé`;
     case "allForTheSnack":

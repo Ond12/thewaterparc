@@ -133,7 +133,19 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
     const { tips } = current;
     current = { ...current, version: 32, tips: isRecord(tips) && isRecord(tips.offered) ? { ...tips, offered: { ...tips.offered, golden: false } } : tips };
   }
+  // La version 33 ajoute les succès des perles et des étoiles.
+  if (current.version === 32) current = { ...withPearlRecords(current), version: 33 };
   return current;
+}
+
+/** Les perles déjà cueillies : celles en réserve, et celles payées pour les étoiles. */
+function withPearlRecords(data: Record<string, unknown>): Record<string, unknown> {
+  const { pearls, records } = data;
+  // Une partie abîmée reste telle quelle : elle sera refusée ensuite.
+  if (!arePearls(pearls) || !isRecord(records)) return data;
+  const { held, stars } = pearls as GameState["pearls"];
+  const spent = Object.values(stars).reduce((sum, count) => sum + (count * (count + 1)) / 2, 0);
+  return { ...data, records: { ...records, pearls: held + spent, goldenPearls: 0, lostPearls: 0 } };
 }
 
 function withBuffs(data: Record<string, unknown>): Record<string, unknown> {

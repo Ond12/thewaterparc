@@ -14,15 +14,20 @@ export function growPearl(state: GameState, realMs: number, emit: Emit): void {
 
 /** Une perle mûre est toujours bonne. Cueillie trop tôt, elle peut ne rien donner. L'huître recommence aussitôt. */
 export function pickPearl(state: GameState, emit: Emit): void {
-  const { pearls } = state;
+  const { pearls, records } = state;
   const { kind } = pearls;
   const kept = pearlStageOf(state) === "ripe" || nextRandom(pearls) * 100 < EARLY_CHANCE_PERCENT;
   if (kept) {
     const [low, high] = pearlCountOf(kind);
     const count = low + Math.floor(nextRandom(pearls) * (high - low + 1));
     pearls.held += count;
+    records.pearls += count;
+    if (kind === "golden") records.goldenPearls += 1;
     emit({ type: "pearlPicked", kind, count });
-  } else emit({ type: "pearlLost" });
+  } else {
+    records.lostPearls += 1;
+    emit({ type: "pearlLost" });
+  }
   pearls.kind = drawPearlKind(pearls);
   pearls.leftMs = RIPE_MS;
 }

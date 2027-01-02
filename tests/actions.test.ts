@@ -161,7 +161,7 @@ describe("pourboires", () => {
   it("une partie de la version 31 garde son pourboire", () => {
     const { state } = park("paddlingPool");
     const old = { ...state, version: 31, tips: { waitTicks: 0, offered: { cents: 500, ticksLeft: 9 } } };
-    expect(GameSession.load(JSON.stringify(old)).state).toMatchObject({ version: 32, tips: { offered: { cents: 500, golden: false, ticksLeft: 9 } } });
+    expect(GameSession.load(JSON.stringify(old)).state).toMatchObject({ version: 33, tips: { offered: { cents: 500, golden: false, ticksLeft: 9 } } });
   });
 });
 
@@ -205,7 +205,7 @@ describe("sauvegarde des actions", () => {
   it("donne une jauge pleine à une partie de la version 20", () => {
     const { animations: _, tips: __, help: ___, ...old } = park("paddlingPool").state;
     const session = GameSession.load(JSON.stringify({ ...old, version: 20 }));
-    expect(session.state).toMatchObject({ version: 32, tips: { waitTicks: 0, offered: null }, help: { waitTicks: 0 } });
+    expect(session.state).toMatchObject({ version: 33, tips: { waitTicks: 0, offered: null }, help: { waitTicks: 0 } });
     for (const kind of ANIMATIONS) {
       session.admin({ type: "chargeAnimations" });
       expect(launch(session, kind).ok).toBe(true);

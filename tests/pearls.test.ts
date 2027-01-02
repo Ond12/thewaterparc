@@ -1,12 +1,13 @@
 import { expect, it } from "vitest";
 import settings from "../src/catalog/pearls.json" with { type: "json" };
-import { ATTRACTIONS, capacityOf, effectOf, NO_EFFECT, starGainOf, visitorsOf } from "../src/core/catalog.ts";
-import { effectsOf, seatsOf, starredEffectOf } from "../src/core/effects.ts";
+import { ATTRACTIONS, capacityOf, effectOf, isAttraction, NO_EFFECT, SERVICES, starGainOf, visitorsOf } from "../src/core/catalog.ts";
+import { arrivalJoyOf, effectsOf, seatsOf, starredEffectOf } from "../src/core/effects.ts";
 import type { GameEvent } from "../src/core/events.ts";
 import { incomeBonusOf } from "../src/core/income.ts";
 import { drawPearlKind, EARLY_MS, MAX_PEARL_BONUS, MAX_STARS, PEARL_KINDS, pearlStageOf, RIPE_MS } from "../src/core/pearls.ts";
 import { themedVisitorsOf } from "../src/core/season.ts";
 import { GameSession } from "../src/core/session.ts";
+import { snackPriceOf } from "../src/core/systems/visitors.ts";
 import { describeEffect, describeStarGain } from "../src/text/fr.ts";
 
 const OK = { ok: true };
@@ -74,16 +75,14 @@ it("chaque perle gardée augmente les recettes, jusqu'au plafond", () => {
   expect(session.admin({ type: "setPearls", count: -1 })).toEqual({ ok: false, reason: "invalidAmount" });
 });
 
-it("une étoile coûte une perle de plus que la précédente, et seulement sur une attraction du parc", () => {
+it("une étoile coûte une perle de plus que la précédente, et seulement sur une installation du parc", () => {
   const { session, events, state } = play();
   session.admin({ type: "setLevel", model: "largePool", level: 2 });
-  session.admin({ type: "setLevel", model: "toilets", level: 0 });
-  const [pool, toilets] = state.buildings.map(({ id }) => id);
+  const [pool] = state.buildings.map(({ id }) => id);
   const star = (building = pool!) => session.dispatch({ type: "addStar", building });
   expect(star()).toEqual({ ok: false, reason: "notEnoughPearls" });
   session.admin({ type: "setPearls", count: 16 });
   expect(star(99)).toEqual({ ok: false, reason: "unknownBuilding" });
-  expect(star(toilets)).toEqual({ ok: false, reason: "noStars" });
   for (let i = 0; i < MAX_STARS; i++) expect(star()).toEqual(OK);
   expect(events.flatMap((event) => (event.type === "starAdded" ? [event.cost] : []))).toEqual([1, 2, 3, 4, 5]);
   expect(state.pearls.held).toBe(1);
@@ -102,8 +101,33 @@ it("une étoile coûte une perle de plus que la précédente, et seulement sur u
   expect(seatsOf(state, state.buildings.at(-1)!)).toBe(capacityOf("largePool", 0));
 });
 
-it("chaque attraction a une étoile qui la renforce et la décrit, sans jamais dépasser les bornes", () => {
-  for (const model of ATTRACTIONS) {
+it("les étoiles des services ajoutent des places, et leur propre bonus", () => {
+  const { session, state } = play();
+  for (const model of SERVICES) session.admin({ type: "setLevel", model, level: 0 });
+  session.admin({ type: "setLevel", model: "playStructure", level: 0 });
+  session.admin({ type: "setPearls", count: SERVICES.length });
+  const joy = arrivalJoyOf(state);
+  for (const { id, model } of [...state.buildings].filter(({ model }) => !isAttraction(model))) {
+    expect(session.dispatch({ type: "addStar", building: id }), model).toEqual(OK);
+    expect(seatsOf(state, { model, level: 0 }), model).toBe(Math.round(capacityOf(model, 0) * 1.1));
+  }
+  expect(state.pearls.held).toBe(0);
+  // Les vestiaires et la structure de jeux s'additionnent.
+  session.admin({ type: "setStars", model: "playStructure", stars: 2 });
+  expect(arrivalJoyOf(state)).toBe(joy + 3);
+
+  // Un snack étoilé vend plus cher.
+  session.admin({ type: "setStars", model: "snackBar", stars: MAX_STARS });
+  session.dispatch({ type: "startDay" });
+  session.admin({ type: "finishDay" });
+  const sales = Object.values(state.today.places).reduce((sum, place) => sum + place.incomeCents, 0);
+  const visits = state.today.places[state.buildings.find(({ model }) => model === "snackBar")!.id]!.visits;
+  expect(visits).toBeGreaterThan(0);
+  expect(sales / visits).toBeCloseTo(Math.round(snackPriceOf(state) * 1.5), 5);
+});
+
+it("chaque attraction et chaque service a une étoile qui la renforce et la décrit, sans jamais dépasser les bornes", () => {
+  for (const model of [...ATTRACTIONS, ...SERVICES]) {
     expect(Object.keys(starGainOf(model)).length, model).toBeGreaterThan(0);
     for (let stars = 1; stars <= MAX_STARS; stars++) {
       for (const value of Object.values(starredEffectOf(model, stars))) expect(Number(value), model).toBeGreaterThanOrEqual(0);
@@ -137,7 +161,7 @@ it("reprend une partie de la version 30, et refuse une huître abîmée", () => 
   const { pearls, ...old } = GameSession.create(1).state;
   const { pearls: _, ...variables } = old.variables;
   expect(GameSession.load(JSON.stringify({ ...old, version: 30, variables })).state).toMatchObject({ version: 31, pearls, variables: { pearls: true } });
-  for (const change of [{ leftMs: -1 }, { leftMs: RIPE_MS + 1 }, { held: 0.5 }, { kind: "x" }, { stars: { smallPool: MAX_STARS + 1 } }, { stars: { toilets: 1 } }, { stars: null }]) {
+  for (const change of [{ leftMs: -1 }, { leftMs: RIPE_MS + 1 }, { held: 0.5 }, { kind: "x" }, { stars: { smallPool: MAX_STARS + 1 } }, { stars: { inconnu: 1 } }, { stars: null }]) {
     expect(() => GameSession.load(JSON.stringify({ ...old, pearls: { ...pearls, ...change } }))).toThrow();
   }
 });

@@ -359,7 +359,7 @@ export function preparePanel(game: Game): void {
       ),
     );
     const list = make("ul");
-    for (const model of ATTRACTIONS) {
+    for (const model of MODELS) {
       list.append(
         stepper(
           models[model],
@@ -369,7 +369,7 @@ export function preparePanel(game: Game): void {
         ),
       );
     }
-    const every = (stars: number) => () => all(ATTRACTIONS, (model) => admin({ type: "setStars", model, stars }));
+    const every = (stars: number) => () => all(MODELS, (model) => admin({ type: "setStars", model, stars }));
     return [
       make("h3", "", "Huître"),
       oyster,
@@ -379,7 +379,7 @@ export function preparePanel(game: Game): void {
       purse,
       group(button("+20 perles", "20 perles ajoutées.", () => admin({ type: "setPearls", count: game.session().state.pearls.held + 20 }))),
       make("h3", "", "Étoiles"),
-      group(button("Toutes au maximum", "Toutes les attractions ont 5 étoiles.", every(MAX_STARS)), button("Aucune étoile", "Plus aucune étoile.", every(0))),
+      group(button("Toutes au maximum", "Toutes les installations ont 5 étoiles.", every(MAX_STARS)), button("Aucune étoile", "Plus aucune étoile.", every(0))),
       list,
     ];
   }

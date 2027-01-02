@@ -55,7 +55,7 @@ Les commandes du joueur passent par `dispatch`, celles réservées aux tests par
 - [x] Objectifs payés, dont les premiers gestes du jeu (`src/catalog/goals.json`), avec celui en cours affiché en haut à gauche
 - [x] Actions du joueur : animations, pourboires, coup de main, accueil à l'entrée (clic rapide, chiffres dans `src/catalog/greeting.json`)
 - [x] Formations des chefs d'équipe, en temps réel (`src/core/training.ts`, chiffres dans `src/catalog/training.json`)
-- [x] Perles et étoiles : une huître fait pousser une perle en temps réel, à garder ou à dépenser en étoiles (`src/core/pearls.ts`, chiffres dans `src/catalog/pearls.json`, effet de chaque étoile dans `attractions.json`, dessin dans `src/game/oyster.ts`)
+- [x] Perles et étoiles : une huître fait pousser une perle en temps réel, à garder ou à dépenser en étoiles (`src/core/pearls.ts`, chiffres dans `src/catalog/pearls.json`, effet de chaque étoile dans `attractions.json` et `services.json`, dessin dans `src/game/oyster.ts`)
 - [x] Nouvelle saison : on ferme le parc et on en rouvre un avec un bonus permanent et un thème (`src/core/season.ts`, chiffres dans `src/catalog/seasons.json`)
 - [ ] 5. Partie complète
 - [ ] 6. Équilibrage

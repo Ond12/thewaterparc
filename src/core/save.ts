@@ -402,7 +402,7 @@ const arePearls = (value: unknown) =>
   (value.leftMs as number) <= RIPE_MS &&
   isCount(value.held) &&
   isRecord(value.stars) &&
-  Object.entries(value.stars).every(([model, stars]) => isModelId(model) && isAttraction(model) && isCount(stars) && (stars as number) <= MAX_STARS);
+  Object.entries(value.stars).every(([model, stars]) => isModelId(model) && isCount(stars) && (stars as number) <= MAX_STARS);
 
 const isPeriod = (kind: unknown, days: unknown) => isWeatherId(kind) && isCount(days) && days !== 0;
 

@@ -45,7 +45,7 @@ export type Command =
   | { type: "finishGesture"; hits: number }
   /** Cueille la perle. Avant qu'elle soit mûre, elle peut être perdue. */
   | { type: "pickPearl" }
-  /** Paie en perles une étoile de plus sur une attraction. */
+  /** Paie en perles une étoile de plus sur une attraction ou un service. */
   | { type: "addStar"; building: number }
   /** Ferme le parc et en ouvre un autre, avec un bonus sur les recettes. */
   | { type: "startSeason"; theme: ThemeId };
@@ -297,7 +297,6 @@ export function applyAdminCommand(state: GameState, command: AdminCommand, tick:
       return OK;
     case "setStars":
       if (!isModelId(command.model)) return result(false, "unknownModel");
-      if (!isAttraction(command.model)) return result(false, "noStars");
       if (!Number.isInteger(command.stars) || command.stars < 0 || command.stars > MAX_STARS) return result(false, "invalidLevel");
       state.pearls.stars[command.model] = command.stars;
       return OK;

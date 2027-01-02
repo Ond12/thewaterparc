@@ -17,7 +17,7 @@ import { MIN_AWAY_MS } from "../core/systems/absence.ts";
 import { helpNeededBy } from "../core/systems/maintenance.ts";
 import { entryPriceOf } from "../core/systems/visitors.ts";
 import { currentWeatherOf } from "../core/weather.ts";
-import { closures, describeEffect, describeEvent, describeGoal, formatEuros, formatMoneyShort, hintGoal, models, nameDebuff, refusals, saveProblems, serviceRoles, traits, viewSeason, weathers } from "../text/fr.ts";
+import { closures, describeCard, describeEvent, describeGoal, formatEuros, formatMoneyShort, hintGoal, models, nameDebuff, refusals, saveProblems, traits, viewSeason, weathers } from "../text/fr.ts";
 import { project } from "./art/geometry.ts";
 import { fillStars, makeStars } from "../admin/pearls.ts";
 import { prepareBuffBar, renderBuffBar } from "./buffbar.ts";
@@ -245,8 +245,8 @@ function renderCard(model: ModelId): void {
   el("card-state").classList.toggle("bad", debuffs.length > 0);
 
   const stars = state.pearls.stars[model] ?? 0;
-  setText("card-effect", describeEffect(model, stars) || serviceRoles[model] || "");
-  const starred = building !== undefined && isAttraction(model) && state.variables.pearls;
+  setText("card-effect", describeCard(model, stars));
+  const starred = building !== undefined && state.variables.pearls;
   if (cardStars.hidden === starred) cardStars.hidden = !starred;
   fillStars(starBox, stars);
 

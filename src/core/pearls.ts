@@ -1,5 +1,5 @@
 import settings from "../catalog/pearls.json" with { type: "json" };
-import { isAttraction, type ModelId } from "./catalog.ts";
+import type { ModelId } from "./catalog.ts";
 import { nextRandom } from "./lib/random.ts";
 import type { DeepReadonly, GameState } from "./state.ts";
 
@@ -30,7 +30,7 @@ export type Pearls = {
   leftMs: number;
   /** Perles cueillies et pas encore dépensées. */
   held: number;
-  /** Étoiles des attractions, gardées même après une vente. */
+  /** Étoiles des attractions et des services, gardées même après une vente. */
   stars: Partial<Record<ModelId, number>>;
 };
 
@@ -60,7 +60,7 @@ export const pearlStageOf = ({ pearls }: ReadState): PearlStage => (pearls.leftM
 export const bonusOfPearls = (held: number): number => Math.min(MAX_PEARL_BONUS, held * PEARL_BONUS_PERCENT);
 export const pearlBonusOf = ({ pearls, variables }: ReadState): number => (variables.pearls ? bonusOfPearls(pearls.held) : 0);
 
-/** Étoiles d'une attraction, 0 quand les perles sont coupées. */
+/** Étoiles d'un élément, 0 quand les perles sont coupées. */
 export const starsOf = ({ pearls, variables }: ReadState, model: ModelId): number => (variables.pearls ? (pearls.stars[model] ?? 0) : 0);
 
 /** La première étoile coûte une perle, la deuxième deux, et ainsi de suite. Null au maximum. */
@@ -69,12 +69,11 @@ export const starPriceOf = ({ pearls }: ReadState, model: ModelId): number | nul
   return stars >= MAX_STARS ? null : stars + 1;
 };
 
-export type StarBlock = "noStars" | "maxStars" | "notEnoughPearls" | "variableOff";
+export type StarBlock = "maxStars" | "notEnoughPearls" | "variableOff";
 
 /** Ce qui empêche d'ajouter une étoile, ou null si tout est prêt. */
 export function starBlockOf(state: ReadState, model: ModelId): StarBlock | null {
   if (!state.variables.pearls) return "variableOff";
-  if (!isAttraction(model)) return "noStars";
   const price = starPriceOf(state, model);
   if (price === null) return "maxStars";
   return state.pearls.held < price ? "notEnoughPearls" : null;

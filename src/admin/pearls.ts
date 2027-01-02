@@ -1,4 +1,4 @@
-import { ATTRACTIONS, type ModelId } from "../core/catalog.ts";
+import { ATTRACTIONS, SERVICES, type ModelId } from "../core/catalog.ts";
 import type { Command, Result } from "../core/commands.ts";
 import { EARLY_CHANCE_PERCENT, MAX_STARS, pearlStageOf } from "../core/pearls.ts";
 import type { DeepReadonly, GameState } from "../core/state.ts";
@@ -46,7 +46,7 @@ export function preparePearls(box: HTMLElement, act: (command: Command) => Resul
   const held = make("strong");
   const bonus = make("b");
   const list = make("ul");
-  const empty = make("p", "rule", "Achetez une première attraction pour lui donner des étoiles.");
+  const empty = make("p", "rule", "Achetez une première installation pour lui donner des étoiles.");
   bar.setAttribute("aria-label", "Croissance de la perle");
   oyster.append(name, progress, bar, pick);
   purse.append(held, " ", bonus);
@@ -65,7 +65,7 @@ export function preparePearls(box: HTMLElement, act: (command: Command) => Resul
     if (latest && (pearlStageOf(latest) === "ripe" || confirmed("pearl"))) act({ type: "pickPearl" });
   });
 
-  const rows = ATTRACTIONS.map((model) => {
+  const rows = [...ATTRACTIONS, ...SERVICES].map((model) => {
     const item = make("li");
     const stars = makeStars();
     const button = make("button", "main");
@@ -76,7 +76,7 @@ export function preparePearls(box: HTMLElement, act: (command: Command) => Resul
     });
     item.append(make("strong", "", models[model]), stars, button, make("span", "", describeStarGain(model)));
     list.append(item);
-    return { model: model as ModelId, item, stars, button };
+    return { model, item, stars, button };
   });
   box.append(oyster, purse, make("p", "rule", pearlRule), empty, list);
 

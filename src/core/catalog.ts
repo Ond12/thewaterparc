@@ -7,6 +7,8 @@ export type Need = (typeof NEEDS)[number];
 
 /** Prix et capacité sont ceux de référence : `balance.json` en donne une part à chaque niveau. */
 type Model = {
+  /** Ce que chaque étoile ajoute à un service. Pour une attraction, voir sa fiche. */
+  star?: StarGain;
   priceCents: number;
   /** Prix d'achat fixé à part, pour ne pas freiner le début. Sinon, la part habituelle de `priceCents`. */
   firstPriceCents?: number;
@@ -55,6 +57,10 @@ export type Effects = {
   crowdPercent: number;
   /** Repos donné pendant la canicule. */
   heatRestPercent: number;
+  /** Satisfaction donnée par chaque passage, en pourcentage de l'ordinaire. */
+  joyPercent: number;
+  /** Ce que rapporte une vente de snack, en pourcentage du prix ordinaire. */
+  salesPercent: number;
 };
 
 export const NO_EFFECT: Effects = {
@@ -73,6 +79,8 @@ export const NO_EFFECT: Effects = {
   rainPercent: 100,
   crowdPercent: 100,
   heatRestPercent: 100,
+  joyPercent: 100,
+  salesPercent: 100,
 };
 
 /** Les effets qui se mesurent : une étoile les change d'autant. */
@@ -116,7 +124,7 @@ function modelFrom({ priceCents, firstPriceCents, force, points, useTicks, relie
 
 const models = {
   ...Object.fromEntries(Object.entries(details).map(([id, detail]) => [id, modelFrom(detail)])),
-  ...services,
+  ...(services as Record<ServiceId, Model>),
 } as Record<ModelId, Model>;
 
 export const ATTRACTIONS = Object.keys(attractions) as AttractionId[];
@@ -159,7 +167,7 @@ export const pointsOf = (model: ModelId): Record<Trait, number> | null => detail
 export const effectOf = (model: ModelId): Partial<Effects> => details[model]?.effect ?? {};
 
 /** Ce que chaque étoile ajoute à l'effet unique. Vide pour un service. */
-export const starGainOf = (model: ModelId): StarGain => details[model]?.star ?? {};
+export const starGainOf = (model: ModelId): StarGain => details[model]?.star ?? models[model].star ?? {};
 
 function rates(level: number) {
   const found = balance.levels[Math.min(level, TOP_LEVEL)];

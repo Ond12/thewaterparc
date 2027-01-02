@@ -56,7 +56,7 @@ export const jobs: Record<Job, { one: string; many: string; role: string }> = {
 
 export const traits: Record<Trait, string> = { crowd: "Affluence", seats: "Places", joy: "Plaisir" };
 
-/** L'effet d'une attraction avec ses étoiles, sans ce qui ne la concerne pas. */
+/** L'effet d'un élément avec ses étoiles, sans ce qui ne le concerne pas. */
 function shownEffectOf(model: ModelId, stars: number): Partial<Effects> {
   if (stars === 0) return effectOf(model);
   const all = starredEffectOf(model, stars);
@@ -64,11 +64,11 @@ function shownEffectOf(model: ModelId, stars: number): Partial<Effects> {
   return Object.fromEntries(keys.map((key) => [key, all[key]]));
 }
 
-/** Ce qu'une attraction a d'unique, avec ses chiffres et ses étoiles. Vide pour un service. */
+/** Ce qu'une attraction a d'unique, avec ses chiffres et ses étoiles. Un service n'a que ce que ses étoiles ajoutent. */
 export function describeEffect(model: ModelId, stars = 0): string {
-  if (!pointsOf(model)) return "";
+  const attraction = pointsOf(model) !== null;
   const effect = shownEffectOf(model, stars);
-  const rest = reliefOf(model).rest;
+  const rest = attraction && reliefOf(model).rest;
   return [
     effect.needsLifeguard === false && "Pas besoin de maître-nageur",
     effect.wearPercent === 0 && "Jamais en panne",
@@ -82,9 +82,11 @@ export function describeEffect(model: ModelId, stars = 0): string {
     effect.prestigePercent !== undefined && `Compte ${formatFactor(effect.prestigePercent / 100)} fois plus dans le prix d'entrée`,
     effect.animationPercent !== undefined && `Animations ${effect.animationPercent - 100} % plus fortes`,
     rest && (rest >= 60 ? "Repose beaucoup" : effect.heatRestPercent ? "Repose, surtout en canicule" : "Repose"),
+    effect.joyPercent && `Chaque pause plaît ${formatFactor(effect.joyPercent / 100)} fois plus`,
+    effect.salesPercent && `Chaque vente rapporte ${effect.salesPercent - 100} % de plus`,
     effect.rainproof && (effect.rainPercent ? `+${effect.rainPercent - 100} % de monde sous la pluie` : "garde son monde sous la pluie"),
     effect.crowdedChoicePercent && "désengorge les files",
-    effect.crowdPercent !== undefined && `+${effect.crowdPercent - 100} % d'affluence et de places`,
+    effect.crowdPercent !== undefined && `+${effect.crowdPercent - 100} % ${attraction ? "d'affluence et de places" : "de places"}`,
   ]
     .filter((text) => typeof text === "string")
     .map((text, i) => (i === 0 ? text : text[0]!.toLowerCase() + text.slice(1)))
@@ -97,6 +99,12 @@ export const serviceRoles: Partial<Record<ModelId, string>> = {
   toilets: "Répond au besoin d'hygiène des visiteurs.",
   snackBar: "Nourrit les visiteurs et rapporte un peu.",
   deckchairs: "Repose les visiteurs.",
+};
+
+/** Sur la fiche d'un élément : à quoi il sert, puis ce que ses étoiles ajoutent. */
+export const describeCard = (model: ModelId, stars: number): string => {
+  const effect = describeEffect(model, stars);
+  return [serviceRoles[model], serviceRoles[model] && effect ? `${effect}.` : effect].filter(Boolean).join(" ");
 };
 
 /** « en panne » ou « trop sale », après le mot « fermé ». */
@@ -161,8 +169,7 @@ export const refusals: Record<RefusalReason, string> = {
   pearlNotReady: "La perle est encore trop petite pour être cueillie.",
   unknownPearl: "Cette perle n'existe pas : simple, double ou dorée.",
   notEnoughPearls: "Il n'y a pas assez de perles.",
-  maxStars: "Cette attraction a déjà toutes ses étoiles.",
-  noStars: "Seules les attractions ont des étoiles.",
+  maxStars: "Toutes ses étoiles sont déjà gagnées.",
   seasonNotReady: "Le prix d'entrée n'est pas encore assez haut pour une nouvelle saison.",
   helpNotReady: "Reprenez votre souffle avant le prochain coup de main.",
 };
@@ -930,7 +937,7 @@ export function viewOyster(state: DeepReadonly<GameState>): OysterView {
   };
 }
 
-export const pearlRule = `Chaque perle gardée donne +${PEARL_BONUS_PERCENT} % de recettes, jusqu'à +${MAX_PEARL_BONUS} %. Dépensée, elle donne une étoile à une attraction, pour toujours.`;
+export const pearlRule = `Chaque perle gardée donne +${PEARL_BONUS_PERCENT} % de recettes, jusqu'à +${MAX_PEARL_BONUS} %. Dépensée, elle donne une étoile à une attraction ou à un service, pour toujours.`;
 
 const starGains: Record<keyof ReturnType<typeof starGainOf>, string> = {
   crowdPercent: "",
@@ -943,15 +950,17 @@ const starGains: Record<keyof ReturnType<typeof starGainOf>, string> = {
   racePercent: "file plus rapide",
   crowdedChoicePercent: "désengorge mieux les files",
   heatRestPercent: "repose mieux en canicule",
+  joyPercent: "pauses plus agréables",
+  salesPercent: "ventes plus chères",
   queuePenaltyPercent: "l'attente agace moins",
   prestigePercent: "compte plus dans le prix d'entrée",
   animationPercent: "animations plus fortes",
 };
 
-/** Ce que chaque étoile ajoute à cette attraction. */
+/** Ce que chaque étoile ajoute à cet élément. */
 export function describeStarGain(model: ModelId): string {
   const extra = (Object.keys(starGainOf(model)) as (keyof typeof starGains)[]).map((key) => starGains[key]).filter(Boolean);
-  return [`+${starredEffectOf(model, 1).crowdPercent - 100} % d'affluence et de places`, ...extra].join(", ");
+  return [`+${starredEffectOf(model, 1).crowdPercent - 100} % ${pointsOf(model) ? "d'affluence et de places" : "de places"}`, ...extra].join(", ");
 }
 
 export type StarView = { stars: number; price: string; ready: boolean; label: string };
@@ -965,11 +974,10 @@ export function viewStars(state: DeepReadonly<GameState>, model: ModelId): StarV
 /** Pour la console. */
 export function listPearls(state: DeepReadonly<GameState>): string {
   const { name, state: progress, held, bonus } = viewOyster(state);
-  const owned = state.buildings.filter(({ model }) => pointsOf(model));
   return [
     `${name}. ${progress}.`,
     `${held} : ${bonus}`,
-    ...owned.map(({ id, model }) => {
+    ...state.buildings.map(({ id, model }) => {
       const { label, price } = viewStars(state, model);
       return `${id}. ${models[model]} : étoiles ${label} · suivante : ${price} · ${describeEffect(model, state.pearls.stars[model])}`;
     }),

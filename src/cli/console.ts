@@ -115,7 +115,7 @@ const HELP = `Commandes :
   record <euros>    fixer le meilleur prix d'entrée de la saison (test)
   perles [n]        voir l'huître et les étoiles, ou fixer le nombre de perles (test)
   cueillir          cueillir la perle, au risque de la perdre si elle n'est pas mûre
-  etoile <n°>       payer en perles une étoile de plus sur une attraction
+  etoile <n°>       payer en perles une étoile de plus sur une attraction ou un service
   huitre <perle>    faire mûrir une perle simple, double ou dorée (test)
   formations        voir les chefs d'équipe et leurs stats
   former <stat> <${TRAINING_KINDS.map((kind) => trainingOf(kind).hours).join("|")}> envoyer un chef en formation, par exemple : former soin 5

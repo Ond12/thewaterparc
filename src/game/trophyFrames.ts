@@ -91,76 +91,89 @@ export const drawCup = (colors: Colors): Pixels => sprite(CUP, tierPalette(color
 function ground(pixels: Pixels): void {
   const { width, height } = pixels;
   const edge = MARGIN + BORDER;
-  // Le joint clair entre les carreaux.
-  pixels.rect(MARGIN, MARGIN, width - 2 * MARGIN, height - 2 * MARGIN, "#f4ead0");
   pixels.rect(edge, edge, width - 2 * edge, height - 2 * edge, GROUND);
   pixels.rect(edge, edge, width - 2 * edge, 2, "#e6cf9c");
   pixels.rect(edge, edge, 1, height - 2 * edge, "#e6cf9c");
 }
 
+/** Suit les quatre côtés : `along` avance le long du côté, `deep` va du dehors (0) vers le dedans. */
+function band(pixels: Pixels, colorOf: (along: number, deep: number, side: "top" | "right" | "bottom" | "left") => string | null): void {
+  const { width, height } = pixels;
+  const [w, h] = [width - 2 * MARGIN, height - 2 * MARGIN];
+  for (let deep = 0; deep < BORDER; deep++) {
+    for (let x = deep; x < w - deep; x++) {
+      pixels.set(MARGIN + x, MARGIN + deep, colorOf(x, deep, "top"));
+      pixels.set(MARGIN + x, MARGIN + h - 1 - deep, colorOf(x, deep, "bottom"));
+    }
+    for (let y = deep + 1; y < h - 1 - deep; y++) {
+      pixels.set(MARGIN + deep, MARGIN + y, colorOf(y, deep, "left"));
+      pixels.set(MARGIN + w - 1 - deep, MARGIN + y, colorOf(y, deep, "right"));
+    }
+  }
+}
+
 /** Le même dessin aux quatre coins, centré sur la bordure et tourné vers le dehors. */
-function corners(pixels: Pixels, drawing: Pixels): void {
+function corners(pixels: Pixels, drawing: Pixels, sides: "top" | "bottom", shift = 0): void {
   const middle = MARGIN + Math.floor(BORDER / 2);
-  const [left, top] = [middle - Math.floor(drawing.width / 2), middle - Math.floor(drawing.height / 2)];
+  const [left, top] = [middle - Math.floor(drawing.width / 2) + shift, middle - Math.floor(drawing.height / 2)];
   for (const flipX of [false, true])
     for (const flipY of [false, true]) {
+      if ((flipY && sides === "top") || (!flipY && sides === "bottom")) continue;
       pixels.stamp(drawing, flipX ? pixels.width - drawing.width - left : left, flipY ? pixels.height - drawing.height - top : top, flipX, flipY);
     }
 }
 
-/** Carreaux de piscine à la couleur du palier, et un motif plus riche aux coins. */
-function mosaic(pixels: Pixels, colors: Colors): void {
-  const [d, b, l, s] = colors;
-  const { width, height } = pixels;
-  const [w, h] = [width - 2 * MARGIN, height - 2 * MARGIN];
-  const shades = [b, l, "#35b4cf", b, "#8fe3ec", l, "#1b86a8", l];
-  const tile = (x: number, y: number, color: string) => {
-    pixels.rect(x, y, 3, 3, color);
-    pixels.set(x, y, s);
-  };
-  for (const [row, offset] of [[0, 0], [4, 3]] as const) {
-    for (let x = 0; x + 3 <= w; x += 4) {
-      tile(MARGIN + x, MARGIN + row, shades[(x / 4 + offset) % 8]!);
-      tile(MARGIN + x, MARGIN + h - 3 - row, shades[(x / 4 + offset + 2) % 8]!);
-    }
-    for (let y = 8; y + 11 <= h; y += 4) {
-      tile(MARGIN + row, MARGIN + y, shades[(y / 4 + offset) % 8]!);
-      tile(MARGIN + w - 3 - row, MARGIN + y, shades[(y / 4 + offset + 2) % 8]!);
-    }
-  }
-  const edge = MARGIN + BORDER;
-  pixels.rect(edge, edge, width - 2 * edge, 1, d);
-  pixels.rect(edge, height - 1 - edge, width - 2 * edge, 1, d);
-  pixels.rect(edge, edge, 1, height - 2 * edge, d);
-  pixels.rect(width - 1 - edge, edge, 1, height - 2 * edge, d);
-  const star = sprite(
+/** Tiges de bambou liées aux coins, palmes et fleur d'hibiscus. */
+function bamboo(pixels: Pixels, colors: Colors): void {
+  const cane = ["#dff08a", "#b9d957", "#9cc63f", "#79a72e", "#4f7a20"];
+  band(pixels, (along, deep) => {
+    if (deep === 0) return null;
+    if (deep === 6) return INK;
+    const step = along % 17;
+    if (step === 8) return "#3c611a";
+    if (step === 7 || step === 9) return deep === 1 ? "#f3fbb5" : cane[Math.max(0, deep - 2)]!;
+    return cane[deep - 1]!;
+  });
+  const leaves = { g: "#3fa34d", G: "#1f7036", l: "#7fd35f" };
+  const palm = sprite(
     [
-      "ddddddddddddddd",
-      "dwwwwwwlwwwwwwd",
-      "dwtttwlslwtttwd",
-      "dwtttwlslwtttwd",
-      "dwttwlsslbwttwd",
-      "dwwwlssllbbwwwd",
-      "dwllssslllbbbwd",
-      "dlssssslllllbbd",
-      "dwbbllllllbbbwd",
-      "dwwwbllllbdwwwd",
-      "dwttwbllbdwttwd",
-      "dwtttwblbwtttwd",
-      "dwtttwbbbwtttwd",
-      "dwwwwwwdwwwwwwd",
-      "ddddddddddddddd",
+      ".......lll..............",
+      ".....llgggll............",
+      "...llggGGgggl...........",
+      "..lggGG..GGggl...lllll..",
+      ".lgGG.ll...Ggglllgggggl.",
+      ".gG.llgggl..GggggGGGGggl",
+      ".G.lgggGggl.GggGG....GGg",
+      "..lggG.GGgglggG........G",
+      "..lgG....GgggG..........",
+      ".lgG..lllggggGll........",
+      ".lgG.lggggGggggggll.....",
+      ".gG.lggGGG.GgGGGgggl....",
+      ".G..lgG....Ggl..GGGgl...",
+      "....lgG.....ggl....Ggl..",
+      "....gG......Ggl.....Gg..",
+      "....gG.......Ggl.....G..",
+      "....G........Ggl........",
+      "..............Gg........",
+      "..............GG........",
     ],
-    { d, b, l, s, w: "#fff8e6", t: "#35b4cf" },
+    leaves,
   );
-  corners(pixels, star);
+  corners(pixels, palm, "top", 4);
+  const tie = sprite(["cCccCccC", "CccCccCc", "ccCccCcc", "cCccCccC", "CccCccCc", "ccCccCcc", "cCccCccC", "CccCccCc"], { c: "#e2b06c", C: "#9a6730" });
+  corners(pixels, tie, "bottom");
+  const flower = sprite(
+    ["....lll..lll....", "...lsslllssbl...", "...lslbllbsbl...", ".lllslbbbbsblll.", "lssllbbddbbllssb", "lsslbbdyydbblsbb", ".llbbddywyddbbb.", "..lbbddyyyddbb..", ".lsslbbdddbblsb.", ".lssllbbbbbllsb.", ".lbbblslbsslbbb.", "..bbblssbsslbb..", "....bbbb.bbbb..."],
+    { ...tierPalette(colors), y: "#ffd84a", w: "#ffffff" },
+  );
+  corners(pixels, flower, "top", -1);
 }
 
 /** Le panneau d'un succès, dessiné pixel par pixel à la taille voulue : rien n'est étiré. */
 export function drawFrame(colors: Colors, width: number, height: number): Pixels {
   const pixels = new Pixels(width, height);
   ground(pixels);
-  mosaic(pixels, colors);
+  bamboo(pixels, colors);
   return pixels.outline();
 }
 

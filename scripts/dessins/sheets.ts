@@ -42,7 +42,7 @@ const TABLE = Int32Array.from({ length: 256 }, (_, n) => {
   for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
   return c;
 });
-function chunk(type: string, body: Uint8Array): Buffer {
+export function chunk(type: string, body: Uint8Array): Buffer {
   const part = Buffer.concat([Buffer.from(type, "latin1"), body]);
   let crc = -1;
   for (const byte of part) crc = TABLE[(crc ^ byte) & 255]! ^ (crc >>> 8);

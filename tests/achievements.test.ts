@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import settings from "../src/catalog/achievements.json" with { type: "json" };
 import { ACHIEVEMENTS, achievementBonusOf, achievementOf, isAchievementId, measureOf, newRecords, TIER_COUNT, tiersReachedOf, type AchievementId, type Records } from "../src/core/achievements.ts";
-import { ATTRACTIONS, maxLevelOf } from "../src/core/catalog.ts";
+import { ATTRACTIONS, maxLevelOf, SERVICES } from "../src/core/catalog.ts";
 import type { GameEvent } from "../src/core/events.ts";
 import { forecastOf } from "../src/core/forecast.ts";
+import { MAX_STARS } from "../src/core/pearls.ts";
 import { GameSession } from "../src/core/session.ts";
 import { emptyDay, emptyPlace, newBuilding, type DayStats, type GameState } from "../src/core/state.ts";
 import { incomeOf, resultOf } from "../src/core/stats.ts";
@@ -69,6 +70,8 @@ describe("paliers", () => {
       state.history = Array.from({ length: 9_999 }, () => ({ resultCents: 0, visitors: 0, rating: null }));
       state.buildings = [...ATTRACTIONS, "snackBar" as const].map((model, i) => ({ id: i + 1, model, level: maxLevelOf(model), cleanliness: 100, tooDirty: false, wear: 0, repairTicks: null }));
       state.nextBuildingId = 50;
+      state.pearls.held = 10;
+      state.pearls.stars = Object.fromEntries([...ATTRACTIONS, ...SERVICES].map((model) => [model, MAX_STARS]));
     });
     const { achievements } = session.state;
     expect(ACHIEVEMENTS.filter((id) => achievements[id] !== achievementOf(id).steps.length)).toEqual([]);
@@ -142,6 +145,37 @@ describe("records", () => {
     const report = session.comeBack(8 * 3_600_000)!;
     expect(session.state.records).toMatchObject({ visitors: visitors + report.visitors, earnedCents: earnedCents + report.gainCents, awayMs: 8 * 3_600_000 });
     expect(reached).toContainEqual({ achievement: "welcomeBack", tier: 1 });
+  });
+});
+
+describe("perles et étoiles", () => {
+  it("comptent les cueillettes, les perles dorées et les étoiles", () => {
+    const { session, reached } = start((state) => Object.assign(state, { buildings: [newBuilding(1, "paddlingPool", 0)], nextBuildingId: 2 }));
+    session.admin({ type: "setOyster", kind: "golden", ripe: true });
+    session.dispatch({ type: "pickPearl" });
+    const { pearls } = session.state.records;
+    expect(session.state.records).toMatchObject({ pearls: session.state.pearls.held, goldenPearls: 1, lostPearls: 0 });
+    expect(reached).toContainEqual({ achievement: "rarePearl", tier: 1 });
+    session.admin({ type: "setPearls", count: 15 });
+    for (let i = 0; i < MAX_STARS; i++) session.dispatch({ type: "addStar", building: 1 });
+    expect(reached).toContainEqual({ achievement: "necklace", tier: 1 });
+    expect(reached).toContainEqual({ achievement: "starrySky", tier: 1 });
+    expect(reached).toContainEqual({ achievement: "constellation", tier: 1 });
+    for (let i = 0; i < 30; i++) {
+      session.admin({ type: "setOyster", kind: "single", ripe: false });
+      session.dispatch({ type: "pickPearl" });
+    }
+    const { records } = session.state;
+    expect(records.lostPearls).toBeGreaterThan(0);
+    expect(records.pearls - pearls + records.lostPearls).toBe(30);
+    expect(reached).toContainEqual({ achievement: "tooEager", tier: 1 });
+  });
+
+  it("une partie de la version 32 retrouve ses perles déjà cueillies", () => {
+    const old = JSON.parse(GameSession.create(1).save());
+    for (const key of ["pearls", "goldenPearls", "lostPearls"]) delete old.records[key];
+    Object.assign(old, { version: 32, pearls: { ...old.pearls, held: 4, stars: { jacuzzi: 3, toilets: 1 } } });
+    expect(GameSession.load(JSON.stringify(old)).state.records).toMatchObject({ pearls: 11, goldenPearls: 0, lostPearls: 0 });
   });
 });
 

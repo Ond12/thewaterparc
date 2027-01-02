@@ -81,7 +81,7 @@ describe("sauvegarde", () => {
     const old =
       '{"version":1,"seed":1,"rng":1,"clock":{"day":2,"tick":64,"phase":"open","speed":4},"finance":{"cashCents":-50000,"entryPriceCents":2550}}';
     const { state } = GameSession.load(old);
-    expect(state).toMatchObject({ version: 30, goals: ["open", "firstDay"], buildings: [], nextBuildingId: 1, visitors: [] });
+    expect(state).toMatchObject({ version: 33, goals: ["open", "firstDay"], buildings: [], nextBuildingId: 1, visitors: [] });
     expect(state.clock.day).toBe(2);
     // Une dette disparaît, et ce qui est déjà fait est payé.
     expect(state.finance).toEqual({ cashCents: rewardsOf(["open", "firstDay"]) });

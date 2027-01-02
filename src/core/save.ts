@@ -1,11 +1,12 @@
 import { achievementOf, isAchievementId, newRecords, recordsFrom } from "./achievements.ts";
 import { isAnimationId } from "./animations.ts";
-import { BUFFS, newBuffs } from "./buffs.ts";
+import { BUFF_KEYS, BUFFS, FORCED, newBuffs } from "./buffs.ts";
 import { isAttraction, isModelId, maxLevelOf, MIN_LEVEL, NEEDS, spentOn, capacityOf, type ModelId } from "./catalog.ts";
 import { isGoalId } from "./goals.ts";
 import { FAMILY_EVERY, MAX_WAITING, NEXT_WAITING_TICKS } from "./greeting.ts";
 import { recordOf } from "./history.ts";
 import { isSeed } from "./lib/random.ts";
+import { isPearlKind, newPearls, MAX_STARS, RIPE_MS } from "./pearls.ts";
 import { firstSeason, isThemeId } from "./season.ts";
 import { JOBS, MAX_PER_JOB, noStaff } from "./staff.ts";
 import { resultOf } from "./stats.ts";
@@ -122,7 +123,29 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
     const { goals } = current;
     current = { ...current, version: 30, goals: Array.isArray(goals) ? goals.filter((id) => id !== "speed") : goals };
   }
+  // La version 31 ajoute l'huître, ses perles et les étoiles.
+  if (current.version === 30) {
+    const { seed, variables } = current;
+    current = { ...current, version: 31, pearls: isSeed(seed) ? newPearls(seed) : null, variables: isRecord(variables) ? { ...variables, pearls: true } : variables };
+  }
+  // La version 32 ajoute le pourboire doré.
+  if (current.version === 31) {
+    const { tips } = current;
+    current = { ...current, version: 32, tips: isRecord(tips) && isRecord(tips.offered) ? { ...tips, offered: { ...tips.offered, golden: false } } : tips };
+  }
+  // La version 33 ajoute les succès des perles et des étoiles.
+  if (current.version === 32) current = { ...withPearlRecords(current), version: 33 };
   return current;
+}
+
+/** Les perles déjà cueillies : celles en réserve, et celles payées pour les étoiles. */
+function withPearlRecords(data: Record<string, unknown>): Record<string, unknown> {
+  const { pearls, records } = data;
+  // Une partie abîmée reste telle quelle : elle sera refusée ensuite.
+  if (!arePearls(pearls) || !isRecord(records)) return data;
+  const { held, stars } = pearls as GameState["pearls"];
+  const spent = Object.values(stars).reduce((sum, count) => sum + (count * (count + 1)) / 2, 0);
+  return { ...data, records: { ...records, pearls: held + spent, goldenPearls: 0, lostPearls: 0 } };
 }
 
 function withBuffs(data: Record<string, unknown>): Record<string, unknown> {
@@ -328,6 +351,7 @@ function isGameState(data: Record<string, unknown>): data is GameState {
     areTips(data.tips) &&
     isWeather(data.weather) &&
     isTraining(data.training) &&
+    arePearls(data.pearls) &&
     isGreeting(data.greeting) &&
     isSeason(data.season) &&
     hasAll(data.help, ["waitTicks"], isCount) &&
@@ -346,7 +370,8 @@ const areBuffs = (value: unknown) =>
   hasAll(value.days, BUFFS, isCount) &&
   Array.isArray(value.lostToday) &&
   value.lostToday.every((id) => (BUFFS as unknown[]).includes(id)) &&
-  new Set(value.lostToday).size === value.lostToday.length;
+  new Set(value.lostToday).size === value.lostToday.length &&
+  (value.forced === undefined || (isRecord(value.forced) && Object.entries(value.forced).every(([id, mode]) => (BUFF_KEYS as readonly string[]).includes(id) && (FORCED as readonly unknown[]).includes(mode))));
 const isPositive = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0;
 
 const areAnimations = (value: unknown) =>
@@ -357,7 +382,7 @@ const areAnimations = (value: unknown) =>
 const areTips = (value: unknown) =>
   isRecord(value) &&
   isCount(value.waitTicks) &&
-  (value.offered === null || (hasAll(value.offered, ["cents", "ticksLeft"], isCount) && (value.offered as { ticksLeft: number }).ticksLeft > 0));
+  (value.offered === null || (hasAll(value.offered, ["cents", "ticksLeft"], isCount) && (value.offered as { ticksLeft: number }).ticksLeft > 0 && typeof (value.offered as { golden?: unknown }).golden === "boolean"));
 
 const isGreeting = (value: unknown) =>
   hasAll(value, ["waiting", "nextTicks", "streak"], isCount) &&
@@ -386,6 +411,16 @@ const isTraining = (value: unknown) =>
   (value.returned === null || isCourse(value.returned)) &&
   (value.running === null ||
     (isCourse(value.running) && isPositive(value.running.leftMs) && value.running.leftMs !== 0 && (value.running.leftMs as number) <= trainingOf(value.running.kind as TrainingKind).durationMs));
+
+const arePearls = (value: unknown) =>
+  isRecord(value) &&
+  isSeed(value.rng) &&
+  isPearlKind(value.kind) &&
+  isPositive(value.leftMs) &&
+  (value.leftMs as number) <= RIPE_MS &&
+  isCount(value.held) &&
+  isRecord(value.stars) &&
+  Object.entries(value.stars).every(([model, stars]) => isModelId(model) && isCount(stars) && (stars as number) <= MAX_STARS);
 
 const isPeriod = (kind: unknown, days: unknown) => isWeatherId(kind) && isCount(days) && days !== 0;
 

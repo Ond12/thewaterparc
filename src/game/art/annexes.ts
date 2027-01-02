@@ -756,14 +756,14 @@ function sideHoop(b: Baker, [x, y, z]: Vec, r: number, color: number): void {
     for (let i = 0; i < n; i++) b.line(point(i), point(i + 1), Math.floor(i / 2) % 2 ? color : WHITE, 4.2);
   });
 }
-function bamboo(b: Baker, x: number, y: number): void {
+export function bamboo(b: Baker, x: number, y: number): void {
   for (let i = 0; i < 7; i++) {
     const [px, py, h] = [x + Math.cos(i * 2.4) * 0.17, y + Math.sin(i * 2.4) * 0.17, 0.95 + (i % 3) * 0.2];
     b.line([px, py, 0], [px + 0.04, py, h], i % 2 ? 0x7fae3a : 0x9cc452, 1.7);
     for (let k = 0; k < 3; k++) b.triangle([px, py, h - k * 0.2], [px + Math.cos(i + k * 2) * 0.24, py + Math.sin(i + k * 2) * 0.24, h - k * 0.2 + 0.05], [px + 0.03, py + 0.03, h - k * 0.2 - 0.09], 0x5fa83c);
   }
 }
-function stoneLantern(b: Baker, x: number, y: number): void {
+export function stoneLantern(b: Baker, x: number, y: number): void {
   b.cone(x, y, 0, 0.12, 0.06, 0.22, 0xb0aca4);
   b.box(x - 0.1, y - 0.1, 0.22, 0.2, 0.2, 0.05, 0xb0aca4);
   lit(b, 0.8, () => b.box(x - 0.07, y - 0.07, 0.27, 0.14, 0.14, 0.13, 0xffd98a));
@@ -787,7 +787,7 @@ function waterfall(b: Baker, x: number, y: number, h: number, w: number, t: numb
   b.glow = 0;
 }
 /** Pont en bois arrondi, le long de x. */
-function arched(b: Baker, x: number, X: number, y: number, h: number, color: number): void {
+export function arched(b: Baker, x: number, X: number, y: number, h: number, color: number): void {
   const arch = (s: number): Vec => [x + s * (X - x), y, 0.05 + Math.sin(s * Math.PI) * h];
   for (let i = 0; i < 16; i++) {
     const [p, q, n] = [arch(i / 16), arch((i + 0.86) / 16), arch((i + 1) / 16)];

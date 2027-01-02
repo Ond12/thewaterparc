@@ -13,6 +13,7 @@ import type { Viewpoint } from "./camera.ts";
 import { Crowd, demandOf, type Person } from "./crowd.ts";
 import { groundOf, lotAt, LOTS, PATH_TILES, PLACES } from "./layout.ts";
 import { personFrame } from "./looks.ts";
+import { drawOyster, lookOf, OYSTER_HEIGHT, OYSTER_SPOT, OYSTER_WIDTH, oysterKey } from "./oyster.ts";
 import { Rain } from "./rain.ts";
 import { Sprites, type IconId, type Piece, type Pictures } from "./sprites.ts";
 
@@ -92,9 +93,11 @@ export class ParkScene extends Phaser.Scene {
   /** Secondes de feu d'artifice ou d'étincelles encore à jouer, et avant la prochaine gerbe. */
   #party: { kind: "show" | "cleanup"; left: number; wait: number } | null = null;
   /** Le pourboire posé au sol : sa place, et son âge en secondes. */
-  #tip: { x: number; y: number; age: number; /** Hauteur au-dessus du sol, en pixels de dessin. */ lift: number } | null = null;
+  #tip: { x: number; y: number; age: number; /** Hauteur au-dessus du sol, en pixels de dessin. */ lift: number; golden: boolean; /** Secondes passées hors de la vue du joueur. */ unseen: number } | null = null;
   /** Pied de chaque arbre, en pixels de dessin. */
   readonly #trees: (readonly [number, number])[] = [];
+  #oyster!: { now: Phaser.GameObjects.Image; before: Phaser.GameObjects.Image; key: string; x: number; y: number };
+  #oysterGlow!: Phaser.GameObjects.Graphics;
   #tipImage!: Phaser.GameObjects.Image;
   #tipText!: Phaser.GameObjects.Text;
   #tipGlow!: Phaser.GameObjects.Graphics;
@@ -120,9 +123,11 @@ export class ParkScene extends Phaser.Scene {
     this.#sprites.icons();
     this.add.image(x, y, "ground").setOrigin(0).setDepth(GROUND);
     for (const { id, x: px, y: py } of sceneryPlan()) {
+      if (px >= OYSTER_SPOT.x && px < OYSTER_SPOT.x + OYSTER_SPOT.w && py >= OYSTER_SPOT.y && py < OYSTER_SPOT.y + OYSTER_SPOT.d) continue;
       this.#put(this.#sprites.prop(id), px, py);
       if (/palm|tree|pine|birch|oak/i.test(id)) this.#trees.push(project(px + 0.5, py + 0.5));
     }
+    this.#prepareOyster();
     this.#marker = this.add.graphics().setDepth(GROUND + 9_000);
     this.#alerts = this.add.graphics().setDepth(GROUND + 9_001);
     for (const model of PLACES) {
@@ -173,6 +178,7 @@ export class ParkScene extends Phaser.Scene {
     this.#drawPeople(Math.min(delta, 100) / 1000);
     this.#drawIcons(state, time);
     this.#drawTip(state, time, Math.min(delta, 100) / 1000);
+    this.#drawOyster(state, time, Math.min(delta, 100) / 1000);
     this.#animateWater(time);
     this.#showWeather(currentWeatherOf(state), Math.min(delta, 100) / 1000);
     this.#animateSky(state, paused ? 0 : seconds);
@@ -287,7 +293,7 @@ export class ParkScene extends Phaser.Scene {
       this.#pickedUp += seconds;
       const gone = this.#pickedUp / 1.1;
       this.#tipImage.setVisible(false);
-      this.#tipText.setPosition(snap(this.#tip.x), snap(this.#tip.y - (30 + 46 * gone))).setAlpha(Math.min(1, 2 - 2 * gone)).setScale(letters);
+      this.#tipText.setPosition(snap(this.#tip.x), snap(this.#tip.y - ((this.#tip.golden ? 48 : 30) + 46 * gone))).setAlpha(Math.min(1, 2 - 2 * gone)).setScale(letters);
       if (gone < 1) return;
       this.#pickedUp = this.#tip = null;
     }
@@ -295,7 +301,7 @@ export class ParkScene extends Phaser.Scene {
     if (!offered) this.#tip = null;
     else if (!this.#tip) {
       const spot = this.#dropSpot();
-      if (spot) this.#tip = { x: spot[0], y: spot[1], age: 0, lift: 0 };
+      if (spot) this.#tip = { x: spot[0], y: spot[1], age: 0, lift: 0, golden: offered.golden, unseen: 0 };
     }
     this.#tipImage.setVisible(this.#tip !== null);
     this.#tipText.setVisible(this.#tip !== null);
@@ -303,7 +309,12 @@ export class ParkScene extends Phaser.Scene {
     this.#tipText.setText(`+${formatEuros(offered.cents)}`);
     const tip = this.#tip;
     tip.age += seconds;
-    const last = offered.ticksLeft < TICKS_PER_DAY;
+    // Un billet doré attend sans limite : si le joueur est parti regarder ailleurs, il le rejoint.
+    const [left, top] = this.#view.corner;
+    if (tip.golden) tip.unseen = this.isFree(((tip.x - left) * zoom) / ratio, ((tip.y - top) * zoom) / ratio) ? 0 : tip.unseen + seconds;
+    if (tip.unseen > 8) this.#tip = null;
+    this.#tipImage.setFrame(tip.golden ? "goldenTip" : "tip");
+    const last = !offered.golden && offered.ticksLeft < TICKS_PER_DAY;
     const alpha = last ? 0.7 + 0.3 * Math.sin(time / 200) : 1;
     // Il descend en se balançant, comme une feuille, puis saute sur place à intervalles réguliers.
     const fall = Math.min(1, tip.age / FLUTTER_SECONDS);
@@ -320,12 +331,13 @@ export class ParkScene extends Phaser.Scene {
     if (fall === 1) {
       // Une onde dorée part à chaque atterrissage.
       const spread = (beat + 0.6) % 1;
-      this.#tipGlow.fillStyle(0xffe58a, 0.3 * (1 - spread)).fillEllipse(tip.x, tip.y, 60 + 70 * spread, 30 + 35 * spread);
-      this.#tipGlow.lineStyle(5 - 3 * spread, 0xffc929, 1 - spread).strokeEllipse(tip.x, tip.y, 60 + 70 * spread, 30 + 35 * spread);
+      const wide = tip.golden ? 90 : 60;
+      this.#tipGlow.fillStyle(0xffe58a, 0.3 * (1 - spread)).fillEllipse(tip.x, tip.y, wide + 70 * spread, wide / 2 + 35 * spread);
+      this.#tipGlow.lineStyle(5 - 3 * spread, 0xffc929, 1 - spread).strokeEllipse(tip.x, tip.y, wide + 70 * spread, wide / 2 + 35 * spread);
     }
     const y = tip.y - lift;
     this.#tipImage.setPosition(snap(tip.x + sway), snap(y)).setScale(ICON_SCALE * (1 + 0.14 * squash), ICON_SCALE * (1 - 0.2 * squash + 0.08 * hop)).setAlpha(alpha);
-    this.#tipText.setPosition(snap(tip.x), snap(tip.y - (26 + lift * 0.8))).setScale((1 + 0.12 * hop) * letters).setAlpha(fall);
+    this.#tipText.setPosition(snap(tip.x), snap(tip.y - (26 + lift * 0.8 + (tip.golden ? 18 : 0)))).setScale((1 + 0.12 * hop) * letters).setAlpha(fall);
     this.#twinkles.forEach((star, i) => {
       // Chaque éclat grandit et disparaît à son tour, autour du billet.
       const turn = time / 1_400 + i / this.#twinkles.length;
@@ -342,10 +354,45 @@ export class ParkScene extends Phaser.Scene {
     return Math.abs(wx - this.#tip.x) <= 40 * size && wy <= this.#tip.y + 22 * size && wy >= this.#tip.y - (50 + this.#tip.lift) * size;
   }
 
+  #prepareOyster(): void {
+    const { x, y, w, d } = OYSTER_SPOT;
+    const [cx, cy] = project(x + w / 2, y + d / 2);
+    this.#oysterGlow = this.add.graphics().setDepth(x + y + 0.4);
+    const image = () => this.add.image(cx, cy + OYSTER_HEIGHT * 0.36, "icons").setOrigin(0.5, 1).setDepth(x + y + 1);
+    this.#oyster = { now: image(), before: image().setAlpha(0), key: "", x: cx, y: cy };
+  }
+
+  /** L'huître près de l'entrée. Elle s'ouvre en fondu, et un halo calme l'entoure quand la perle est mûre. */
+  #drawOyster(state: DeepReadonly<GameState>, time: number, seconds: number): void {
+    const oyster = this.#oyster;
+    const look = lookOf(state);
+    const key = oysterKey(look);
+    if (!this.textures.exists(key)) this.textures.addCanvas(key, drawOyster(look));
+    if (oyster.key !== key) {
+      if (oyster.key) oyster.before.setTexture(oyster.key).setAlpha(1);
+      oyster.now.setTexture(key).setAlpha(oyster.key ? 0 : 1);
+      oyster.key = key;
+    }
+    // L'ancienne image reste pleine dessous, puis s'efface : jamais de trou pendant le fondu.
+    if (oyster.now.alpha < 1) oyster.now.setAlpha(Math.min(1, oyster.now.alpha + 2 * seconds));
+    else if (oyster.before.alpha > 0) oyster.before.setAlpha(Math.max(0, oyster.before.alpha - 3 * seconds));
+    this.#oysterGlow.clear();
+    if (look.stage !== "ripe") return;
+    const wave = (Math.sin(time / 900) + 1) / 2;
+    for (const [i, alpha] of [0.16, 0.2, 0.26].entries()) this.#oysterGlow.fillStyle(0xffe58a, alpha).fillEllipse(oyster.x, oyster.y + 9, 184 - 28 * i + 12 * wave, 92 - 14 * i + 6 * wave);
+  }
+
+  /** De loin, la zone reste assez large pour un doigt. */
+  touchesOyster(wx: number, wy: number): boolean {
+    if (!this.#read().variables.pearls) return false;
+    const size = Math.max(1, (0.65 * this.#view.ratio) / this.#view.zoom);
+    return Math.abs(wx - this.#oyster.x) <= (OYSTER_WIDTH / 2) * size && Math.abs(wy - (this.#oyster.y - OYSTER_HEIGHT * 0.14)) <= (OYSTER_HEIGHT / 2) * size;
+  }
+
   pickUpTip(): void {
     if (!this.#tip) return;
     this.#pickedUp = 0;
-    for (let i = 0; i < 2; i++) this.#burst(this.#tip.x, this.#tip.y - 6, 14);
+    for (let i = 0; i < 2; i++) this.#burst(this.#tip.x, this.#tip.y - 6, this.#tip.golden ? 60 : 14);
   }
 
   #animateWater(time: number): void {

@@ -1,4 +1,5 @@
-import { ATTRACTIONS, isAttraction, MIN_LEVEL, priceOf, SERVICES, capacityOf, upgradePriceOf, type ModelId } from "./catalog.ts";
+import { ATTRACTIONS, isAttraction, MIN_LEVEL, priceOf, SERVICES, upgradePriceOf, type ModelId } from "./catalog.ts";
+import { seatsOf } from "./effects.ts";
 import { forecastOf } from "./forecast.ts";
 import { reportOf } from "./places.ts";
 import type { DeepReadonly, GameState } from "./state.ts";
@@ -30,11 +31,11 @@ function purchasesOf({ buildings }: DeepReadonly<GameState>): Purchase[] {
 function reliefPurchaseOf(state: DeepReadonly<GameState>, purchases: Purchase[]): Purchase | null {
   const lastDay = state.clock.phase === "report" ? state.today : state.yesterday;
   const crowded = state.buildings.filter((building) => {
-    const { id, model, level } = building;
+    const { id, model } = building;
     const day = lastDay?.places[id];
     const status = reportOf(state, lastDay, building)?.status;
     if (isAttraction(model) || !day || (status !== "blocked" && status !== "busy")) return false;
-    return capacityOf(model, level) <= day.seatTicks / day.openTicks;
+    return seatsOf(state, building) <= day.seatTicks / day.openTicks;
   });
   return purchases.find(({ building }) => crowded.some(({ id }) => id === building)) ?? null;
 }

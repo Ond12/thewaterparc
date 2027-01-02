@@ -1,6 +1,7 @@
 import balance from "../catalog/balance.json" with { type: "json" };
 import settings from "../catalog/seasons.json" with { type: "json" };
 import { visitorsOf, type ModelId } from "./catalog.ts";
+import { effectsOf } from "./effects.ts";
 import { goalOf } from "./goals.ts";
 import type { DeepReadonly, GameState } from "./state.ts";
 import { entryPriceOf } from "./systems/visitors.ts";
@@ -45,9 +46,10 @@ export const nextSeasonBonusOf = (state: ReadState): number => bonusForRecord(Ma
 /** Les objectifs ne se paient qu'une fois : ceux déjà atteints sont donnés dès l'ouverture, pour ne pas repartir plus lentement que la première fois. */
 export const seasonStartCashOf = ({ goals }: ReadState): number => goals.reduce((sum, id) => sum + goalOf(id).rewardCents, balance.startCashCents);
 
-/** Visiteurs attirés par une attraction, thème de la saison compris. */
-export function themedVisitorsOf({ season, variables }: ReadState, model: ModelId, level: number): number {
-  const visitors = visitorsOf(model, level);
+/** Visiteurs attirés par une attraction, étoiles et thème de la saison compris. */
+export function themedVisitorsOf(state: ReadState, model: ModelId, level: number): number {
+  const { season, variables } = state;
+  const visitors = Math.round((visitorsOf(model, level) * effectsOf(state, model).crowdPercent) / 100);
   const theme = season.theme && variables.seasons ? themeOf(season.theme) : null;
   return theme?.models.includes(model) ? Math.round((visitors * theme.visitorsPercent) / 100) : visitors;
 }

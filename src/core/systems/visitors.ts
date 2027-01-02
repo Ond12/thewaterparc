@@ -3,9 +3,9 @@ import staffing from "../../catalog/staff.json" with { type: "json" };
 import settings from "../../catalog/visitors.json" with { type: "json" };
 import { runningAnimationOf } from "../animations.ts";
 import { buffEffectOf } from "../buffs.ts";
-import { isAttraction, NEEDS, prestigeOf, reliefOf, capacityOf, useTicksOf, type ModelId } from "../catalog.ts";
+import { isAttraction, NEEDS, prestigeOf, reliefOf, useTicksOf, type ModelId } from "../catalog.ts";
 import { themedVisitorsOf } from "../season.ts";
-import { effectsOf, parkEffectOf } from "../effects.ts";
+import { arrivalJoyOf, effectsOf, parkEffectOf, seatsOf } from "../effects.ts";
 import { closureOf, placeOf } from "../places.ts";
 import { nextRandom } from "../lib/random.ts";
 import { reputationFactorOf, reputationOf } from "../reputation.ts";
@@ -82,7 +82,7 @@ function weatherFactorOf(state: DeepReadonly<GameState>, attracted: Attendance["
   if (base === 0) return visitorsPercent / 100;
   const coming = attracted.reduce((sum, { model, visitors }) => {
     const sheltered = kind === "rain" && effectsOf(state, model).rainproof;
-    return sum + (visitors * (sheltered ? 100 : visitorsPercent)) / 100;
+    return sum + (visitors * (sheltered ? effectsOf(state, model).rainPercent : visitorsPercent)) / 100;
   }, 0);
   return coming / base;
 }
@@ -142,7 +142,7 @@ function welcome(state: GameState): void {
   const rooms = state.buildings.filter(({ model }) => model === "changingRooms").filter((building) => !closureOf(building));
   const first = best(rooms, (room) => -waitAt(state, room, occupancy.get(room.id)));
   if (first) walkTo(state, visitor, first);
-  changeSatisfaction(state, visitor, (runningAnimationOf(state)?.satisfaction ?? 0) + buffEffectOf(state, "satisfaction") + statEffectOf(state, "welcome"));
+  changeSatisfaction(state, visitor, (runningAnimationOf(state)?.satisfaction ?? 0) + buffEffectOf(state, "satisfaction") + statEffectOf(state, "welcome") + arrivalJoyOf(state));
   state.visitors.push(visitor);
 }
 
@@ -283,11 +283,11 @@ function choose(state: GameState, visitor: Visitor, occupancy: Map<number, Occup
 }
 
 /** Attente estimée, en tours. */
-function waitAt(state: GameState, { model, level }: Building, place: Occupancy | undefined): number {
+function waitAt(state: GameState, building: Building, place: Occupancy | undefined): number {
   if (!state.variables.queues) return 0;
-  const capacity = capacityOf(model, level);
+  const capacity = seatsOf(state, building);
   const ahead = (place?.using ?? 0) + (place?.queue.length ?? 0) + 1 - capacity;
-  return ahead <= 0 ? 0 : (ahead * useTicksOf(model)) / capacity;
+  return ahead <= 0 ? 0 : (ahead * useTicksOf(building.model)) / capacity;
 }
 
 /** Sans plan du parc, la durée d'un trajet est tirée au hasard. */

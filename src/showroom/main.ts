@@ -8,6 +8,11 @@ import { Comments } from "./comments.ts";
 import { matcherOf, Pictures, recolor } from "./recolor.ts";
 import { FREE, lookOf, nameLevel, shortStage, stageOf, STAGES } from "./stages.ts";
 import { STYLES, type Style } from "./styles.ts";
+import { THEMES } from "./themes/index.ts";
+import alsaceUrl from "./themes/images/alsace.png";
+import japanUrl from "./themes/images/japon.png";
+import newYorkUrl from "./themes/images/newyork.png";
+import parisUrl from "./themes/images/paris.png";
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", className = ""): HTMLElementTagNameMap[K] {
@@ -23,7 +28,7 @@ const ORDER = Object.values(CATEGORIES).flatMap((category) => [...category.model
 
 let model: ModelId = ORDER[0]!;
 let level = 0;
-type View = "one" | "all" | "styles" | "notes";
+type View = "one" | "all" | "styles" | "themes" | "notes";
 let view: View = "one";
 
 // Un peintre par palette, créé au premier usage. `null` : les couleurs actuelles du jeu.
@@ -313,9 +318,43 @@ palettePick.addEventListener("change", () => choose(STYLES.find(({ id }) => id =
 
 const comments = new Comments(() => ({ model, level }), (id, to) => go(id, to));
 
-// 6. Navigation : l'adresse garde le bâtiment et le niveau, par exemple #snackBar-10
+// 6. Les thèmes : un même bout de parc, habillé de quatre façons. Images faites par `npm run themes`
 
-const hashOf = () => (view === "all" ? "tout" : view === "styles" ? "palettes" : view === "notes" ? "commentaires" : `${model}-${level === FREE ? "libre" : level}`);
+const THEME_IMAGES: Record<string, string> = { japon: japanUrl, paris: parisUrl, newyork: newYorkUrl, alsace: alsaceUrl };
+const themeBig = el<HTMLDialogElement>("theme-big");
+for (const { id, name, text, changes } of THEMES) {
+  const card = make("li");
+  const image = make("img");
+  Object.assign(image, { src: THEME_IMAGES[id], alt: `Le parc au thème ${name}` });
+  const button = make("button");
+  button.setAttribute("aria-label", `Voir ${name} en grand`);
+  button.append(image);
+  button.addEventListener("click", () => {
+    const large = el<HTMLImageElement>("theme-image");
+    Object.assign(large, { src: image.src, alt: image.alt });
+    // Un nombre entier de pixels d'écran par pixel du dessin, pour qu'il reste net.
+    const ratio = devicePixelRatio || 1;
+    const scale = Math.max(Math.round(ratio), Math.floor((innerWidth * ratio) / image.naturalWidth)) / ratio;
+    large.style.width = `${image.naturalWidth * scale}px`;
+    el("theme-name").textContent = name;
+    themeBig.showModal();
+    const scroll = el("theme-scroll");
+    scroll.scrollTo((scroll.scrollWidth - scroll.clientWidth) / 2, 0);
+  });
+  const list = make("dl");
+  for (const [part, change] of Object.entries(changes)) {
+    const row = make("div");
+    row.append(make("dt", part), make("dd", change));
+    list.append(row);
+  }
+  card.append(button, make("h2", name), make("p", text), list);
+  el("themes-list").append(card);
+}
+el("theme-close").addEventListener("click", () => themeBig.close());
+
+// 7. Navigation : l'adresse garde le bâtiment et le niveau, par exemple #snackBar-10
+
+const hashOf = () => (view === "all" ? "tout" : view === "styles" ? "palettes" : view === "themes" ? "themes" : view === "notes" ? "commentaires" : `${model}-${level === FREE ? "libre" : level}`);
 function go(id: ModelId, to: number, next: View = "one"): void {
   const changed = id !== model || stepButtons.length === 0;
   model = id;
@@ -331,10 +370,12 @@ function go(id: ModelId, to: number, next: View = "one"): void {
   comments.show();
   buildingPick.value = id;
   stagePick.value = String(STAGES[stageOf(level)]);
-  for (const name of ["one", "all", "styles", "notes"] as const) {
+  for (const name of ["one", "all", "styles", "themes", "notes"] as const) {
     el(name).hidden = name !== view;
     el(`view-${name}`).setAttribute("aria-pressed", String(name === view));
   }
+  // Les thèmes sont de simples images : rien à attendre.
+  el("loading").hidden = !loading || view === "themes";
   if (moved) scrollTo(0, 0);
   if (changed || moved) {
     // Garde le bâtiment choisi visible dans la liste, sans faire bouger la page.
@@ -353,6 +394,7 @@ function follow(): void {
   const found = PLACES.find((place) => place === id);
   if (hash === "tout") return go(model, level, "all");
   if (hash === "palettes") return go(model, level, "styles");
+  if (hash === "themes") return go(model, level, "themes");
   if (hash === "commentaires") return go(model, level, "notes");
   const wanted = at === "libre" ? FREE : Number(at);
   go(found ?? model, found ? (Number.isInteger(wanted) ? wanted : 0) : level);
@@ -361,12 +403,13 @@ addEventListener("hashchange", follow);
 el("view-one").addEventListener("click", () => go(model, level));
 el("view-all").addEventListener("click", () => go(model, level, "all"));
 el("view-styles").addEventListener("click", () => go(model, level, "styles"));
+el("view-themes").addEventListener("click", () => go(model, level, "themes"));
 el("view-notes").addEventListener("click", () => go(model, level, "notes"));
 el("less").addEventListener("click", () => go(model, level - 1));
 el("more").addEventListener("click", () => go(model, level + 1));
 el<HTMLInputElement>("slider").addEventListener("input", (event) => go(model, Number((event.target as HTMLInputElement).value)));
 
-// 7. Animation
+// 8. Animation
 
 let frozen = false;
 let clock = 0;

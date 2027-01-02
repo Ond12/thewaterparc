@@ -21,6 +21,12 @@ export type Buff = {
 export const buffOf = (id: BuffId): Buff => settings.list[id] as Buff;
 export const MODEL_PARK = settings.modelPark as { activeBuffs: number; effect: BuffEffect; strength: number };
 
+/** Réglage de test d'un buff : toujours actif, ou désactivé. */
+export type ForcedBuff = "on" | "off";
+export const FORCED: readonly ForcedBuff[] = ["on", "off"];
+export const BUFF_KEYS = [...BUFFS, "modelPark"] as const;
+export type BuffKey = (typeof BUFF_KEYS)[number];
+
 type ReadState = DeepReadonly<GameState>;
 
 export const newBuffs = (): GameState["buffs"] => ({
@@ -35,13 +41,20 @@ export function strengthAfter(id: BuffId, days: number): number {
 }
 
 /** Force actuelle, 0 si le buff n'est pas actif ou si les buffs sont coupés. */
-export const buffStrengthOf = ({ buffs, variables }: ReadState, id: BuffId): number =>
-  variables.buffs ? strengthAfter(id, buffs.days[id]) : 0;
+export function buffStrengthOf({ buffs, variables }: ReadState, id: BuffId): number {
+  const forced = buffs.forced?.[id];
+  if (!variables.buffs || forced === "off") return 0;
+  return forced === "on" ? buffOf(id).max : strengthAfter(id, buffs.days[id]);
+}
 
 export const activeBuffsOf = (state: ReadState): BuffId[] => BUFFS.filter((id) => buffStrengthOf(state, id) > 0);
 
 /** Assez de buffs en même temps donnent un bonus de plus. */
-export const isModelPark = (state: ReadState): boolean => activeBuffsOf(state).length >= MODEL_PARK.activeBuffs;
+export function isModelPark(state: ReadState): boolean {
+  const forced = state.buffs.forced?.modelPark;
+  if (!state.variables.buffs || forced === "off") return false;
+  return forced === "on" || activeBuffsOf(state).length >= MODEL_PARK.activeBuffs;
+}
 
 /** Total de tous les buffs actifs sur une même chose. */
 export function buffEffectOf(state: ReadState, effect: BuffEffect): number {

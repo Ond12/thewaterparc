@@ -7,7 +7,6 @@ import {
   priceOf,
   resaleValueOf,
   SERVICES,
-  capacityOf,
   TOP_LEVEL,
   upgradePriceOf,
   pointsOf,
@@ -53,6 +52,7 @@ import {
   describeDebuff,
   describeTraining,
   describeEffect,
+  viewOyster,
   describeNextWeather,
   describeWeather,
   describeTiers,
@@ -86,6 +86,8 @@ import { prepareAchievements, renderAchievements } from "./achievements.ts";
 import { GESTURE_TRIES } from "../core/training.ts";
 import { prepareBuffs, renderBuffs } from "./buffs.ts";
 import { seasonBestOf, seasonTargetOf, themedVisitorsOf } from "../core/season.ts";
+import { seatsOf } from "../core/effects.ts";
+import { preparePearls, renderPearls } from "./pearls.ts";
 import { prepareSeason, renderSeason } from "./season.ts";
 import { prepareTraining, renderTraining } from "./training.ts";
 import { prepareHistory, renderHistory } from "./history.ts";
@@ -139,6 +141,7 @@ function use(next: GameSession): void {
     if (event.type === "goalReached") news.goals.push(event);
     if (event.type === "achievementReached") news.tiers.push(event);
     if (event.type === "buffStarted" || event.type === "buffLost") news.buffs.push(describeEvent(event));
+    if (["pearlRipe", "pearlPicked", "pearlLost", "starAdded"].includes(event.type)) news.buffs.push(describeEvent(event));
     if (event.type === "seasonReady") news.buffs.push(describeEvent(event));
     if (event.type === "seasonStarted") {
       fillShops();
@@ -203,6 +206,7 @@ function render(): void {
   renderStaff();
   renderTraining(session.state);
   renderSeason(session.state);
+  renderPearls(session.state);
   renderWeather();
   renderActions();
   renderBuffs(session.state, el("buffs-count"));
@@ -284,7 +288,7 @@ const entryPriceAfter = (id: number) =>
 
 const describeStats = (model: ModelId, level: number) => {
   const attracted = isAttraction(model) ? `attire ${themedVisitorsOf(session.state, model, level)} · ` : "";
-  return `${attracted}${capacityOf(model, level)} places`;
+  return `${attracted}${seatsOf(session.state, { model, level })} places`;
 };
 
 function button(key: string, text: string, purpose: string, onClick: () => void): HTMLButtonElement {
@@ -335,6 +339,7 @@ function prepareActions(): void {
   );
   el("charge-animations").addEventListener("click", () => report(session.admin({ type: "chargeAnimations" }), "La jauge est pleine."));
   el("offer-tip").addEventListener("click", () => report(session.admin({ type: "offerTip" }), "Un pourboire est apparu."));
+  el("offer-golden").addEventListener("click", () => report(session.admin({ type: "offerTip", golden: true }), "Un pourboire doré est apparu."));
 }
 
 function prepareWeather(): void {
@@ -375,7 +380,7 @@ function renderActions(): void {
   const catching = document.querySelector<HTMLButtonElement>('[data-key="catch-tip"]')!;
   catching.disabled = !tips.offered;
   catching.classList.toggle("main", tips.offered !== null);
-  setText("tip-text", tips.offered ? `+${formatMoney(tips.offered.cents)}, disparaît dans ${formatWait(tips.offered.ticksLeft)}` : "Un visiteur content en laisse parfois un");
+  setText("tip-text", tips.offered ? `+${formatMoney(tips.offered.cents)}, ${tips.offered.golden ? "doré, il vous attend" : `disparaît dans ${formatWait(tips.offered.ticksLeft)}`}` : "Un visiteur content en laisse parfois un");
   document.querySelector<HTMLButtonElement>('[data-key="greet"]')!.disabled = greeting.waiting === 0;
   const { cents, family } = nextGreetingOf(session.state);
   setText("greeting-text", `${greeting.waiting} en file, +${formatMoney(cents)}${family ? " (famille)" : ""}`);
@@ -487,7 +492,7 @@ function renderParameters(): void {
   const { animations, buildings, goals, history, staff, variables: switches } = session.state;
   const panel = el("panel-parameters");
   if (panel.hidden) return;
-  const signature = JSON.stringify([buildings.map(({ id, level }) => [id, level]), staff, switches.reputation, switches.lifeguards, currentWeatherOf(session.state), history.length, goals.length, tiersReachedOf(session.state), session.state.buffs.days, switches.buffs, session.state.training.points, switches.training, animations.running?.kind, gameNumber]);
+  const signature = JSON.stringify([buildings.map(({ id, level }) => [id, level]), staff, switches.reputation, switches.lifeguards, currentWeatherOf(session.state), history.length, goals.length, tiersReachedOf(session.state), session.state.buffs.days, switches.buffs, session.state.training.points, switches.training, session.state.pearls.held, session.state.pearls.stars, switches.pearls, animations.running?.kind, gameNumber]);
   if (signature === shownParameters) return;
   shownParameters = signature;
   panel.replaceChildren(...parameterSections(session.state));
@@ -540,7 +545,7 @@ function renderPark(): void {
     debuffs.id = `debuffs-${id}`;
     debuffs.className = "debuffs";
     const name = row.querySelector("strong")!;
-    name.title = describeEffect(model);
+    name.title = describeEffect(model, session.state.pearls.stars[model]);
     name.after(live, condition);
     const upkeep = document.createElement("div");
     upkeep.className = "upkeep";
@@ -694,9 +699,10 @@ function renderAffordable(): void {
 function renderOccupancy(): void {
   renderConditions();
   const occupancy = occupancyOf(session.state);
-  for (const { id, model, level } of session.state.buildings) {
+  for (const building of session.state.buildings) {
+    const { id } = building;
     const { using, queue } = occupancy.get(id) ?? { using: 0, queue: [] };
-    setText(`occupancy-${id}`, `${using}/${capacityOf(model, level)} places · ${queue.length} en file`);
+    setText(`occupancy-${id}`, `${using}/${seatsOf(session.state, building)} places · ${queue.length} en file`);
   }
 }
 
@@ -814,6 +820,7 @@ function renderVariables(): void {
     weather: weathers[currentWeatherOf(state)],
     buffs: `${activeBuffsOf(state).length} actifs`,
     training: describeTraining(state),
+    pearls: viewOyster(state).held,
     breakdowns: `${state.buildings.filter(({ repairTicks }) => repairTicks !== null).length} en panne`,
   };
   for (const key of VARIABLES) {
@@ -1061,6 +1068,14 @@ prepareTraining(
   // Le geste se joue dans le jeu. Ici, il est toujours réussi.
   () => report(session.dispatch({ type: "finishGesture", hits: GESTURE_TRIES }), "Geste réussi (test)."),
 );
+preparePearls(el("pearls"), (command) => {
+  const result = session.dispatch(command);
+  if (!result.ok) report(result, "");
+  else store();
+  return result;
+});
+el("ripe-pearl").addEventListener("click", () => report(session.admin({ type: "setOyster", kind: session.state.pearls.kind, ripe: true }), "La perle est mûre."));
+el("add-pearls").addEventListener("click", () => report(session.admin({ type: "setPearls", count: session.state.pearls.held + 5 }), "5 perles ajoutées."));
 prepareSeason(el("season"), (command) => {
   const result = session.dispatch(command);
   report(result, `Saison ${session.state.season.number} : un nouveau parc.`);

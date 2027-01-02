@@ -1,6 +1,6 @@
 import settings from "../../catalog/visitors.json" with { type: "json" };
-import { NEEDS, reliefOf, satisfactionFactorOf, capacityOf, useTicksOf } from "../catalog.ts";
-import { effectsOf } from "../effects.ts";
+import { NEEDS, reliefOf, satisfactionFactorOf, useTicksOf } from "../catalog.ts";
+import { effectsOf, seatsOf } from "../effects.ts";
 import type { Emit } from "../events.ts";
 import { closureOf, placeOf } from "../places.ts";
 import type { Building, GameState, Visitor } from "../state.ts";
@@ -27,7 +27,7 @@ export function updateAttractions(state: GameState, emit: Emit): void {
     const place = occupancy.get(building.id);
     if (!place || closureOf(building)) continue;
     // Quand les files sont coupées, tout le monde entre, même au-delà de la capacité.
-    const capacity = capacityOf(building.model, building.level);
+    const capacity = seatsOf(state, building);
     let free = state.variables.queues ? capacity - place.using : Infinity;
     let { using } = place;
     let waiting = place.queue.length;
@@ -60,7 +60,7 @@ function startUse(state: GameState, visitor: Visitor, { id, model }: Building, w
   }
   stats.visits += 1;
   if (model === "snackBar") {
-    const priceCents = snackPriceOf(state);
+    const priceCents = Math.round((snackPriceOf(state) * effectsOf(state, model).salesPercent) / 100);
     sellSnack(state, priceCents);
     stats.incomeCents += priceCents;
   }
@@ -79,7 +79,7 @@ function finishUse(state: GameState, visitor: Visitor, building: Building, emit:
     visitor.needs[need] -= amount;
     relieved += amount;
   }
-  changeSatisfaction(state, visitor, relieved * settings.satisfactionPerRelief * satisfactionFactorOf(model, weatherOf(weather).joyPercent));
+  changeSatisfaction(state, visitor, (relieved * settings.satisfactionPerRelief * satisfactionFactorOf(model, weatherOf(weather).joyPercent) * effectsOf(state, model).joyPercent) / 100);
   if (state.variables.hunger) visitor.needs.hunger = Math.min(100, visitor.needs.hunger + effectsOf(state, model).hunger);
   dislikeDirt(state, visitor, building);
   visitor.lastBuilding = id;

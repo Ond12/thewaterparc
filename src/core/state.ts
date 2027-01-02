@@ -3,16 +3,17 @@ import balance from "../catalog/balance.json" with { type: "json" };
 import greetingSettings from "../catalog/greeting.json" with { type: "json" };
 import { newRecords, type AchievementId, type Records } from "./achievements.ts";
 import type { AnimationId } from "./animations.ts";
-import { newBuffs, type BuffId } from "./buffs.ts";
+import { newBuffs, type BuffId, type ForcedBuff } from "./buffs.ts";
 import { NEEDS, type ModelId, type Need } from "./catalog.ts";
 import type { GoalId } from "./goals.ts";
+import { newPearls, type Pearls } from "./pearls.ts";
 import { firstSeason, type ThemeId } from "./season.ts";
 import { isSeed } from "./lib/random.ts";
 import { noStaff, type Staff } from "./staff.ts";
 import { newTraining, type Training } from "./training.ts";
 import { newWeather, type WeatherState } from "./weather.ts";
 
-export const SAVE_VERSION = 30;
+export const SAVE_VERSION = 33;
 /** Durée réelle d'un tour à la vitesse normale : une journée dure 5,6 secondes. */
 export const TICK_MS = 3.125;
 export const TICKS_PER_DAY = balance.ticksPerDay;
@@ -77,7 +78,7 @@ export type Visitor = {
 };
 
 /** Ce que le panneau admin peut couper chez les visiteurs, pour tester chaque variable séparément. */
-export const VARIABLES = ["satisfaction", ...NEEDS, "queues", "walking", "reputation", "lifeguards", "cleanliness", "breakdowns", "effects", "weather", "buffs", "training", "seasons"] as const;
+export const VARIABLES = ["satisfaction", ...NEEDS, "queues", "walking", "reputation", "lifeguards", "cleanliness", "breakdowns", "effects", "weather", "buffs", "training", "seasons", "pearls"] as const;
 export type Variable = (typeof VARIABLES)[number];
 
 export const allVariablesOn = (): Record<Variable, boolean> => ({
@@ -97,6 +98,7 @@ export const allVariablesOn = (): Record<Variable, boolean> => ({
   buffs: true,
   training: true,
   seasons: true,
+  pearls: true,
 });
 
 /** Ce qui s'est passé dans un élément du parc pendant une journée. Les durées sont en tours. */
@@ -248,6 +250,8 @@ export type GameState = {
     days: Record<BuffId, number>;
     /** Séries arrêtées depuis l'ouverture : la journée ne compte pas pour elles. */
     lostToday: BuffId[];
+    /** Réglages de test : toujours actif au maximum, ou jamais. Absent : les séries décident. */
+    forced?: Partial<Record<BuffId | "modelPark", ForcedBuff>>;
   };
   animations: {
     /** Remplissage de la jauge, en tours d'ouverture. */
@@ -257,8 +261,8 @@ export type GameState = {
   tips: {
     /** Temps d'ouverture avant qu'un visiteur puisse laisser un pourboire. */
     waitTicks: number;
-    /** Pourboire à attraper avant qu'il disparaisse. */
-    offered: { cents: number; ticksLeft: number } | null;
+    /** Pourboire à attraper avant qu'il disparaisse. Un doré ne disparaît pas. */
+    offered: { cents: number; golden: boolean; ticksLeft: number } | null;
   };
   /** Temps d'ouverture avant le prochain coup de main du joueur. */
   help: { waitTicks: number };
@@ -272,6 +276,7 @@ export type GameState = {
   };
   weather: WeatherState;
   training: Training;
+  pearls: Pearls;
   season: {
     /** 1 pour le premier parc. */
     number: number;
@@ -316,6 +321,7 @@ export function createState(seed: number): GameState {
     greeting: newGreeting(),
     weather: newWeather(seed),
     training: newTraining(),
+    pearls: newPearls(seed),
     season: firstSeason(),
     variables: allVariablesOn(),
   };

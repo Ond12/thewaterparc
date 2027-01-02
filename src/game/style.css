@@ -106,10 +106,11 @@ button:disabled { background: #e2d5b4; box-shadow: inset 2px 2px 0 #efe5c9, inse
 #message { max-width: min(460px, calc(100vw - 16px)); min-height: 32px; padding: 4px 12px; background: rgb(35 48 74 / 0.94); color: #fff; font-size: 21px; transition: opacity 0.3s; }
 #message.gone { opacity: 0; }
 #dock { display: flex; gap: 4px; padding: 4px; border: 2px solid var(--ink); background: var(--sand); box-shadow: var(--raised); pointer-events: auto; }
-#dock button, #manage-open, #staff-open { display: grid; justify-items: center; width: 68px; height: 56px; padding: 2px 0 4px; align-content: start; line-height: 1; font-size: 16px; }
+#dock button, #manage-open, #staff-open, #pearls-open { display: grid; justify-items: center; width: 68px; height: 56px; padding: 2px 0 4px; align-content: start; line-height: 1; font-size: 16px; }
 #dock button[aria-expanded="true"], #manage-open[aria-expanded="true"] { background: var(--title); box-shadow: inset 2px 2px 0 var(--title-dark), inset -2px -2px 0 var(--title-light); color: #fff; }
 #animate { margin-left: 6px; }
-#tray { width: min(740px, calc(100vw - 16px)); pointer-events: auto; }
+/* La place de la fiche reste libre à droite : elle s'ouvre à côté de la boutique, sans la faire bouger. */
+#tray { width: min(740px, calc(100vw - 608px)); pointer-events: auto; }
 #tray h2 { height: 40px; }
 #shelves { overflow-x: auto; padding: 13px 10px 9px; scrollbar-width: thin; }
 #shelves ul { display: flex; gap: 8px; width: max-content; list-style: none; }
@@ -141,7 +142,10 @@ button:disabled { background: #e2d5b4; box-shadow: inset 2px 2px 0 #efe5c9, inse
 #manage-corner { position: fixed; z-index: 3; left: var(--left); bottom: var(--bottom); }
 /* Sous les fenêtres : une fiche ou la boutique ouverte passe devant. */
 #side { position: fixed; left: var(--left); bottom: calc(var(--bottom) + 74px); display: grid; gap: 6px; }
-#manage-open, #staff-open { width: 68px; height: 68px; padding-top: 8px; background: var(--sand); }
+#manage-open, #staff-open, #pearls-open { width: 68px; height: 68px; padding-top: 8px; background: var(--sand); }
+#pearls-open { align-content: space-between; padding: 4px 4px 5px; }
+#pearls-open b { width: 100%; height: 6px; border: 1px solid var(--ink); background: #e8e3d4; overflow: hidden; }
+#pearls-bar { display: block; height: 100%; background: #b583d6; }
 #manage { position: absolute; left: 0; bottom: calc(100% + 8px); display: grid; width: 190px; padding: 4px; list-style: none; }
 #manage button { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 8px; border: 0; background: none; box-shadow: none; font-size: 21px; }
 #manage button:hover { background: var(--title); color: #fff; }
@@ -170,7 +174,12 @@ button:disabled { background: #e2d5b4; box-shadow: inset 2px 2px 0 #efe5c9, inse
 #card-points { display: flex; justify-content: space-between; height: 30px; list-style: none; font-size: 16px; }
 #card-points i { display: block; width: 78px; background: repeating-linear-gradient(90deg, #d5bf8a 0 14px, transparent 14px 16px); }
 #card-points b { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--trait) 0 14px, transparent 14px 16px); }
-#card-effect { height: 38px; font-size: 17px; line-height: 19px; overflow: hidden; }
+#card-effect { min-height: 38px; font-size: 17px; line-height: 19px; overflow: hidden; }
+#card-stars { display: flex; align-items: center; justify-content: space-between; min-height: 34px; padding: 0 8px; font-size: 17px; }
+/* L'image d'une étoile, 16 pixels de côté, vient de main.ts. */
+.stars { display: flex; gap: 2px; }
+.stars i { width: 16px; height: 16px; background: var(--star) 0 0 / 100% 100%; image-rendering: pixelated; filter: grayscale(1) brightness(1.1); opacity: 0.35; }
+.stars .won { filter: none; opacity: 1; }
 table { width: 100%; border-collapse: collapse; font-size: 18px; line-height: 1; }
 th { font-weight: 400; text-align: left; }
 thead th, td { width: 74px; text-align: right; }
@@ -203,18 +212,23 @@ textarea { width: 100%; padding: 6px; border: 2px solid; border-color: var(--san
 
 /* Petits téléphones à l'horizontale, puis écran vertical */
 @media (max-height: 480px) {
+  /* Pas assez de hauteur pour deux boutons l'un sur l'autre. */
+  #side { grid-auto-flow: column; }
   #hints { flex-direction: row; }
   #manage { grid-template-columns: 1fr 1fr; width: 372px; }
   #manage li:nth-child(2) { border-top: 0; }
   /* Pas assez de hauteur pour les deux : la fiche passe devant les buffs. */
   #card { top: calc(60px + var(--gap) + env(safe-area-inset-top)); max-height: calc(100% - 68px - var(--gap) - env(safe-area-inset-top) - var(--bottom)); }
 }
+@media (max-width: 1100px) { #tray { justify-self: start; width: calc(100vw - 304px); margin-left: var(--left); } }
 @media (max-width: 900px) {
   /* La boutique suit le bouton Gérer, pour laisser la droite à la fiche. */
   #bottom { justify-items: start; left: calc(var(--left) + 76px); right: var(--right); }
-  #tray { width: calc(100vw - 92px); }
+  #tray { width: calc(100vw - 92px - 288px); margin-left: 0; }
   #dock button { width: 62px; }
 }
+/* À droite des boutons Personnel et Perles, côte à côte. */
+@media (max-height: 480px) and (max-width: 900px) { #message { margin-left: 148px; } }
 @media (max-width: 800px) {
   .cash { width: 118px; } .people { width: 78px; } .price { width: 96px; } .rating { width: 84px; } .day { width: 108px; }
   .pill { padding-right: 6px; }
@@ -261,6 +275,8 @@ textarea { width: 100%; padding: 6px; border: 2px solid; border-color: var(--san
   /* Au-dessus de la boutique et de la ligne des messages. */
   #greet { bottom: calc(var(--bottom) + 114px); }
   #card { top: auto; left: var(--left); width: auto; bottom: calc(var(--bottom) + 72px); max-height: calc(100% - 200px); }
+  /* Boutique ouverte : la fiche se pose juste au-dessus, les deux restent visibles. */
+  body:has(#tray:not([hidden])) #card { bottom: calc(var(--bottom) + 330px); max-height: calc(100% - 330px - 120px - var(--bottom)); }
 }
 
 h3 { margin: 0; font-size: 21px; font-weight: 400; color: var(--title); }
@@ -303,6 +319,21 @@ h3 { margin: 0; font-size: 21px; font-weight: 400; color: var(--title); }
 .medals i { width: 13px; height: 13px; border: 2px solid var(--line); }
 .medals .won { border-color: var(--medal); background: var(--medal); }
 .bronze { --medal: #a9652b; } .argent { --medal: #8c9aa3; } .or { --medal: #d19a00; } .diamant { --medal: #2b9fe0; } .maître { --medal: #8a4fd0; } .légende { --medal: #d8327a; }
+#pearls { display: grid; gap: 8px; }
+/* L'huître à gauche, sa perle et le bouton à droite : rien ne bouge quand la perle mûrit. */
+#pearls .oyster { display: grid; grid-template-columns: 152px minmax(0, 1fr) 150px; grid-template-rows: auto auto auto; align-content: center; align-items: center; gap: 4px 12px; padding: 6px 10px; border: 2px solid; border-color: var(--sand-dark) var(--sand-light) var(--sand-light) var(--sand-dark); background: #cdeaf0; }
+#pearls .oyster-picture { grid-area: 1 / 1 / 4; position: relative; height: 112px; }
+.oyster-picture canvas { position: absolute; inset: 14px 19px; width: 114px; height: 84px; image-rendering: pixelated; transition: opacity 0.5s; }
+#pearls .oyster strong { grid-column: 2 / 4; font-size: 23px; }
+#pearls .oyster .progress { grid-column: 2 / 4; min-height: 22px; }
+#pearls .oyster progress { grid-column: 2; }
+#pearls .pick { grid-column: 3; padding-inline: 4px; }
+#pearls .purse { display: flex; justify-content: space-between; font-size: 21px; }
+#pearls .purse b { font-weight: 400; color: var(--up); }
+#pearls .rule { font-size: 17px; line-height: 1.1; color: var(--soft); }
+#pearls li { display: grid; grid-template-columns: minmax(0, 1fr) auto 104px; align-items: center; column-gap: 10px; }
+#pearls li > span { grid-column: 1 / 3; }
+#pearls li button { grid-area: 1 / 3 / 3; padding-inline: 4px; }
 #season { display: grid; gap: 8px; }
 #season .current { font-size: 22px; line-height: 1; color: var(--title); }
 #season .gain { min-height: 66px; }
@@ -355,7 +386,7 @@ summary { min-height: 44px; padding-top: 10px; cursor: pointer; }
 #training .stat .effect { grid-column: 2 / -1; }
 #training .level, #training .points { text-align: right; }
 #menu-pages .stat[aria-pressed="true"] span { color: #fff; }
-#manage-open.main, #staff-open.main, #manage button.main, #tabs button.main { background: var(--sun); }
+#manage-open.main, #staff-open.main, #pearls-open.main, #manage button.main, #tabs button.main { background: var(--sun); }
 
 #gesture { width: min(420px, calc(100vw - 16px)); height: max-content; }
 #gesture[open] { display: block; }
@@ -374,6 +405,17 @@ summary { min-height: 44px; padding-top: 10px; cursor: pointer; }
 }
 @media (max-width: 480px) {
   #season .gain { min-height: 110px; }
+  #pearls .oyster { grid-template-columns: 114px minmax(0, 1fr); }
+  #pearls .oyster-picture, .oyster-picture canvas { width: 114px; height: 84px; inset: 0; }
+  #pearls .oyster-picture { grid-area: 1 / 1 / 3; }
+  #pearls .oyster strong { grid-column: 2; }
+  #pearls .oyster .progress { grid-column: 2; min-height: 44px; }
+  #pearls .oyster progress { grid-column: 1 / 3; }
+  #pearls .pick { grid-column: 1 / 3; }
+  #pearls li { grid-template-columns: minmax(0, 1fr) 92px; }
+  #pearls li .stars { grid-area: 2 / 1; }
+  #pearls li > span { grid-area: 3 / 1 / 4 / 3; }
+  #pearls li button { grid-area: 1 / 2 / 3; }
   #buffs li { grid-template-columns: 33px minmax(0, 1fr) 72px; }
   #buffs .progress { grid-row: 1; grid-column: 3; }
   #buffs progress { grid-row: 2; grid-column: 3; }

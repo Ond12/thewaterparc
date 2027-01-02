@@ -1,5 +1,6 @@
 import settings from "../catalog/achievements.json" with { type: "json" };
 import { ATTRACTIONS, isAttraction, type ModelId } from "./catalog.ts";
+import { MAX_STARS } from "./pearls.ts";
 import type { DayRecord, DeepReadonly, GameState } from "./state.ts";
 import { entryPriceOf } from "./systems/visitors.ts";
 
@@ -8,7 +9,7 @@ export type AchievementId = keyof typeof settings.list;
 export const ACHIEVEMENTS = Object.keys(settings.list) as AchievementId[];
 export const isAchievementId = (value: unknown): value is AchievementId => typeof value === "string" && Object.hasOwn(settings.list, value);
 
-export const ACHIEVEMENT_GROUPS = ["building", "visitors", "money", "rating", "team", "actions", "secret"] as const;
+export const ACHIEVEMENT_GROUPS = ["building", "visitors", "money", "rating", "team", "actions", "pearls", "secret"] as const;
 export type AchievementGroup = (typeof ACHIEVEMENT_GROUPS)[number];
 
 /** Les meilleurs chiffres et les totaux de la partie, pour les succès. Ils ne servent à aucun autre calcul. */
@@ -19,6 +20,10 @@ export type Records = {
   tips: number;
   shows: number;
   helps: number;
+  /** Perles cueillies, puis cueillettes de perles dorées, puis cueillettes ratées car trop tôt. */
+  pearls: number;
+  goldenPearls: number;
+  lostPearls: number;
   /** Meilleures valeurs. */
   awayMs: number;
   dayVisitors: number;
@@ -42,6 +47,9 @@ export const newRecords = (): Records => ({
   tips: 0,
   shows: 0,
   helps: 0,
+  pearls: 0,
+  goldenPearls: 0,
+  lostPearls: 0,
   awayMs: 0,
   dayVisitors: 0,
   dayGainCents: 0,
@@ -65,7 +73,10 @@ export type Measure =
   | "cashCents"
   | "entryPriceCents"
   | "days"
-  | "snackLead";
+  | "snackLead"
+  | "heldPearls"
+  | "stars"
+  | "fullStars";
 
 export type Achievement = { group: AchievementGroup; measure: Measure; steps: number[]; models?: ModelId[] };
 
@@ -102,6 +113,12 @@ export function measureOf(state: ReadState, id: AchievementId): number {
       const snackLevel = state.buildings.find(({ model }) => model === "snackBar")?.level ?? 0;
       return levels.length > 0 && snackLevel > Math.max(...levels) ? snackLevel : 0;
     }
+    case "heldPearls":
+      return state.pearls.held;
+    case "stars":
+      return Object.values(state.pearls.stars).reduce((sum, stars) => sum + stars, 0);
+    case "fullStars":
+      return Object.values(state.pearls.stars).filter((stars) => stars === MAX_STARS).length;
     default:
       return state.records[measure];
   }

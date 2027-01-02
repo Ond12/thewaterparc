@@ -25,18 +25,20 @@ const DOTS: Record<string, string> = {
   a: "#ffc929", A: "#fff0ae", c: "#c07c0a",
   n: "#8fdc86", l: "#dcffcf", g: "#3c9b3a", G: "#9be08a", e: "#1f6420",
 };
+const GREEN = { light: "l", fill: "n", mark: "e", edge: "g", center: "a" };
+const GOLD = { light: "A", fill: "a", mark: "c", edge: "o", center: "w" };
 /** Une petite liasse de billets posée à plat, dans le sens des allées. */
-const banknote = (length: number, width: number, thick: number) => {
+const banknote = (length: number, width: number, thick: number, { light, fill, mark, edge, center } = GREEN) => {
   const at = (x: number, y: number): string => {
     const u = y + (x - width) / 2;
     const v = y - (x - width) / 2;
     if (u < 0 || v < 0 || u >= length || v >= width) return ".";
     if (u < 1 || v < 1) return "k";
-    if (u < 2.5 || v < 2.5 || u >= length - 2 || v >= width - 2) return "l";
+    if (u < 2.5 || v < 2.5 || u >= length - 2 || v >= width - 2) return light;
     const middle = Math.hypot(u - length / 2, (v - width / 2) * 1.3);
-    if (middle < 2) return "a";
-    if (middle < 4.4) return "e";
-    return Math.abs(u - length / 2) > length / 2 - 4.5 ? "g" : "n";
+    if (middle < 2) return center;
+    if (middle < 4.4) return mark;
+    return Math.abs(u - length / 2) > length / 2 - 4.5 ? edge : fill;
   };
   const rows = Math.ceil((length + width) / 2) + thick;
   return Array.from({ length: rows }, (_, y) =>
@@ -44,7 +46,7 @@ const banknote = (length: number, width: number, thick: number) => {
       const top = at(x, y);
       if (top !== ".") return top;
       // La tranche, sous le bord avant.
-      for (let up = 1; up <= thick; up++) if (at(x, y - up) !== ".") return up === thick ? "k" : "g";
+      for (let up = 1; up <= thick; up++) if (at(x, y - up) !== ".") return up === thick ? "k" : edge;
       return ".";
     }).join(""),
   );
@@ -121,6 +123,8 @@ export const ICONS = {
   ),
   /** Un pourboire à ramasser. */
   tip: banknote(24, 13, 4),
+  /** Cent fois plus gros, et très rare. */
+  goldenTip: banknote(30, 16, 6, GOLD),
   /** Un éclat, autour du pourboire. */
   twinkle: ["...w...", "...w...", "..www..", "wwwwwww", "..www..", "...w...", "...w..."],
   /** Un achat possible. */

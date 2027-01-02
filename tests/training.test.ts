@@ -56,7 +56,8 @@ describe("une formation", () => {
     expect(session.dispatch({ type: "startTraining", stat: "prevention", kind: "course" })).toEqual({ ok: false, reason: "chiefResting" });
     session.passTime(5 * HOUR);
     expect(session.dispatch({ type: "startTraining", stat: "prevention", kind: "course" })).toEqual({ ok: true });
-    expect(events.map(({ type }) => type)).toEqual(["trainingStarted", "trainingEnded", "statRaised", "gestureDone", "statRaised", "trainingStarted"]);
+    // La première perle mûrit pendant ce temps : elle ne compte pas ici.
+    expect(events.map(({ type }) => type).filter((type) => type !== "pearlRipe")).toEqual(["trainingStarted", "trainingEnded", "statRaised", "gestureDone", "statRaised", "trainingStarted"]);
   });
 
   it("se termine pendant une absence, et le repos compte depuis l'heure du retour", () => {

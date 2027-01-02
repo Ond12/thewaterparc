@@ -1,0 +1,15 @@
+{
+  "hours": 20,
+  "earlyHours": 3,
+  "earlyChancePercent": 50,
+  "firstHours": 4,
+  "kinds": {
+    "single": { "weight": 80, "count": [1, 1] },
+    "double": { "weight": 15, "count": [2, 2] },
+    "golden": { "weight": 5, "count": [2, 7] }
+  },
+  "bonusPercent": 1,
+  "maxBonusPercent": 10,
+  "maxStars": 5,
+  "starVisitorsPercent": 10
+}

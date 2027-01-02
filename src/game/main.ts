@@ -1,8 +1,10 @@
 import * as Phaser from "phaser";
 import "./style.css";
-import { isAttraction, MAX_POINTS, MIN_LEVEL, pointsOf, priceOf, resaleValueOf, capacityOf, TRAITS, upgradePriceOf, type ModelId } from "../core/catalog.ts";
+import { isAttraction, MAX_POINTS, MIN_LEVEL, pointsOf, priceOf, resaleValueOf, TRAITS, upgradePriceOf, type ModelId } from "../core/catalog.ts";
 import type { Command, Result } from "../core/commands.ts";
 import { debuffsOf } from "../core/debuffs.ts";
+import { seatsOf } from "../core/effects.ts";
+import { pearlStageOf, RIPE_MS } from "../core/pearls.ts";
 import { goalOf, goalProgressOf, pendingGoalsOf } from "../core/goals.ts";
 import { closureOf } from "../core/places.ts";
 import { overallRatingOf } from "../core/reputation.ts";
@@ -15,11 +17,13 @@ import { MIN_AWAY_MS } from "../core/systems/absence.ts";
 import { helpNeededBy } from "../core/systems/maintenance.ts";
 import { entryPriceOf } from "../core/systems/visitors.ts";
 import { currentWeatherOf } from "../core/weather.ts";
-import { closures, describeEffect, describeEvent, describeGoal, formatEuros, formatMoneyShort, hintGoal, models, nameDebuff, refusals, saveProblems, serviceRoles, traits, viewSeason, weathers } from "../text/fr.ts";
+import { closures, describeCard, describeEvent, describeGoal, formatEuros, formatMoneyShort, hintGoal, models, nameDebuff, refusals, saveProblems, traits, viewSeason, weathers } from "../text/fr.ts";
 import { project } from "./art/geometry.ts";
+import { fillStars, makeStars } from "../admin/pearls.ts";
 import { prepareBuffBar, renderBuffBar } from "./buffbar.ts";
 import { Calm, type QueueSize } from "./calm.ts";
 import { Viewpoint } from "./camera.ts";
+import { OYSTER_SPOT } from "./oyster.ts";
 import { prepareGesture } from "./gesture.ts";
 import { prepareGreeting, renderGreeting } from "./greeting.ts";
 import { MAP } from "./layout.ts";
@@ -75,14 +79,22 @@ function use(next: GameSession): void {
   running = clock.speed !== 0 && (clock.phase === "open" || history.length > 0);
   session.on((event) => {
     if (["goalReached", "buffStarted", "buffLost", "closed", "cameBack", "animationReady", "animationStarted", "seasonReady"].includes(event.type)) say(describeEvent(event));
+    // Devant le menu, l'annonce s'écrit au bas du menu.
+    if (event.type === "pearlPicked" || event.type === "pearlLost") (isMenuOpen() ? (text: string) => setText("menu-message", text) : say)(describeEvent(event));
+    if (event.type === "starAdded") {
+      scene.celebrate(event.model);
+      if (isMenuOpen()) setText("menu-message", describeEvent(event));
+    }
     if (event.type === "achievementReached") announceTrophy(event, () => next.state);
     if (event.type === "built" || event.type === "upgraded") scene.celebrate(event.model);
     if (event.type === "seasonStarted") openPark(describeEvent(event));
     if (event.type === "tipCaught") scene.pickUpTip();
+    // Trop rare pour se perdre si la page se ferme juste après.
+    if ((event.type === "tipOffered" || event.type === "tipCaught") && event.golden) queueMicrotask(store);
     if (event.type === "animationStarted") scene.startAnimation(event.kind);
     // Au retour d'une absence, ses gains sont annoncés juste avant.
-    if (event.type === "trainingEnded") say([justCameBack ? el("message").textContent : "", describeEvent(event)].filter(Boolean).join(" "));
-    if (event.type === "dayEnded" || event.type === "trainingEnded") store();
+    if (event.type === "trainingEnded" || event.type === "pearlRipe") say([justCameBack ? el("message").textContent : "", describeEvent(event)].filter(Boolean).join(" "));
+    if (event.type === "dayEnded" || event.type === "trainingEnded" || event.type === "pearlRipe") store();
   });
 }
 
@@ -200,6 +212,10 @@ function render(): void {
     setText("goal-hint", hintGoal(goal));
     el("goal-bar").style.width = `${Math.round(100 * Math.min(1, value / target))}%`;
   }
+  const { held, leftMs } = state.pearls;
+  el("pearls-open").hidden = !state.variables.pearls;
+  setText("pearls-count", `${held} perle${held > 1 ? "s" : ""}`);
+  el("pearls-bar").style.width = `${Math.floor(100 * (1 - leftMs / RIPE_MS))}%`;
   const season = viewSeason(state);
   const ready = canStartSeason(state);
   el("season-open").hidden = !state.variables.seasons;
@@ -227,19 +243,25 @@ function renderCard(model: ModelId): void {
 
   const closure = building && closureOf(building);
   const debuffs = building ? (debuffsOf(state).get(building.id) ?? []) : [];
-  const crowd = building && calm.crowdOf(building);
+  const crowd = building && calm.crowdOf(building, seatsOf(state, building));
   setText("card-state", !building ? "Emplacement libre" : closure ? `Fermé : ${closures[closure]}` : debuffs[0] ? nameDebuff(debuffs[0]) : crowd?.queue ? `${queueSizes[crowd.size]} : jusqu'à ${crowd.queue}` : "Tout va bien, pas de file");
   el("card-state").classList.toggle("bad", debuffs.length > 0);
+
+  const stars = state.pearls.stars[model] ?? 0;
+  setText("card-effect", describeCard(model, stars));
+  const starred = building !== undefined && state.variables.pearls;
+  if (cardStars.hidden === starred) cardStars.hidden = !starred;
+  fillStars(starBox, stars);
 
   const price = building ? upgradePriceOf(model, level) : priceOf(model);
   setText("col-now", building ? `Niv. ${level}` : "");
   setText("col-then", building ? (price === null ? "" : `Niv. ${level + 1}`) : "À l'achat");
   const fill = (column: "now" | "then", at: number | null) => {
     setText(`${column}-crowd`, at === null || !isAttraction(model) ? "–" : String(themedVisitorsOf(state, model, at)));
-    setText(`${column}-seats`, at === null ? "–" : String(capacityOf(model, at)));
+    setText(`${column}-seats`, at === null ? "–" : String(seatsOf(state, { model, level: at })));
   };
   fill("now", building ? level : null);
-  if (building) setText("now-seats", `${crowd!.using}/${capacityOf(model, level)}`);
+  if (building) setText("now-seats", `${crowd!.using}/${seatsOf(state, building)}`);
   fill("then", building ? (price === null ? null : level + 1) : MIN_LEVEL);
 
   const buy = el<HTMLButtonElement>("buy");
@@ -256,6 +278,16 @@ function renderCard(model: ModelId): void {
   setText("sell", building ? `${sellAsked ? "Confirmer la vente :" : "Vendre"} ${formatMoneyShort(resaleValueOf(model, level))}` : "Vendre");
   if (sell.disabled !== !building) sell.disabled = !building;
 }
+
+const cardStars = el("card-stars");
+const starBox = makeStars();
+cardStars.append(starBox, "Ajouter une étoile");
+cardStars.addEventListener("click", () => {
+  const model = selected;
+  openMenu("pearls");
+  renderMenu(session.state, gameNumber);
+  document.querySelector(`#pearls [data-model="${model}"]`)?.scrollIntoView({ block: "center" });
+});
 
 /** Ce qui ne change pas tant que la fiche reste sur le même élément. */
 function select(model: ModelId | null, focus = false): void {
@@ -282,14 +314,14 @@ function select(model: ModelId | null, focus = false): void {
     }),
   );
   showPicture(el("card-picture"), model);
-  showCategory(null);
-  setText("card-effect", describeEffect(model) || serviceRoles[model] || "");
+  // Choisie dans la boutique, qui reste ouverte ; dans le parc, elle se range.
+  if (!focus) showCategory(null);
   if (focus) view.goTo(centerOf(model, session.state.buildings.find((item) => item.model === model)?.level), cardShift());
   renderCard(model);
 }
 
-/** La fiche couvre la droite de l'écran, la barre couvre le haut. À la verticale, la fiche est en bas. */
-const cardShift = (): [number, number] => (innerWidth > 700 ? [140, -26] : [0, 130]);
+/** La fiche couvre la droite de l'écran et la boutique le bas. À la verticale, tout est en bas. */
+const cardShift = (): [number, number] => (innerWidth > 700 ? [140, innerHeight > 480 ? 110 : -26] : [0, 130]);
 
 fillPictures();
 prepareShop((model) => select(model, true));
@@ -393,6 +425,16 @@ const scene = new ParkScene(view, () => session.state, advance);
 const stage = el("stage");
 scene.isFree = (x, y) => stage.contains(document.elementFromPoint(x, y));
 
+/** À l'ouverture, l'huître et le portail sont à l'écran, entre les boutons, sur ordinateur comme sur téléphone. */
+function lookAtEntrance(): void {
+  view.goTo(project(20, 23), [0, 0], true);
+  const oyster = project(OYSTER_SPOT.x + OYSTER_SPOT.w / 2, OYSTER_SPOT.y + OYSTER_SPOT.d / 2);
+  const within = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+  const [w, h] = [innerWidth, innerHeight];
+  const [x, y] = [((oyster[0] - view.corner[0]) * view.zoom) / ratio, ((oyster[1] - view.corner[1]) * view.zoom) / ratio];
+  view.goTo(oyster, [w / 2 - within(x, Math.min(300, 0.47 * w), 0.6 * w), h / 2 - within(y, 0.3 * h, 0.62 * h)], true);
+}
+
 loadPictures().then(
   (pictures) => {
     scene.pictures = pictures;
@@ -414,10 +456,15 @@ loadPictures().then(
       game.scale.resize(innerWidth * ratio, innerHeight * ratio);
     };
     view.resize(innerWidth, innerHeight);
-    view.goTo(project(20, 23), [0, 0], true);
+    lookAtEntrance();
     view.listen(stage, (x, y) => {
       const [wx, wy] = view.toWorld(x, y);
       if (scene.touchesTip(wx, wy)) return report(session.dispatch({ type: "catchTip" }), "");
+      if (scene.touchesOyster(wx, wy)) {
+        // Mûre, elle se cueille d'un geste. Sinon, le menu dit où elle en est.
+        if (pearlStageOf(session.state) === "ripe") return report(session.dispatch({ type: "pickPearl" }), "");
+        return openMenu("pearls");
+      }
       const model = scene.pick(wx, wy);
       select(model === selected ? null : model);
     });

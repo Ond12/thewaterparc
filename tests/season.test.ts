@@ -125,7 +125,7 @@ it("le thème attire plus de monde et le bonus augmente les recettes, sauf quand
 it("reprend une partie de la version 28, et refuse une saison abîmée", () => {
   const { season, ...old } = GameSession.create(1).state;
   const { seasons: _, ...variables } = old.variables;
-  expect(GameSession.load(JSON.stringify({ ...old, version: 28, variables })).state).toMatchObject({ version: 30, season, variables: { seasons: true } });
+  expect(GameSession.load(JSON.stringify({ ...old, version: 28, variables })).state).toMatchObject({ version: 33, season, variables: { seasons: true } });
   for (const change of [{ number: 0 }, { number: 2 }, { theme: "relax" }, { recordCents: -1 }, { pastDays: null }])
     expect(() => GameSession.load(JSON.stringify({ ...old, season: { ...season, ...change } }))).toThrow();
 });

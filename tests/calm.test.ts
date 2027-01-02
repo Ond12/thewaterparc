@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import maintenance from "../src/catalog/maintenance.json" with { type: "json" };
+import { capacityOf } from "../src/core/catalog.ts";
 import { GameSession } from "../src/core/session.ts";
 import type { GameState } from "../src/core/state.ts";
 import { occupancyOf } from "../src/core/stats.ts";
@@ -35,7 +36,7 @@ test("les nombres de la fiche restent lisibles alors que la file change sans arr
     const pool = state.buildings[1]!;
     const { using = 0, queue = [] } = occupancyOf(state).get(pool.id) ?? {};
     real.see(`${using} ${queue.length}`);
-    shown.see(JSON.stringify(calm.crowdOf(pool)));
+    shown.see(JSON.stringify(calm.crowdOf(pool, capacityOf(pool.model, pool.level))));
   });
   expect(real.count()).toBeGreaterThan(60);
   expect(shown.count()).toBeLessThan(12);

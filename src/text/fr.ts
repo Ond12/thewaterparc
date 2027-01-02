@@ -536,6 +536,35 @@ export function describeTiers(reached: readonly { achievement: AchievementId; ti
     .join(" ");
 }
 
+export type TrophyView = { tier: number; title: string; name: string; goal: string; bonus: string; total: string };
+
+/** Ce qu'affiche l'annonce encadrée du jeu. Au-delà de deux paliers à la fois, une seule annonce les réunit. */
+export function viewTrophies(state: DeepReadonly<GameState>, reached: readonly { achievement: AchievementId; tier: number }[]): TrophyView[] {
+  const total = `Bonus total : +${formatBonus(achievementBonusOf(state))}`;
+  // Un succès à palier unique porte la médaille d'or, comme dans la liste.
+  const medalOf = ({ achievement, tier }: { achievement: AchievementId; tier: number }) => (achievementOf(achievement).steps.length > 1 ? tier : 3);
+  if (reached.length <= 2)
+    return reached.map((one) => ({
+      tier: medalOf(one),
+      title: achievementOf(one.achievement).steps.length > 1 ? `Succès ${tierNames[one.tier - 1]}` : "Succès",
+      name: nameAchievement(one.achievement, one.tier),
+      goal: describeAchievement(one.achievement, one.tier),
+      bonus: `+${formatBonus(achievementSettings.bonusPercent)}`,
+      total,
+    }));
+  const names = [...new Set(reached.map(({ achievement, tier }) => nameAchievement(achievement, tier)))];
+  return [
+    {
+      tier: Math.max(...reached.map(medalOf)),
+      title: "Succès",
+      name: `${reached.length} paliers d'un coup`,
+      goal: names.length > 3 ? `${names.slice(0, 2).join(", ")} et ${names.length - 2} autres` : names.join(", "),
+      bonus: `+${formatBonus(reached.length * achievementSettings.bonusPercent)}`,
+      total,
+    },
+  ];
+}
+
 /** Une ligne par succès, pour la console. */
 export const listAchievements = (state: DeepReadonly<GameState>): string =>
   ACHIEVEMENTS.map((id) => {

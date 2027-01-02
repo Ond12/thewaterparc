@@ -150,7 +150,7 @@ export const PIXEL_ICONS: Record<IconId, readonly string[]> = {
   ],
 };
 
-const INK = "#23304a";
+export const INK = "#23304a";
 const drawn = new Map<readonly string[], string>();
 
 /** L'image d'un dessin, un point par pixel, avec son contour. */

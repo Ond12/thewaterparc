@@ -28,6 +28,7 @@ import { fillPictures, showPicture } from "./pictures.ts";
 import { centerOf, ParkScene } from "./scene.ts";
 import { prepareShop, renderShop, showCategory } from "./shop.ts";
 import { loadPictures } from "./sprites.ts";
+import { announceTrophy } from "./trophy.ts";
 
 const STORAGE_KEY = "thewaterparc.jeu";
 const LAST_SEEN_KEY = "thewaterparc.jeu.derniereVisite";
@@ -73,7 +74,8 @@ function use(next: GameSession): void {
   if (clock.speed !== 0) session.dispatch({ type: "setSpeed", speed: PLAY_SPEED });
   running = clock.speed !== 0 && (clock.phase === "open" || history.length > 0);
   session.on((event) => {
-    if (["goalReached", "achievementReached", "buffStarted", "buffLost", "closed", "cameBack", "animationReady", "animationStarted", "seasonReady"].includes(event.type)) say(describeEvent(event));
+    if (["goalReached", "buffStarted", "buffLost", "closed", "cameBack", "animationReady", "animationStarted", "seasonReady"].includes(event.type)) say(describeEvent(event));
+    if (event.type === "achievementReached") announceTrophy(event, () => next.state);
     if (event.type === "built" || event.type === "upgraded") scene.celebrate(event.model);
     if (event.type === "seasonStarted") openPark(describeEvent(event));
     if (event.type === "tipCaught") scene.pickUpTip();
@@ -92,7 +94,7 @@ function openPark(message: string): void {
   scene.settle();
   select(null);
   menu.close();
-  // Après les succès que cette ouverture peut donner : c'est la nouvelle à lire.
+  // Après les annonces que cette ouverture peut donner : c'est la nouvelle à lire.
   queueMicrotask(() => say(message));
 }
 
@@ -297,11 +299,12 @@ el("help").addEventListener("click", () => {
   const building = session.state.buildings.find(({ model }) => model === selected);
   if (building) report(session.dispatch({ type: "help", building: building.id }), `Coup de main : ${models[building.model]}.`);
 });
+// Un achat réussi se voit dans le parc : seul un refus s'écrit.
 el("buy").addEventListener("click", () => {
   if (!selected) return;
   const building = session.state.buildings.find(({ model }) => model === selected);
-  if (building) report(session.dispatch({ type: "upgrade", building: building.id }), `${models[selected]} : niveau ${building.level + 1}.`);
-  else report(session.dispatch({ type: "build", model: selected }), `${models[selected]} : achat fait.`);
+  if (building) report(session.dispatch({ type: "upgrade", building: building.id }), "");
+  else report(session.dispatch({ type: "build", model: selected }), "");
 });
 
 el("sell").addEventListener("click", () => {

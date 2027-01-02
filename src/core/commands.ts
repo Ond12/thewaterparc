@@ -9,6 +9,7 @@ import { addBuffDays } from "./systems/buffs.ts";
 import { launchAnimation } from "./systems/animations.ts";
 import { build, hasChangingRooms, sell, upgrade } from "./systems/building.ts";
 import { setCash } from "./systems/finance.ts";
+import { greet } from "./systems/greeting.ts";
 import { updateGoals } from "./systems/goals.ts";
 import { breakDown, canBreakDown, clearMaintenance, giveHelp, helpNeededBy, soil } from "./systems/maintenance.ts";
 import { fire, hire } from "./systems/staff.ts";
@@ -31,6 +32,8 @@ export type Command =
   | { type: "fire"; job: Job }
   | { type: "launchAnimation"; kind: AnimationId }
   | { type: "catchTip" }
+  /** Fait entrer une personne de la file de l'entrée. */
+  | { type: "greet" }
   | { type: "help"; building: number }
   | { type: "startTraining"; stat: StatId; kind: TrainingKind }
   /** Essais réussis du geste d'adresse, 0 pour s'en passer. */
@@ -73,6 +76,7 @@ export type RefusalReason =
   | "noAttraction"
   | "noTip"
   | "tipAlreadyThere"
+  | "nobodyWaiting"
   | "nothingToFix"
   | "helpNotReady"
   | "unknownWeather"
@@ -126,6 +130,10 @@ function execute(state: GameState, command: Command, emit: Emit): Result {
       return result(launchAnimation(state, command.kind, emit), "animationNotReady");
     case "catchTip":
       return result(catchTip(state, emit), "noTip");
+    case "greet":
+      if (!hasChangingRooms(state)) return result(false, "noChangingRooms");
+      if (!state.buildings.some(({ model }) => isAttraction(model))) return result(false, "noAttraction");
+      return result(greet(state, emit), "nobodyWaiting");
     case "help": {
       const building = state.buildings.find(({ id }) => id === command.building);
       if (!building) return result(false, "unknownBuilding");

@@ -26,6 +26,7 @@ import { activeBuffsOf } from "../core/buffs.ts";
 import { tiersReachedOf, type AchievementId } from "../core/achievements.ts";
 import { currentWeatherOf, WEATHERS } from "../core/weather.ts";
 import { animationOf, ANIMATIONS, CHARGE_TICKS, isAnimationReady } from "../core/animations.ts";
+import { nextGreetingOf } from "../core/greeting.ts";
 import { GOALS, goalOf, goalProgressOf, pendingGoalsOf, type GoalId } from "../core/goals.ts";
 import { nextPurchaseOf } from "../core/next.ts";
 import type { Result } from "../core/commands.ts";
@@ -131,7 +132,8 @@ function use(next: GameSession): void {
   el("away").hidden = true;
   setAuto(false);
   session.on((event) => {
-    log(describeEvent(event));
+    // Le joueur accueille plusieurs fois par seconde : le journal garde le reste.
+    if (event.type !== "greeted") log(describeEvent(event));
     if (event.type === "goalReached") news.goals.push(event);
     if (event.type === "achievementReached") news.tiers.push(event);
     if (event.type === "buffStarted" || event.type === "buffLost") news.buffs.push(describeEvent(event));
@@ -314,6 +316,8 @@ function prepareActions(): void {
   };
   const tip = row("catch-tip", "Pourboire", "", "Attraper", () => report(session.dispatch({ type: "catchTip" }), "Pourboire attrapé !"));
   tip.querySelector("span")!.id = "tip-text";
+  const greeting = row("greet", "Accueil à l'entrée", "", "Accueillir", () => report(session.dispatch({ type: "greet" }), ""));
+  greeting.querySelector("span")!.id = "greeting-text";
   el("actions").append(
     ...ANIMATIONS.map((kind) =>
       row(`launch-${kind}`, animations[kind], describeAnimation(kind), "Lancer", () =>
@@ -321,6 +325,7 @@ function prepareActions(): void {
       ),
     ),
     tip,
+    greeting,
   );
   el("charge-animations").addEventListener("click", () => report(session.admin({ type: "chargeAnimations" }), "La jauge est pleine."));
   el("offer-tip").addEventListener("click", () => report(session.admin({ type: "offerTip" }), "Un pourboire est apparu."));
@@ -350,7 +355,7 @@ function renderWeather(): void {
 }
 
 function renderActions(): void {
-  const { animations: gauge, tips, buildings } = session.state;
+  const { animations: gauge, tips, greeting, buildings } = session.state;
   const { running } = gauge;
   setText(
     "animation-status",
@@ -365,6 +370,9 @@ function renderActions(): void {
   catching.disabled = !tips.offered;
   catching.classList.toggle("main", tips.offered !== null);
   setText("tip-text", tips.offered ? `+${formatMoney(tips.offered.cents)}, disparaît dans ${formatWait(tips.offered.ticksLeft)}` : "Un visiteur content en laisse parfois un");
+  document.querySelector<HTMLButtonElement>('[data-key="greet"]')!.disabled = greeting.waiting === 0;
+  const { cents, family } = nextGreetingOf(session.state);
+  setText("greeting-text", `${greeting.waiting} en file, +${formatMoney(cents)}${family ? " (famille)" : ""}`);
 }
 
 const percentLeft = (left: number, total: number) => `encore ${Math.ceil((100 * left) / total)} %`;

@@ -18,10 +18,13 @@ const SMOOTHING = 6;
 const WALK_SPEED = 1.7;
 const ARRIVALS_PER_SECOND = 9;
 const MAX_QUEUE = 24;
+/** Visiteurs accueillis par le joueur, qui courent vers l'entrée : leur allure et leur nombre au plus. */
+const HURRY = 2.6;
+const MAX_HURRIED = 40;
 const STAY = { swim: [7, 13], sit: [8, 14], inside: [2.5, 5] } as const;
 
 type Doing =
-  | { kind: "walk"; path: Vec[]; then: "queue" | "stroll" | "leave" }
+  | { kind: "walk"; path: Vec[]; then: "queue" | "stroll" | "leave" | "enter" }
   | { kind: "queue" }
   | { kind: "use"; left: number; total: number; spot: Vec; path: Vec[] | null }
   | { kind: "gone" };
@@ -122,7 +125,7 @@ export class Crowd {
   /** Fait entrer ou sortir du monde pour rejoindre le nombre voulu. */
   #balance(seconds: number): void {
     const goal = Math.round(this.#present / this.scale);
-    const staying = this.people.filter(({ doing }) => !(doing.kind === "walk" && doing.then === "leave"));
+    const staying = this.people.filter(({ doing }) => !(doing.kind === "walk" && (doing.then === "leave" || doing.then === "enter")));
     this.#arrivals = Math.min(3, this.#arrivals + seconds * ARRIVALS_PER_SECOND);
     let missing = goal - staying.length;
     while (missing > 0 && this.#arrivals >= 1) {
@@ -139,8 +142,19 @@ export class Crowd {
     }
   }
 
-  #enter(): void {
-    const person: Person = {
+  /** Le joueur accueille des visiteurs : ils courent aux vestiaires et y disparaissent, en plus de la foule du moteur. */
+  hurry(count: number): void {
+    const running = this.people.filter(({ doing }) => doing.kind === "walk" && doing.then === "enter").length;
+    for (let i = 0; i < Math.min(count, MAX_HURRIED - running); i++) {
+      const person = this.#newcomer();
+      person.pace = HURRY * (0.9 + this.#random() * 0.2);
+      this.people.push(person);
+      this.#walk(person, doorOf("changingRooms"), "enter");
+    }
+  }
+
+  #newcomer(): Person {
+    return {
       id: this.#nextId++,
       look: Math.floor(this.#random() * LOOKS),
       x: GATE.x + 0.4 + this.#random() * 1.2,
@@ -157,6 +171,10 @@ export class Crowd {
       pose: "back0",
       visible: true,
     };
+  }
+
+  #enter(): void {
+    const person = this.#newcomer();
     this.people.push(person);
     // La visite commence par les vestiaires, comme dans le moteur.
     if (this.#wanted.get("changingRooms")?.open) this.#go(person, "changingRooms");
@@ -171,7 +189,7 @@ export class Crowd {
     return target ? doorOf(target) : GATE;
   }
 
-  #walk(person: Person, to: { x: number; y: number }, then: "queue" | "stroll" | "leave"): void {
+  #walk(person: Person, to: { x: number; y: number }, then: "queue" | "stroll" | "leave" | "enter"): void {
     const from = this.#tileOf(person);
     const tiles = route(from, to, this.#random);
     const path = tiles.slice(1).map(([x, y]): Vec => [x + person.lane, y + person.lane, 0]);
@@ -237,7 +255,7 @@ export class Crowd {
       }
       this.#pose(person, true);
       if (doing.path.length > 0) return;
-      if (doing.then === "leave") person.doing = { kind: "gone" };
+      if (doing.then === "leave" || doing.then === "enter") person.doing = { kind: "gone" };
       else if (doing.then === "queue" && person.target) {
         const queue = this.#queues.get(person.target) ?? [];
         this.#queues.set(person.target, queue);

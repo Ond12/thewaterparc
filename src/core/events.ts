@@ -49,6 +49,7 @@ export type GameEvent =
   | { type: "tipOffered"; cents: number }
   | { type: "tipCaught"; cents: number }
   | { type: "tipLost" }
+  | { type: "greeted"; cents: number; family: boolean }
   | { type: "weatherChanged"; kind: WeatherId; days: number }
   | { type: "goalReached"; goal: GoalId; rewardCents: number }
   | { type: "achievementReached"; achievement: AchievementId; tier: number }

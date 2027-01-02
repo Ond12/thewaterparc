@@ -3,11 +3,12 @@ import { isAnimationId } from "./animations.ts";
 import { BUFFS, newBuffs } from "./buffs.ts";
 import { isAttraction, isModelId, maxLevelOf, MIN_LEVEL, NEEDS, spentOn, statsOf, type ModelId } from "./catalog.ts";
 import { isGoalId } from "./goals.ts";
+import { FAMILY_EVERY, MAX_WAITING, NEXT_WAITING_TICKS } from "./greeting.ts";
 import { recordOf } from "./history.ts";
 import { isSeed } from "./lib/random.ts";
 import { JOBS, MAX_PER_JOB, noStaff } from "./staff.ts";
 import { resultOf } from "./stats.ts";
-import { allVariablesOn, COMPLAINTS, emptyDay, emptyPlace, newActions, newAnimations, PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type Building, type DayRecord, type DayStats, type GameState, type Visitor, VARIABLES } from "./state.ts";
+import { allVariablesOn, COMPLAINTS, emptyDay, emptyPlace, newActions, newAnimations, newGreeting, PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type Building, type DayRecord, type DayStats, type GameState, type Visitor, VARIABLES } from "./state.ts";
 import { isStatId, isTrainingKind, MAX_STAT_POINTS, newTraining, STATS, trainingOf, type TrainingKind } from "./training.ts";
 import { isWeatherId, newWeather } from "./weather.ts";
 
@@ -108,6 +109,8 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
     const { variables } = current;
     current = { ...current, version: 27, training: newTraining(), variables: isRecord(variables) ? { ...variables, training: true } : variables };
   }
+  // La version 28 ajoute l'accueil à l'entrée, avec une file déjà formée.
+  if (current.version === 27) current = { ...current, version: 28, greeting: newGreeting() };
   return current;
 }
 
@@ -314,6 +317,7 @@ function isGameState(data: Record<string, unknown>): data is GameState {
     areTips(data.tips) &&
     isWeather(data.weather) &&
     isTraining(data.training) &&
+    isGreeting(data.greeting) &&
     hasAll(data.help, ["waitTicks"], isCount) &&
     hasAll(data.staff, JOBS, (count) => isCount(count) && (count as number) <= MAX_PER_JOB) &&
     hasAll(variables, VARIABLES, (value) => typeof value === "boolean")
@@ -342,6 +346,12 @@ const areTips = (value: unknown) =>
   isRecord(value) &&
   isCount(value.waitTicks) &&
   (value.offered === null || (hasAll(value.offered, ["cents", "ticksLeft"], isCount) && (value.offered as { ticksLeft: number }).ticksLeft > 0));
+
+const isGreeting = (value: unknown) =>
+  hasAll(value, ["waiting", "nextTicks", "streak"], isCount) &&
+  (value as GameState["greeting"]).waiting <= MAX_WAITING &&
+  (value as GameState["greeting"]).nextTicks <= NEXT_WAITING_TICKS &&
+  (value as GameState["greeting"]).streak < FAMILY_EVERY;
 
 const isWeather = (value: unknown) =>
   isRecord(value) &&

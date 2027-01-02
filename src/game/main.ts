@@ -18,6 +18,7 @@ import { closures, describeEffect, describeEvent, describeNextPurchase, formatEu
 import { project } from "./art/geometry.ts";
 import { Viewpoint } from "./camera.ts";
 import { prepareGesture } from "./gesture.ts";
+import { prepareGreeting, renderGreeting } from "./greeting.ts";
 import { MAP } from "./layout.ts";
 import { canLaunch, isMenuOpen, openMenu, prepareMenu, renderAlert, renderMenu } from "./menu.ts";
 import { fillPictures, showPicture } from "./pictures.ts";
@@ -185,6 +186,7 @@ function render(): void {
   if (selected) renderCard(selected);
   el("animate").classList.toggle("main", canLaunch(state));
   renderShop(state);
+  renderGreeting(state, canOpen());
   renderAlert(state);
   if (isMenuOpen()) renderMenu(state, gameNumber);
 }
@@ -319,6 +321,8 @@ const act = (command: Command): Result => {
   return result;
 };
 prepareMenu(act, prepareGesture(() => session.state, act));
+// Sans sauvegarde à chaque clic : elle se fait chaque soir et en quittant le jeu.
+prepareGreeting(() => session.state, () => session.dispatch({ type: "greet" }), (count) => scene.crowd.hurry(count), (result) => report(result, ""));
 function replaceGame(next: GameSession, message: string): void {
   use(next);
   scene.settle();

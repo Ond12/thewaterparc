@@ -124,6 +124,19 @@ button:disabled { background: #e2d5b4; box-shadow: inset 2px 2px 0 #efe5c9, inse
 #manage button:hover { background: var(--title); color: #fff; }
 #manage li + li { border-top: 2px dotted #d8cba6; }
 
+/* En bas à droite, sous le pouce : le bouton à marteler */
+#greet { position: fixed; z-index: 1; right: var(--right); bottom: var(--bottom); display: grid; justify-items: center; align-content: space-between; width: 104px; height: 92px; padding: 8px 8px 9px; background: var(--sand); line-height: 1; font-size: 19px; }
+#greet { touch-action: none; -webkit-touch-callout: none; }
+#greet.main { background: var(--sun); }
+#greet.empty { background: #e2d5b4; color: #5d5846; }
+#greet-face { display: flex; align-items: center; gap: 5px; }
+#greet strong { min-width: 28px; font-weight: 400; font-size: 32px; text-align: left; }
+#greet b { width: 100%; height: 9px; border: 1px solid var(--ink); background: #e8e3d4; overflow: hidden; }
+#greet-bar { display: block; height: 100%; background: #ee5a93; transition: width 0.12s; }
+#greet-floats { position: fixed; z-index: 4; inset: 0; overflow: hidden; pointer-events: none; }
+#greet-floats span { position: absolute; white-space: nowrap; font-size: 24px; color: #ffe58a; text-shadow: 2px 0 var(--ink), -2px 0 var(--ink), 0 2px var(--ink), 0 -2px var(--ink), 2px 2px var(--ink), -2px -2px var(--ink), 2px -2px var(--ink), -2px 2px var(--ink); }
+#greet-floats .family { font-size: 32px; color: #ff9cc4; }
+
 #card { position: fixed; z-index: 2; right: var(--right); top: calc(60px + var(--gap) + env(safe-area-inset-top)); width: 280px; max-height: calc(100% - 68px - var(--gap) - env(safe-area-inset-top) - var(--bottom)); overflow-y: auto; scrollbar-width: none; }
 #card h2 { position: sticky; top: 0; padding-left: 0; }
 #card h2 #card-name { font-size: 20px; line-height: 18px; max-height: 37px; white-space: normal; }
@@ -197,6 +210,8 @@ textarea { width: 100%; padding: 6px; border: 2px solid; border-color: var(--san
   #dock button { width: 55px; font-size: 15px; }
   #animate { margin-left: 2px; }
   #tray { width: 100%; }
+  /* Au-dessus de la boutique et de la ligne des messages. */
+  #greet { bottom: calc(var(--bottom) + 114px); }
   #card { top: auto; left: var(--left); width: auto; bottom: calc(var(--bottom) + 72px); max-height: calc(100% - 200px); }
 }
 

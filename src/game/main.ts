@@ -314,13 +314,14 @@ function select(model: ModelId | null, focus = false): void {
     }),
   );
   showPicture(el("card-picture"), model);
-  showCategory(null);
+  // Choisie dans la boutique, qui reste ouverte ; dans le parc, elle se range.
+  if (!focus) showCategory(null);
   if (focus) view.goTo(centerOf(model, session.state.buildings.find((item) => item.model === model)?.level), cardShift());
   renderCard(model);
 }
 
-/** La fiche couvre la droite de l'écran, la barre couvre le haut. À la verticale, la fiche est en bas. */
-const cardShift = (): [number, number] => (innerWidth > 700 ? [140, -26] : [0, 130]);
+/** La fiche couvre la droite de l'écran et la boutique le bas. À la verticale, tout est en bas. */
+const cardShift = (): [number, number] => (innerWidth > 700 ? [140, innerHeight > 480 ? 110 : -26] : [0, 130]);
 
 fillPictures();
 prepareShop((model) => select(model, true));

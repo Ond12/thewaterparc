@@ -47,10 +47,7 @@ function ticketOf(model: ModelId, choose: (model: ModelId) => void): HTMLElement
   for (const icon of troubles.values()) icon.hidden = true;
   corner.append(...troubles.values());
   button.append(picture(model), part("strong", "", models[model]), gauges, foot, level, corner);
-  button.addEventListener("click", () => {
-    showCategory(null);
-    choose(model);
-  });
+  button.addEventListener("click", () => choose(model));
   tickets.set(model, { button, level, foot, troubles });
   const item = document.createElement("li");
   item.append(button);

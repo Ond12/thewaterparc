@@ -1,10 +1,13 @@
 import type { AnimationId } from "../core/animations.ts";
+import type { Job } from "../core/staff.ts";
+import type { TrainingKind } from "../core/training.ts";
 import type { WeatherId } from "../core/weather.ts";
 
 export type IconId =
   | "coin" | "ticket" | "people" | "star" | WeatherId
   | "pools" | "slides" | "family" | "services"
-  | "manage" | "show" | "staff" | "goals" | "buffs" | "achievements" | "history" | "save" | `launch-${AnimationId}`;
+  | "manage" | "show" | "staff" | "goals" | "buffs" | "achievements" | "history" | "season" | "save" | `launch-${AnimationId}`
+  | `job-${Job}` | `training-${TrainingKind}`;
 
 /** Couleur de chaque lettre des dessins. Le point est vide. */
 export const PIXEL_COLORS: Record<string, string> = {
@@ -98,6 +101,11 @@ export const PIXEL_ICONS: Record<IconId, readonly string[]> = {
     "..........vvvV", "..........vvvV", "..........vvvV", "..........vvvV", ".....Yyyo.vvvV", ".....Yyyo.vvvV", ".....Yyyo.vvvV",
     ".....Yyyo.vvvV", "cbbB.Yyyo.vvvV", "cbbB.Yyyo.vvvV", "cbbB.Yyyo.vvvV", "cbbB.Yyyo.vvvV", "cbbB.Yyyo.vvvV", "cbbB.Yyyo.vvvV",
   ],
+  // Un soleil qui se lève derrière une flèche de retour
+  season: [
+    "......vv......", "...vvvvvvV....", "..vvvVVvvvV..v", ".vvV....vvV.vv", ".vV..yy..vvvvv", "vvV.yyyy..vvvv", "vV.yYYyyo..vvv",
+    "vvv.yYyyo.vVV.", "vvvv..yo..vVV.", "vvvvv....vvV..", "vv.vvv.vvvV...", "v...vvvvvV....", ".....VVV......", "..............",
+  ],
   save: [
     "bbbbbbbbbbbbb.", "bbbLLLLLLLbbbb", "bbbLLLLkkLbbbB", "bbbLLLLkkLbbbB", "bbbLLLLLLLbbbB", "bbbbbbbbbbbbbB", "bbbbbbbbbbbbbB",
     "bbwwwwwwwwwwbB", "bbwggggggggwbB", "bbwwwwwwwwwwbB", "bbwggggggwwwbB", "bbwwwwwwwwwwbB", "bbwwwwwwwwwwbB", "BBBBBBBBBBBBBB",
@@ -112,9 +120,37 @@ export const PIXEL_ICONS: Record<IconId, readonly string[]> = {
     "...........ee.", "..........eeE.", ".........eeE..", "........eeE...", ".......eeE....", "....rreeE.....", "...rrrrE......",
     "..yyrrrr......", ".yyyyrrr..cc..", "yyoyyyrr.cwcc.", "yoyyoyy..cccc.", "oyyoyyo...cc..", ".yyoyo..cc....", "..yoo...cc....",
   ],
+  // Casquette rouge à croix blanche et sifflet
+  "job-lifeguard": [
+    "....rrrrrr....", "...rrrwwrrr...", "..rrrwwwwrrr..", "..rrrrwwrrrR..", ".RRRRRRRRRRRR.", "...ssssssss...", "...skssssks...",
+    "...ssssssss...", "....ssmmss....", "...yyssssyy...", "..yyyykkyyyy..", ".yyyyykgyyyyo.", ".syyyyyyyyyys.", ".syyyyyyyyyos.",
+  ],
+  // Casquette verte et balai
+  "job-cleaner": [
+    "...vvvvvv..E..", "..vvvvvvvV.E..", "..vvvvvvvV.E..", ".VVVVVVVVVVE..", "..ssssssss.E..", "..skssssks.E..", "..ssssssss.E..",
+    "...ssmmss..E..", "..ttssssttsEs.", ".ttttttttttEs.", ".ttwwttttttE..", ".stttttttt.rr.", ".sttttttt.yyyy", "..tttttttyyoyy",
+  ],
+  // Casque de chantier et salopette
+  "job-technician": [
+    "....yyYYyy....", "...yyyYYyyy...", "..yyyyYYyyyo..", "..yyyyYYyyyo..", ".oooooooooooo.", "...ssssssss...", "...skssssks...",
+    "...ssssssss...", "....ssmmss....", "...rrBssBrr...", "..rrrBBBBrrr..", ".rrrbbbbbbrrR.", ".srrbyybbbrrs.", ".srrbbbbbbrRs.",
+  ],
+  // Un livre ouvert, un chapeau de diplômé, un diplôme : de la plus courte à la plus longue
+  "training-course": [
+    "..............", "..............", ".wwwww..wwwww.", "bwwwwwwwwwwwwb", "bwggggwwggggwb", "bwwwwwggwwwwwb", "bwggggwwggggwb",
+    "bwwwwwggwwwwwb", "bwggggwwggggwb", "bwwwwwggwwwwwb", "bbwwwwwwwwwwbb", "BbbbbbwwbbbbbB", ".BBBBBBBBBBBB.", "..............",
+  ],
+  "training-longCourse": [
+    "..............", "......cb......", "....cbbbbb....", "..cbbbbbbbbb..", "cbbbbbyybbbbbB", "BBbbbbbyybbbBB", "..BBbbbbbyyB..",
+    "...bBBbbBBby..", "...bbbBBbbby..", "...bbbbbbbby..", "...bbbbbbbbo..", "...BBbbbbBoyo.", ".....BBBB.oyo.", "..............",
+  ],
+  "training-seminar": [
+    ".wwwwwwwwwwww.", "wwwwwwwwwwwwwg", "wwGGGGGGGGGwwg", "wwwwwwwwwwwwwg", "wwgggggggggwwg", "wwwwwwwwwwwwwg", "wwggggwwyyyowg",
+    "wwwwwwwyyYYyog", "wwggggwyyYYyog", "wwwwwwwyyyyyog", "gggggggyyyyyog", "........yooo..", "........rrrr..", ".......rr..rr.",
+  ],
 };
 
-const INK = "#23304a";
+export const INK = "#23304a";
 const drawn = new Map<readonly string[], string>();
 
 /** L'image d'un dessin, un point par pixel, avec son contour. */

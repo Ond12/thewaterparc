@@ -286,3 +286,13 @@ th:nth-child(-n+2), td:nth-child(-n+2) { text-align: left; }
 #training .stat { display: grid; grid-template-columns: minmax(0, 1fr) 4.2em; gap: 0 6px; align-items: center; padding: 3px 6px; text-align: left; line-height: 1.3; }
 #training .stat .effect { grid-column: 1 / -1; }
 #training .level, #training .points { text-align: right; }
+
+/* Nouvelle saison : hauteurs fixes, car les textes changent selon le prix d'entrée */
+#season { display: grid; gap: 4px; margin-bottom: 6px; }
+#season p { margin: 0; }
+#season progress { width: 100%; }
+#season .gain { min-height: 4.2em; }
+#season .rule, #season li span { color: var(--soft); font-size: 13px; }
+#season ul { margin: 0; padding: 0; list-style: none; }
+#season li { display: grid; grid-template-columns: minmax(0, 1fr) 7em; gap: 0 6px; align-items: center; padding-block: 4px; border-bottom: 1px solid var(--line); }
+#season li button { grid-area: 1 / 2 / 3; }

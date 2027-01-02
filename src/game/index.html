@@ -18,20 +18,19 @@
       </dl>
       <div id="time">
         <div class="pill day"><i id="weather-icon" data-icon="sun"></i><span id="day"></span><span id="weather"></span><progress id="clock" max="1" aria-label="Avancement de la journée"></progress></div>
-        <button id="speed" aria-label="Changer la vitesse"></button>
         <button id="play" class="main"></button>
       </div>
     </header>
 
     <div id="hints">
       <button id="goal"><span id="goal-label">Objectif</span><strong id="goal-name"></strong><span id="goal-hint"></span><b><i id="goal-bar"></i></b></button>
+      <button id="season-open"><span id="season-name"></span><span id="season-price"></span><b><i id="season-bar"></i></b></button>
     </div>
 
     <button id="buffbar"></button>
 
-    <div id="zoom">
-      <button id="zoom-in" aria-label="Zoomer">+</button>
-      <button id="zoom-out" aria-label="Dézoomer">−</button>
+    <div id="side">
+      <button id="staff-open"><i data-icon="staff"></i><span>Personnel</span></button>
     </div>
 
     <div id="bottom">
@@ -53,6 +52,7 @@
       <span>Accueillir</span>
       <b><i id="greet-bar"></i></b>
     </button>
+    <div id="trophy" popover="manual" role="status"></div>
     <div id="greet-floats" aria-hidden="true"></div>
 
     <aside id="card" class="window" hidden>
@@ -66,7 +66,6 @@
           <tbody>
             <tr><th>Attire</th><td id="now-crowd"></td><td id="then-crowd"></td></tr>
             <tr><th>Places</th><td id="now-seats"></td><td id="then-seats"></td></tr>
-            <tr><th>Coût/jour</th><td id="now-cost"></td><td id="then-cost"></td></tr>
           </tbody>
         </table>
         <div class="actions">
@@ -86,6 +85,7 @@
         <button id="tab-buffs" role="tab" aria-controls="page-buffs" aria-label="Buffs" title="Buffs"><i data-icon="buffs"></i></button>
         <button id="tab-achievements" role="tab" aria-controls="page-achievements" aria-label="Succès" title="Succès"><i data-icon="achievements"></i></button>
         <button id="tab-history" role="tab" aria-controls="page-history" aria-label="Bilan" title="Bilan"><i data-icon="history"></i></button>
+        <button id="tab-season" role="tab" aria-controls="page-season" aria-label="Nouvelle saison" title="Nouvelle saison"><i data-icon="season"></i></button>
         <button id="tab-save" role="tab" aria-controls="page-save" aria-label="Partie" title="Partie"><i data-icon="save"></i></button>
       </div>
       <div id="menu-pages">
@@ -128,6 +128,9 @@
             <div id="history-bars" tabindex="0" role="group" aria-label="Historique des gains, des visiteurs et de la note. Flèches gauche et droite pour lire chaque période."></div>
           </div>
           <details><summary>Voir les chiffres</summary><ol id="history-rows"></ol></details>
+        </section>
+        <section id="page-season" role="tabpanel" aria-labelledby="tab-season" hidden>
+          <div id="season"></div>
         </section>
         <section id="page-save" role="tabpanel" aria-labelledby="tab-save" hidden>
           <p>Pour reprendre une partie du panneau admin, copiez son texte de sauvegarde et collez-le ici.</p>

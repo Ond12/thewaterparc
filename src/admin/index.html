@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Panneau admin du parc</title>
-<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y active ou désactive les variables des visiteurs, achète, améliore et vend des attractions et des services avec des boutons, embauche le personnel, suit la propreté et les pannes, suit la météo et sa prévision, suit les buffs d'un parc bien tenu, lance des animations, attrape des pourboires, donne un coup de main, lance les journées, observe les visiteurs, leurs files et leurs besoins, règle la vitesse, change la trésorerie, suit les objectifs payés, les succès à paliers et la barre vers le prochain achat conseillé, simule une absence, consulte dans un onglet tous les paramètres des calculs, sauvegarde et recharge la partie, et lit le journal et les données brutes. Tableau de bord compact : bandeau turquoise avec le jour et l'horloge, puis colonnes serrées.">
+<meta name="claude:search" content="Panneau d'administration en français pour tester le moteur d'un jeu de gestion de parc aquatique, sans graphisme de jeu. On y active ou désactive les variables des visiteurs, achète, améliore et vend des attractions et des services avec des boutons, embauche le personnel, suit la propreté et les pannes, suit la météo et sa prévision, suit les buffs d'un parc bien tenu, lance des animations, attrape des pourboires, donne un coup de main, lance les journées, observe les visiteurs, leurs files et leurs besoins, règle la vitesse, change la trésorerie, suit les objectifs payés, les succès à paliers et la barre vers le prochain achat conseillé, ouvre une nouvelle saison, simule une absence, consulte dans un onglet tous les paramètres des calculs, sauvegarde et recharge la partie, et lit le journal et les données brutes. Tableau de bord compact : bandeau turquoise avec le jour et l'horloge, puis colonnes serrées.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./style.css">
@@ -15,7 +15,7 @@
     <p class="day">Jour <span id="day"></span></p>
     <p><span class="label">Phase</span><strong id="phase"></strong></p>
     <p><span class="label">Trésorerie</span><strong id="cash"></strong></p>
-    <p><span class="label">Coûts par jour</span><strong id="daily-cost"></strong></p>
+    <p><span class="label">Salaires par jour</span><strong id="daily-cost"></strong></p>
     <p><span class="label">Présents</span><strong id="present"></strong></p>
     <p><span class="label">Prix d'entrée</span><strong id="price"></strong></p>
     <p><span id="weather-label" class="label">Météo</span><strong id="weather"></strong></p>
@@ -136,6 +136,12 @@
     <h2>Formations</h2>
     <div id="training"></div>
     <div class="tests"><button id="skip-training">Finir la formation et reposer les chefs (test)</button></div>
+  </section>
+
+  <section>
+    <h2>Nouvelle saison</h2>
+    <div id="season"></div>
+    <div class="tests"><button id="ready-season">Rendre la nouvelle saison possible (test)</button></div>
   </section>
 
   <section>

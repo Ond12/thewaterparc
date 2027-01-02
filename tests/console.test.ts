@@ -84,7 +84,7 @@ it("embauche, renvoie, et montre l'état de chaque élément", () => {
   const game = openConsole();
   game.run("argent 5000");
   for (const name of ["vestiaires", "pataugeoire"]) game.run(`acheter ${name}`);
-  expect(game.run("personnel")).toContain("Maîtres-nageurs : 0 · 2,00");
+  expect(game.run("personnel")).toContain("Maîtres-nageurs : 0 · 4,00");
   expect(game.run("embaucher maitre-nageur")).toContain("Maîtres-nageurs : 1");
   expect(game.run("embaucher agents d'entretien")).toContain("Agents d'entretien : 1");
   expect(game.run("renvoyer technicien")).toContain("personne à renvoyer");
@@ -121,7 +121,7 @@ it("montre les objectifs, le prochain achat, et simule une absence", () => {
   expect(game.run("absence 8")).toContain("rien rapporté");
   expect(game.run("acheter vestiaires")).toContain("Objectif atteint : Acheter : Vestiaires");
   game.run("acheter pataugeoire");
-  expect(game.run("absence 8")).toContain("Pendant votre absence de 8 h, le parc a tourné 32 jours");
+  expect(game.run("absence 8")).toContain("Pendant votre absence de 8 h, le parc a tourné 96 jours");
   for (const wrong of ["absence", "absence -1", "absence demain", "absence 99999"]) expect(game.run(wrong)).toContain("Indiquez une durée");
 });
 

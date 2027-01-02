@@ -1,5 +1,4 @@
 import { buffEffectOf } from "./buffs.ts";
-import { statsOf } from "./catalog.ts";
 import { JOBS, wageOf, type Job, type Staff } from "./staff.ts";
 import type { DeepReadonly, GameState } from "./state.ts";
 import { entryPriceOf } from "./systems/visitors.ts";
@@ -14,13 +13,8 @@ const paidStaffOf = ({ clock, staff, today }: ReadState): Staff =>
 export const currentWageOf = (state: ReadState, job: Job): number =>
   Math.round((wageOf(job, entryPriceOf(state)) * (100 - buffEffectOf(state, "wages"))) / 100);
 
+/** Salaires d'une journée, avant leur limite. Les installations ne coûtent rien par jour. */
 export function wagesOf(state: ReadState): number {
   const paid = paidStaffOf(state);
   return JOBS.reduce((sum, job) => sum + paid[job] * currentWageOf(state, job), 0);
 }
-
-export const buildingCostsOf = ({ buildings }: ReadState): number =>
-  buildings.reduce((sum, { model, level }) => sum + statsOf(model, level).dailyCostCents, 0);
-
-/** Installations et salaires d'une journée, avant la limite des coûts. */
-export const dailyCostsOf = (state: ReadState): number => buildingCostsOf(state) + wagesOf(state);

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ATTRACTIONS, statsOf, visitorsOf, type ModelId } from "../src/core/catalog.ts";
+import { ATTRACTIONS, capacityOf, visitorsOf, type ModelId } from "../src/core/catalog.ts";
 import { GameSession } from "../src/core/session.ts";
 import { TICK_MS } from "../src/core/state.ts";
-import { dailyCostsOf } from "../src/core/costs.ts";
+import { wagesOf } from "../src/core/costs.ts";
 import { attendanceOf, entryPriceOf, snackPriceOf } from "../src/core/systems/visitors.ts";
 
 function park(levels: Partial<Record<ModelId, number>>) {
@@ -25,7 +25,7 @@ describe("prestige", () => {
     for (const [level, percent] of [[0, 70], [3, 160], [4, 175], [9, 250]] as const) {
       expect(visitorsOf("wavePool", level)).toBe(Math.round((base * percent) / 100));
     }
-    expect(statsOf("wavePool", 9).capacity / statsOf("wavePool", 1).capacity).toBeCloseTo(3.4, 1);
+    expect(capacityOf("wavePool", 9) / capacityOf("wavePool", 1)).toBeCloseTo(3.4, 1);
   });
 
   it("additionne la part de chaque attraction, celle de la chute libre comptant double", () => {
@@ -71,7 +71,7 @@ describe("prestige", () => {
     for (const level of [3, 10, 20, 40, 50]) {
       const { state } = park(Object.fromEntries(ATTRACTIONS.map((model) => [model, level])));
       const { expected, entryPriceCents } = attendanceOf(state);
-      const gain = expected * entryPriceCents - dailyCostsOf(state);
+      const gain = expected * entryPriceCents - wagesOf(state);
       expect(gain).toBeGreaterThan(before);
       before = gain;
     }

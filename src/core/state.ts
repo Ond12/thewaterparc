@@ -6,12 +6,13 @@ import type { AnimationId } from "./animations.ts";
 import { newBuffs, type BuffId } from "./buffs.ts";
 import { NEEDS, type ModelId, type Need } from "./catalog.ts";
 import type { GoalId } from "./goals.ts";
+import { firstSeason, type ThemeId } from "./season.ts";
 import { isSeed } from "./lib/random.ts";
 import { noStaff, type Staff } from "./staff.ts";
 import { newTraining, type Training } from "./training.ts";
 import { newWeather, type WeatherState } from "./weather.ts";
 
-export const SAVE_VERSION = 28;
+export const SAVE_VERSION = 30;
 /** Durée réelle d'un tour à la vitesse normale : une journée dure 5,6 secondes. */
 export const TICK_MS = 3.125;
 export const TICKS_PER_DAY = balance.ticksPerDay;
@@ -76,7 +77,7 @@ export type Visitor = {
 };
 
 /** Ce que le panneau admin peut couper chez les visiteurs, pour tester chaque variable séparément. */
-export const VARIABLES = ["satisfaction", ...NEEDS, "queues", "walking", "reputation", "lifeguards", "cleanliness", "breakdowns", "effects", "weather", "buffs", "training"] as const;
+export const VARIABLES = ["satisfaction", ...NEEDS, "queues", "walking", "reputation", "lifeguards", "cleanliness", "breakdowns", "effects", "weather", "buffs", "training", "seasons"] as const;
 export type Variable = (typeof VARIABLES)[number];
 
 export const allVariablesOn = (): Record<Variable, boolean> => ({
@@ -95,6 +96,7 @@ export const allVariablesOn = (): Record<Variable, boolean> => ({
   weather: true,
   buffs: true,
   training: true,
+  seasons: true,
 });
 
 /** Ce qui s'est passé dans un élément du parc pendant une journée. Les durées sont en tours. */
@@ -150,7 +152,7 @@ export type DayStats = {
   bonusCents: number;
   /** Fraction de centime de bonus pas encore versée, en dix-millièmes. */
   bonusRest: number;
-  /** Coûts payés à la fermeture, ou null tant qu'ils ne le sont pas. */
+  /** Salaires payés à la fermeture, ou null tant qu'ils ne le sont pas. */
   dailyCostCents: number | null;
   /** Plainte principale de chaque visiteur parti mécontent de quelque chose. */
   complaints: Record<Complaint, number>;
@@ -270,6 +272,18 @@ export type GameState = {
   };
   weather: WeatherState;
   training: Training;
+  season: {
+    /** 1 pour le premier parc. */
+    number: number;
+    /** Choisi à l'ouverture, null à la première saison. */
+    theme: ThemeId | null;
+    /** Meilleur prix d'entrée des saisons finies, qui donne le bonus. */
+    recordCents: number;
+    /** Meilleur prix d'entrée de la saison en cours. */
+    bestCents: number;
+    /** Jours terminés dans les saisons précédentes. */
+    pastDays: number;
+  };
   variables: Record<Variable, boolean>;
 };
 
@@ -302,6 +316,7 @@ export function createState(seed: number): GameState {
     greeting: newGreeting(),
     weather: newWeather(seed),
     training: newTraining(),
+    season: firstSeason(),
     variables: allVariablesOn(),
   };
 }

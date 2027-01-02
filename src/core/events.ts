@@ -4,6 +4,7 @@ import type { BuffId } from "./buffs.ts";
 import type { ModelId } from "./catalog.ts";
 import type { GoalId } from "./goals.ts";
 import type { Closure } from "./places.ts";
+import type { ThemeId } from "./season.ts";
 import type { Job } from "./staff.ts";
 import type { Complaint } from "./state.ts";
 import type { StatId, TrainingKind } from "./training.ts";
@@ -16,9 +17,9 @@ export type DayReport = {
   averageRating: number | null;
   mainComplaint: Complaint | null;
   incomeCents: number;
-  /** Coûts payés. */
+  /** Salaires payés. */
   dailyCostCents: number;
-  /** Coûts prévus, avant leur limite. */
+  /** Salaires prévus, avant leur limite. */
   fullCostCents: number;
 };
 
@@ -58,6 +59,8 @@ export type GameEvent =
   | { type: "trainingEnded"; stat: StatId; kind: TrainingKind; points: number }
   | { type: "gestureDone"; stat: StatId; hits: number; points: number }
   | { type: "statRaised"; stat: StatId; level: number }
+  | { type: "seasonReady"; bestCents: number }
+  | { type: "seasonStarted"; number: number; theme: ThemeId; bonusPercent: number }
   | { type: "cameBack"; report: AwayReport };
 
 export type Emit = (event: GameEvent) => void;

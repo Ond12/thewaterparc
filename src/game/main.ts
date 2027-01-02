@@ -1,12 +1,13 @@
 import * as Phaser from "phaser";
 import "./style.css";
-import { isAttraction, MAX_POINTS, MIN_LEVEL, pointsOf, priceOf, resaleValueOf, statsOf, TRAITS, upgradePriceOf, visitorsOf, type ModelId } from "../core/catalog.ts";
+import { isAttraction, MAX_POINTS, MIN_LEVEL, pointsOf, priceOf, resaleValueOf, capacityOf, TRAITS, upgradePriceOf, type ModelId } from "../core/catalog.ts";
 import type { Command, Result } from "../core/commands.ts";
 import { debuffsOf } from "../core/debuffs.ts";
 import { goalOf, goalProgressOf, pendingGoalsOf } from "../core/goals.ts";
 import { closureOf } from "../core/places.ts";
 import { overallRatingOf } from "../core/reputation.ts";
 import { SaveError } from "../core/save.ts";
+import { canStartSeason, themedVisitorsOf } from "../core/season.ts";
 import { GameSession } from "../core/session.ts";
 import { TICKS_PER_DAY, type Speed } from "../core/state.ts";
 import { resultOf } from "../core/stats.ts";
@@ -14,7 +15,7 @@ import { MIN_AWAY_MS } from "../core/systems/absence.ts";
 import { helpNeededBy } from "../core/systems/maintenance.ts";
 import { entryPriceOf } from "../core/systems/visitors.ts";
 import { currentWeatherOf } from "../core/weather.ts";
-import { closures, describeEffect, describeEvent, describeGoal, formatEuros, formatMoneyShort, formatSpeed, hintGoal, models, nameDebuff, refusals, saveProblems, serviceRoles, traits, weathers } from "../text/fr.ts";
+import { closures, describeEffect, describeEvent, describeGoal, formatEuros, formatMoneyShort, hintGoal, models, nameDebuff, refusals, saveProblems, serviceRoles, traits, viewSeason, weathers } from "../text/fr.ts";
 import { project } from "./art/geometry.ts";
 import { prepareBuffBar, renderBuffBar } from "./buffbar.ts";
 import { Calm, type QueueSize } from "./calm.ts";
@@ -27,14 +28,16 @@ import { fillPictures, showPicture } from "./pictures.ts";
 import { centerOf, ParkScene } from "./scene.ts";
 import { prepareShop, renderShop, showCategory } from "./shop.ts";
 import { loadPictures } from "./sprites.ts";
+import { announceTrophy } from "./trophy.ts";
 
 const STORAGE_KEY = "thewaterparc.jeu";
 const LAST_SEEN_KEY = "thewaterparc.jeu.derniereVisite";
 const MAX_FRAME_MS = 250;
-/** Temps entre deux journées, à la vitesse normale. */
+/** Temps entre deux journées. */
 const NIGHT_MS = 700;
 const MESSAGE_MS = 5_000;
-const PLAY_SPEEDS = [0.125, 1, 2, 4, 8] as const satisfies readonly Speed[];
+/** La seule vitesse du jeu : une journée dure 45 secondes. Les autres restent au panneau admin et à la console. */
+const PLAY_SPEED: Speed = 0.125;
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 function setText(id: string, text: string): void {
@@ -46,7 +49,6 @@ let lastSeen = Date.now();
 let session!: GameSession;
 /** Le joueur fait tourner le parc : les journées s'enchaînent. */
 let running = false;
-let speed: Speed = 1;
 let nightMs = 0;
 let selected: ModelId | null = null;
 let messageUntil = 0;
@@ -68,17 +70,32 @@ function use(next: GameSession): void {
   calm.clear();
   gameNumber += 1;
   const { clock, history } = session.state;
-  speed = clock.speed === 0 ? 1 : clock.speed;
+  // Une partie neuve, ou gardée avec une autre vitesse, prend celle du jeu. Une pause reste une pause.
+  if (clock.speed !== 0) session.dispatch({ type: "setSpeed", speed: PLAY_SPEED });
   running = clock.speed !== 0 && (clock.phase === "open" || history.length > 0);
   session.on((event) => {
-    if (["goalReached", "achievementReached", "buffStarted", "buffLost", "closed", "cameBack", "animationReady", "animationStarted"].includes(event.type)) say(describeEvent(event));
+    if (["goalReached", "buffStarted", "buffLost", "closed", "cameBack", "animationReady", "animationStarted", "seasonReady"].includes(event.type)) say(describeEvent(event));
+    if (event.type === "achievementReached") announceTrophy(event, () => next.state);
     if (event.type === "built" || event.type === "upgraded") scene.celebrate(event.model);
+    if (event.type === "seasonStarted") openPark(describeEvent(event));
     if (event.type === "tipCaught") scene.pickUpTip();
     if (event.type === "animationStarted") scene.startAnimation(event.kind);
     // Au retour d'une absence, ses gains sont annoncés juste avant.
     if (event.type === "trainingEnded") say([justCameBack ? el("message").textContent : "", describeEvent(event)].filter(Boolean).join(" "));
     if (event.type === "dayEnded" || event.type === "trainingEnded") store();
   });
+}
+
+/** Le parc vient d'être remplacé par un autre : l'affichage repart avec lui. */
+function openPark(message: string): void {
+  calm.clear();
+  gameNumber += 1;
+  running = false;
+  scene.settle();
+  select(null);
+  menu.close();
+  // Après les annonces que cette ouverture peut donner : c'est la nouvelle à lire.
+  queueMicrotask(() => say(message));
 }
 
 function store(): boolean {
@@ -115,7 +132,6 @@ function report(result: Result, success: string): void {
   else if (success) say(success);
 }
 
-const nameSpeed = (value: Speed) => (value < 1 ? "Lent" : formatSpeed(value));
 const canOpen = () => {
   const { buildings } = session.state;
   return buildings.some(({ model }) => model === "changingRooms") && buildings.some(({ model }) => isAttraction(model));
@@ -125,7 +141,7 @@ function setRunning(on: boolean): void {
   if (on && !canOpen()) return say("Pour ouvrir le parc, il faut des vestiaires et une première attraction.");
   running = on;
   nightMs = Infinity;
-  report(session.dispatch({ type: "setSpeed", speed: on ? speed : 0 }), "");
+  report(session.dispatch({ type: "setSpeed", speed: on ? PLAY_SPEED : 0 }), "");
 }
 
 /** Appelé par la scène à chaque image, avant de dessiner. */
@@ -142,7 +158,7 @@ function advance(elapsedMs: number): void {
   const ms = Math.min(elapsedMs, MAX_FRAME_MS);
   session.advance(ms);
   if (running && session.state.clock.phase !== "open") {
-    nightMs += ms * Math.max(1, speed);
+    nightMs += ms;
     if (nightMs >= NIGHT_MS) {
       nightMs = 0;
       const result = session.dispatch({ type: "startDay" });
@@ -174,7 +190,6 @@ function render(): void {
   showPicture(el("weather-icon"), weather);
   el<HTMLProgressElement>("clock").value = clock.tick / TICKS_PER_DAY;
   setText("play", running ? "Pause" : clock.phase === "open" ? "Reprendre" : "Ouvrir");
-  setText("speed", nameSpeed(speed));
 
   const goal = pendingGoalsOf(state)[0];
   if (el("goal").hidden !== !goal) el("goal").hidden = !goal;
@@ -185,6 +200,13 @@ function render(): void {
     setText("goal-hint", hintGoal(goal));
     el("goal-bar").style.width = `${Math.round(100 * Math.min(1, value / target))}%`;
   }
+  const season = viewSeason(state);
+  const ready = canStartSeason(state);
+  el("season-open").hidden = !state.variables.seasons;
+  el("season-open").classList.toggle("main", ready);
+  setText("season-name", ready ? "Nouvelle saison prête" : season.name);
+  setText("season-price", ready ? "" : season.price);
+  el("season-bar").style.width = `${Math.floor(100 * season.ratio)}%`;
   if (messageUntil < performance.now()) el("message").classList.add("gone");
   if (selected) renderCard(selected);
   el("animate").classList.toggle("main", canLaunch(state));
@@ -213,12 +235,11 @@ function renderCard(model: ModelId): void {
   setText("col-now", building ? `Niv. ${level}` : "");
   setText("col-then", building ? (price === null ? "" : `Niv. ${level + 1}`) : "À l'achat");
   const fill = (column: "now" | "then", at: number | null) => {
-    setText(`${column}-crowd`, at === null || !isAttraction(model) ? "–" : String(visitorsOf(model, at)));
-    setText(`${column}-seats`, at === null ? "–" : String(statsOf(model, at).capacity));
-    setText(`${column}-cost`, at === null ? "–" : formatEuros(statsOf(model, at).dailyCostCents));
+    setText(`${column}-crowd`, at === null || !isAttraction(model) ? "–" : String(themedVisitorsOf(state, model, at)));
+    setText(`${column}-seats`, at === null ? "–" : String(capacityOf(model, at)));
   };
   fill("now", building ? level : null);
-  if (building) setText("now-seats", `${crowd!.using}/${statsOf(model, level).capacity}`);
+  if (building) setText("now-seats", `${crowd!.using}/${capacityOf(model, level)}`);
   fill("then", building ? (price === null ? null : level + 1) : MIN_LEVEL);
 
   const buy = el<HTMLButtonElement>("buy");
@@ -270,25 +291,20 @@ function select(model: ModelId | null, focus = false): void {
 /** La fiche couvre la droite de l'écran, la barre couvre le haut. À la verticale, la fiche est en bas. */
 const cardShift = (): [number, number] => (innerWidth > 700 ? [140, -26] : [0, 130]);
 
-el("speed").addEventListener("click", () => {
-  speed = PLAY_SPEEDS[(PLAY_SPEEDS.indexOf(speed as (typeof PLAY_SPEEDS)[number]) + 1) % PLAY_SPEEDS.length]!;
-  if (running) report(session.dispatch({ type: "setSpeed", speed }), "");
-});
 fillPictures();
 prepareShop((model) => select(model, true));
 el("play").addEventListener("click", () => setRunning(!running));
-el("zoom-in").addEventListener("click", () => view.zoomBy(1));
-el("zoom-out").addEventListener("click", () => view.zoomBy(-1));
 el("card-close").addEventListener("click", () => select(null));
 el("help").addEventListener("click", () => {
   const building = session.state.buildings.find(({ model }) => model === selected);
   if (building) report(session.dispatch({ type: "help", building: building.id }), `Coup de main : ${models[building.model]}.`);
 });
+// Un achat réussi se voit dans le parc : seul un refus s'écrit.
 el("buy").addEventListener("click", () => {
   if (!selected) return;
   const building = session.state.buildings.find(({ model }) => model === selected);
-  if (building) report(session.dispatch({ type: "upgrade", building: building.id }), `${models[selected]} : niveau ${building.level + 1}.`);
-  else report(session.dispatch({ type: "build", model: selected }), `${models[selected]} : achat fait.`);
+  if (building) report(session.dispatch({ type: "upgrade", building: building.id }), "");
+  else report(session.dispatch({ type: "build", model: selected }), "");
 });
 
 el("sell").addEventListener("click", () => {
@@ -312,6 +328,7 @@ function askRestart(on: boolean): void {
 menu.addEventListener("close", () => askRestart(false));
 prepareBuffBar(() => openMenu("buffs"));
 el("goal").addEventListener("click", () => openMenu("goals"));
+el("season-open").addEventListener("click", () => openMenu("season"));
 el("animate").addEventListener("click", () => openMenu("show"));
 const act = (command: Command): Result => {
   const result = session.dispatch(command);

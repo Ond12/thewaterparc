@@ -3,7 +3,8 @@ import staffing from "../../catalog/staff.json" with { type: "json" };
 import settings from "../../catalog/visitors.json" with { type: "json" };
 import { runningAnimationOf } from "../animations.ts";
 import { buffEffectOf } from "../buffs.ts";
-import { isAttraction, NEEDS, prestigeOf, reliefOf, statsOf, useTicksOf, visitorsOf, type ModelId } from "../catalog.ts";
+import { isAttraction, NEEDS, prestigeOf, reliefOf, capacityOf, useTicksOf, type ModelId } from "../catalog.ts";
+import { themedVisitorsOf } from "../season.ts";
 import { effectsOf, parkEffectOf } from "../effects.ts";
 import { closureOf, placeOf } from "../places.ts";
 import { nextRandom } from "../lib/random.ts";
@@ -51,7 +52,7 @@ export type Attendance = {
 function attractedBy(state: DeepReadonly<GameState>): Attendance["attracted"] {
   const attracted = state.buildings
     .filter(({ model }) => isAttraction(model))
-    .map(({ model, level }) => ({ model, level, visitors: visitorsOf(model, level) }));
+    .map(({ model, level }) => ({ model, level, visitors: themedVisitorsOf(state, model, level) }));
   const needsLifeguard = ({ model }: { model: ModelId }) => effectsOf(state, model).needsLifeguard;
   const guarded = new Set(
     attracted
@@ -284,7 +285,7 @@ function choose(state: GameState, visitor: Visitor, occupancy: Map<number, Occup
 /** Attente estimée, en tours. */
 function waitAt(state: GameState, { model, level }: Building, place: Occupancy | undefined): number {
   if (!state.variables.queues) return 0;
-  const { capacity } = statsOf(model, level);
+  const capacity = capacityOf(model, level);
   const ahead = (place?.using ?? 0) + (place?.queue.length ?? 0) + 1 - capacity;
   return ahead <= 0 ? 0 : (ahead * useTicksOf(model)) / capacity;
 }

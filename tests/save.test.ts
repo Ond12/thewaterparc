@@ -81,7 +81,7 @@ describe("sauvegarde", () => {
     const old =
       '{"version":1,"seed":1,"rng":1,"clock":{"day":2,"tick":64,"phase":"open","speed":4},"finance":{"cashCents":-50000,"entryPriceCents":2550}}';
     const { state } = GameSession.load(old);
-    expect(state).toMatchObject({ version: 28, goals: ["open", "firstDay"], buildings: [], nextBuildingId: 1, visitors: [] });
+    expect(state).toMatchObject({ version: 30, goals: ["open", "firstDay"], buildings: [], nextBuildingId: 1, visitors: [] });
     expect(state.clock.day).toBe(2);
     // Une dette disparaît, et ce qui est déjà fait est payé.
     expect(state.finance).toEqual({ cashCents: rewardsOf(["open", "firstDay"]) });
@@ -192,6 +192,12 @@ describe("sauvegarde", () => {
     const paid = loaded.goals.filter((goal) => !state.goals.includes(goal));
     const cashCents = state.finance.cashCents + rewardsOf(paid);
     expect(loaded).toEqual({ ...equipped(state), yesterday: equipped(state).today, goals: [...state.goals, ...paid], finance: { cashCents } });
+  });
+
+  it("oublie l'ancien objectif de vitesse", () => {
+    const { state } = midDay();
+    const old = { ...state, version: 29, goals: [...state.goals, "speed"] };
+    expect(GameSession.load(JSON.stringify(old)).state.goals).toEqual(state.goals);
   });
 
   it.each([[0, 0], [1, 1], [16, 1], [32, 1], [64, 2]])("convertit l'ancienne vitesse x%s en x%s", (before, after) => {

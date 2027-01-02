@@ -1,4 +1,4 @@
-import { dailyCostsOf } from "./costs.ts";
+import { wagesOf } from "./costs.ts";
 import type { Emit } from "./events.ts";
 import { recordOf } from "./history.ts";
 import type { GameState } from "./state.ts";
@@ -11,6 +11,7 @@ import { countBuffDays, watchFaults } from "./systems/buffs.ts";
 import { updateGreeting } from "./systems/greeting.ts";
 import { updateGoals } from "./systems/goals.ts";
 import { updateMaintenance } from "./systems/maintenance.ts";
+import { updateSeason } from "./systems/season.ts";
 import { updateTips } from "./systems/tips.ts";
 import { advanceClock, closeDay, isClosingTime } from "./systems/time.ts";
 import { sendEveryoneHome, updateArrivals, updateVisitors } from "./systems/visitors.ts";
@@ -32,12 +33,13 @@ export function runTick(state: GameState, emit: Emit): void {
 
 function endDay(state: GameState, emit: Emit): void {
   sendEveryoneHome(state);
-  const fullCostCents = dailyCostsOf(state);
+  const fullCostCents = wagesOf(state);
   const dailyCostCents = payDailyCosts(state, fullCostCents);
   state.today.dailyCostCents = dailyCostCents;
   state.history.push(recordOf(state.today));
   recordDay(state);
   closeDay(state, dayReport(state, dailyCostCents, fullCostCents), emit);
   countBuffDays(state, emit);
+  updateSeason(state, emit);
   updateAchievements(state, emit);
 }

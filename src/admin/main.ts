@@ -7,17 +7,16 @@ import {
   priceOf,
   resaleValueOf,
   SERVICES,
-  statsOf,
+  capacityOf,
   TOP_LEVEL,
   upgradePriceOf,
-  visitorsOf,
   pointsOf,
   TRAITS,
   MAX_POINTS,
   type Trait,
   type ModelId,
 } from "../core/catalog.ts";
-import { currentWageOf, dailyCostsOf, wagesOf } from "../core/costs.ts";
+import { currentWageOf, wagesOf } from "../core/costs.ts";
 import { debuffsOf, type Debuff } from "../core/debuffs.ts";
 import { closureOf, latestReportOf, reportOf, worstPlaceOf } from "../core/places.ts";
 import { busyPercentOf, staffAdviceOf } from "../core/staffing.ts";
@@ -86,6 +85,8 @@ import {
 import { prepareAchievements, renderAchievements } from "./achievements.ts";
 import { GESTURE_TRIES } from "../core/training.ts";
 import { prepareBuffs, renderBuffs } from "./buffs.ts";
+import { seasonBestOf, seasonTargetOf, themedVisitorsOf } from "../core/season.ts";
+import { prepareSeason, renderSeason } from "./season.ts";
 import { prepareTraining, renderTraining } from "./training.ts";
 import { prepareHistory, renderHistory } from "./history.ts";
 import { parameterSections } from "./parameters.ts";
@@ -126,6 +127,7 @@ let autoWaitMs = 0;
 
 function use(next: GameSession): void {
   session = next;
+  fillShops();
   gameNumber += 1;
   openPlaces.clear();
   takeNews();
@@ -137,6 +139,13 @@ function use(next: GameSession): void {
     if (event.type === "goalReached") news.goals.push(event);
     if (event.type === "achievementReached") news.tiers.push(event);
     if (event.type === "buffStarted" || event.type === "buffLost") news.buffs.push(describeEvent(event));
+    if (event.type === "seasonReady") news.buffs.push(describeEvent(event));
+    if (event.type === "seasonStarted") {
+      fillShops();
+      gameNumber += 1;
+      openPlaces.clear();
+      setAuto(false);
+    }
     if (event.type === "cameBack") showAbsence(event.report);
     if (event.type === "dayEnded") store();
   });
@@ -185,7 +194,7 @@ function render(): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]")) {
     button.setAttribute("aria-pressed", String(Number(button.dataset.speed) === clock.speed));
   }
-  setText("daily-cost", formatMoney(dailyCostsOf(session.state)));
+  setText("daily-cost", formatMoney(wagesOf(session.state)));
   setText("present", String(session.state.visitors.length));
   renderNext();
   renderGoals();
@@ -193,6 +202,7 @@ function render(): void {
   if (!el("panel-achievements").hidden) renderAchievements(session.state, el("achievements-summary"));
   renderStaff();
   renderTraining(session.state);
+  renderSeason(session.state);
   renderWeather();
   renderActions();
   renderBuffs(session.state, el("buffs-count"));
@@ -272,13 +282,9 @@ const entryPriceAfter = (id: number) =>
     ),
   });
 
-/** Les centimes ne comptent plus dès 100 €. */
-const formatDaily = (cents: number) => `${cents < 10_000 ? formatMoney(cents) : formatEuros(cents)}/j`;
-
 const describeStats = (model: ModelId, level: number) => {
-  const dailyCost = statsOf(model, level).dailyCostCents;
-  const attracted = isAttraction(model) ? `attire ${visitorsOf(model, level)} · ` : "";
-  return `${attracted}${statsOf(model, level).capacity} places · ${formatDaily(dailyCost)}`;
+  const attracted = isAttraction(model) ? `attire ${themedVisitorsOf(session.state, model, level)} · ` : "";
+  return `${attracted}${capacityOf(model, level)} places`;
 };
 
 function button(key: string, text: string, purpose: string, onClick: () => void): HTMLButtonElement {
@@ -435,6 +441,12 @@ function fillShop(id: string, list: readonly ModelId[]): void {
   );
 }
 
+/** À refaire quand la partie change : le thème d'une saison change les visiteurs attirés. */
+function fillShops(): void {
+  fillShop("shop-attractions", ATTRACTIONS);
+  fillShop("shop-services", SERVICES);
+}
+
 /** Les points d'une attraction, de 1 à 5 pastilles chacun, puis son effet unique. */
 function profileOf(points: Record<Trait, number>, effect: string): HTMLElement {
   const profile = document.createElement("div");
@@ -509,8 +521,7 @@ function renderPark(): void {
         ),
       );
     }
-    const cost = formatDaily(statsOf(model, level).dailyCostCents);
-    const row = itemRow(title, isAttraction(model) ? `attire ${visitorsOf(model, level)} · ${cost}` : `${cost} · ${details}`, buttons);
+    const row = itemRow(title, isAttraction(model) ? `attire ${themedVisitorsOf(session.state, model, level)}` : details, buttons);
     if (isAttraction(model)) {
       // Trop long pour tenir à côté des boutons.
       const next = document.createElement("span");
@@ -685,7 +696,7 @@ function renderOccupancy(): void {
   const occupancy = occupancyOf(session.state);
   for (const { id, model, level } of session.state.buildings) {
     const { using, queue } = occupancy.get(id) ?? { using: 0, queue: [] };
-    setText(`occupancy-${id}`, `${using}/${statsOf(model, level).capacity} places · ${queue.length} en file`);
+    setText(`occupancy-${id}`, `${using}/${capacityOf(model, level)} places · ${queue.length} en file`);
   }
 }
 
@@ -715,7 +726,7 @@ function prepareVisitors(): void {
         value.append(" ", trend);
       }
       if (i === RATING) box.title = "Moyenne de tous les visiteurs depuis l'ouverture du parc. La note de chaque jour est dans l'historique.";
-      if (i === RESULT) box.title = `Recettes moins coûts du jour, à la fin de la journée. Jamais négatif : les coûts ne prennent pas plus de ${balance.maxCostPercent} % des recettes. Les achats et les ventes ne comptent pas.`;
+      if (i === RESULT) box.title = `Recettes moins salaires du jour, à la fin de la journée. Jamais négatif : les salaires ne prennent pas plus de ${balance.maxCostPercent} % des recettes. Les achats et les ventes ne comptent pas.`;
       box.append(name, value);
       return box;
     }),
@@ -1037,8 +1048,6 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) store();
 });
 
-fillShop("shop-attractions", ATTRACTIONS);
-fillShop("shop-services", SERVICES);
 prepareVisitors();
 prepareStaff();
 prepareBuffs(el("buffs"));
@@ -1052,6 +1061,12 @@ prepareTraining(
   // Le geste se joue dans le jeu. Ici, il est toujours réussi.
   () => report(session.dispatch({ type: "finishGesture", hits: GESTURE_TRIES }), "Geste réussi (test)."),
 );
+prepareSeason(el("season"), (command) => {
+  const result = session.dispatch(command);
+  report(result, `Saison ${session.state.season.number} : un nouveau parc.`);
+  return result;
+});
+el("ready-season").addEventListener("click", () => report(session.admin({ type: "setSeasonBest", cents: Math.max(seasonBestOf(session.state), seasonTargetOf(session.state)) }), "Une nouvelle saison est possible."));
 el("skip-training").addEventListener("click", () => report(session.admin({ type: "skipTraining" }), "Formation finie, chefs reposés."));
 el("add-buff-days").addEventListener("click", () => report(session.admin({ type: "addBuffDays", days: 5 }), "5 jours ajoutés à chaque série."));
 prepareAchievements(el("panel-achievements"));

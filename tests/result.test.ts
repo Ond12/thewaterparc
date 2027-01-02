@@ -21,7 +21,7 @@ it("n'est connu qu'à la fermeture, et vaut ce que la journée a changé dans la
   expect(resultOf(session.state.today)).toBe(session.state.finance.cashCents - before);
 });
 
-it("vaut 0 sans aucune recette : les coûts ne sont pas payés", () => {
+it("vaut 0 sans aucune recette : les salaires ne sont pas payés", () => {
   const session = openPark();
   session.dispatch({ type: "sell", building: 2 });
   session.admin({ type: "finishDay" });
@@ -29,12 +29,11 @@ it("vaut 0 sans aucune recette : les coûts ne sont pas payés", () => {
   expect(resultOf(session.state.today)).toBe(0);
 });
 
-it("garde au moins 20 % des recettes quand les coûts sont trop élevés", () => {
+it("garde au moins 20 % des recettes quand les salaires sont trop élevés", () => {
   const session = startWithoutGoals(3);
   session.admin({ type: "setCash", cents: 100_000_000 });
   for (const model of ["changingRooms", "paddlingPool"] as const) session.dispatch({ type: "build", model });
-  session.dispatch({ type: "build", model: "toilets" });
-  for (let i = 0; i < 30; i++) session.dispatch({ type: "upgrade", building: 3 });
+  for (let i = 0; i < 30; i++) session.dispatch({ type: "hire", job: "technician" });
   session.admin({ type: "setCash", cents: 0 });
   const reports: DayReport[] = [];
   session.on((event) => event.type === "dayEnded" && reports.push(event.report));

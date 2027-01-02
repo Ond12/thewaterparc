@@ -10,6 +10,7 @@ import type { Debuff } from "../core/debuffs.ts";
 import type { PeriodUnit } from "../core/history.ts";
 import type { AwayReport, DayReport, GameEvent } from "../core/events.ts";
 import { goalOf, goalProgressOf, type GoalId } from "../core/goals.ts";
+import { BONUS_FROM_CENTS, BONUS_PER_EURO, canStartSeason, nextSeasonBonusOf, seasonBestOf, seasonBonusOf, seasonStartCashOf, seasonTargetOf, themeOf, THEMES, type ThemeId } from "../core/season.ts";
 import type { StaffAdvice } from "../core/staffing.ts";
 import type { Job } from "../core/staff.ts";
 import type { NextPurchase } from "../core/next.ts";
@@ -60,9 +61,8 @@ export function describeEffect(model: ModelId): string {
   const rest = reliefOf(model).rest;
   return [
     effect.needsLifeguard === false && "Pas besoin de maître-nageur",
-    effect.dailyCostPercent !== undefined && `Coût par jour réduit de ${100 - effect.dailyCostPercent} %`,
     effect.wearPercent === 0 && "Jamais en panne",
-    effect.wearPercent && `S'use ${formatFactor(effect.wearPercent / 100)} fois plus vite`,
+    effect.wearPercent && (effect.wearPercent > 100 ? `S'use ${formatFactor(effect.wearPercent / 100)} fois plus vite` : `S'use ${formatFactor(100 / effect.wearPercent)} fois moins vite`),
     effect.dirtPercent !== undefined && `Se salit ${formatFactor(100 / effect.dirtPercent)} fois moins vite`,
     effect.stayPercent !== undefined && `Les visiteurs restent ${effect.stayPercent - 100} % plus longtemps`,
     effect.hunger && "Donne faim, donc plus de ventes au snack",
@@ -83,7 +83,7 @@ export const serviceRoles: Partial<Record<ModelId, string>> = {
   changingRooms: "Chaque visite commence ici. Sans eux, le parc reste fermé.",
   toilets: "Répond au besoin d'hygiène des visiteurs.",
   snackBar: "Nourrit les visiteurs et rapporte un peu.",
-  deckchairs: "Repose les visiteurs, sans coût par jour.",
+  deckchairs: "Repose les visiteurs.",
 };
 
 /** « en panne » ou « trop sale », après le mot « fermé ». */
@@ -144,6 +144,8 @@ export const refusals: Record<RefusalReason, string> = {
   maxStat: "Cette stat est déjà au maximum.",
   noGesture: "Aucun chef n'attend de geste d'adresse.",
   invalidHits: `Indiquez un nombre d'essais réussis, de 0 à ${GESTURE_TRIES}.`,
+  unknownTheme: "Ce thème n'existe pas : tapez « saison » pour voir la liste.",
+  seasonNotReady: "Le prix d'entrée n'est pas encore assez haut pour une nouvelle saison.",
   helpNotReady: "Reprenez votre souffle avant le prochain coup de main.",
 };
 
@@ -223,10 +225,11 @@ export const variables: Record<Variable, { name: string; whenOff: string }> = {
   lifeguards: { name: "Surveillance", whenOff: "Les attractions attirent autant de monde sans maître-nageur." },
   cleanliness: { name: "Propreté", whenOff: "Tout redevient propre et le reste." },
   breakdowns: { name: "Pannes", whenOff: "Tout est réparé, plus rien ne s'use." },
-  effects: { name: "Effets uniques", whenOff: "Chaque attraction perd son effet unique, sauf le coût par jour réduit." },
+  effects: { name: "Effets uniques", whenOff: "Chaque attraction perd son effet unique." },
   weather: { name: "Météo", whenOff: "Il fait toujours soleil." },
   buffs: { name: "Buffs", whenOff: "Aucun buff n'agit, et les séries de jours attendent." },
   training: { name: "Formations", whenOff: "Les stats des équipes n'agissent plus, et les formations attendent." },
+  seasons: { name: "Saisons", whenOff: "Le bonus et le thème de la saison n'agissent plus." },
 };
 
 /** Ce que fait un visiteur, avec le nom du lieu quand il y en a un. */
@@ -279,7 +282,7 @@ function describeReport(report: DayReport): string {
     `Jour ${report.day} : le parc ferme`,
     `${report.visitors} visiteurs`,
     `recettes ${formatMoney(report.incomeCents)}`,
-    `coûts ${formatMoney(report.dailyCostCents)}${report.dailyCostCents < report.fullCostCents ? ` (réduits, au lieu de ${formatMoney(report.fullCostCents)})` : ""}`,
+    `salaires ${formatMoney(report.dailyCostCents)}${report.dailyCostCents < report.fullCostCents ? ` (réduits, au lieu de ${formatMoney(report.fullCostCents)})` : ""}`,
   ];
   if (report.averageRating !== null) parts.splice(2, 0, `note ${formatRating(report.averageRating)}`);
   if (report.mainComplaint) parts.push(`plainte principale : ${complaints[report.mainComplaint]}`);
@@ -305,8 +308,6 @@ export function describeGoal(id: GoalId): string {
       return "Ouvrir le parc";
     case "days":
       return goal.count === 1 ? "Finir une première journée" : `Finir ${goal.count} journées`;
-    case "speed":
-      return `Passer le temps en ${formatSpeed(goal.speed)}`;
     case "greet":
       return `Accueillir ${goal.count} personnes`;
     case "animation":
@@ -342,8 +343,6 @@ export function hintGoal(id: GoalId): string {
       return "Bouton Ouvrir, en haut à droite";
     case "days":
       return "La journée avance en haut";
-    case "speed":
-      return "Bouton x1, à côté de Pause";
     case "greet":
       return "Bouton Accueillir, en bas à droite";
     case "animation":
@@ -535,6 +534,35 @@ export function describeTiers(reached: readonly { achievement: AchievementId; ti
       return `Succès : ${nameAchievement(achievement, tier)}${medal}, +${formatBonus(achievementSettings.bonusPercent)}.`;
     })
     .join(" ");
+}
+
+export type TrophyView = { tier: number; title: string; name: string; goal: string; bonus: string; total: string };
+
+/** Ce qu'affiche l'annonce encadrée du jeu. Au-delà de deux paliers à la fois, une seule annonce les réunit. */
+export function viewTrophies(state: DeepReadonly<GameState>, reached: readonly { achievement: AchievementId; tier: number }[]): TrophyView[] {
+  const total = `Bonus total : +${formatBonus(achievementBonusOf(state))}`;
+  // Un succès à palier unique porte la médaille d'or, comme dans la liste.
+  const medalOf = ({ achievement, tier }: { achievement: AchievementId; tier: number }) => (achievementOf(achievement).steps.length > 1 ? tier : 3);
+  if (reached.length <= 2)
+    return reached.map((one) => ({
+      tier: medalOf(one),
+      title: achievementOf(one.achievement).steps.length > 1 ? `Succès ${tierNames[one.tier - 1]}` : "Succès",
+      name: nameAchievement(one.achievement, one.tier),
+      goal: describeAchievement(one.achievement, one.tier),
+      bonus: `+${formatBonus(achievementSettings.bonusPercent)}`,
+      total,
+    }));
+  const names = [...new Set(reached.map(({ achievement, tier }) => nameAchievement(achievement, tier)))];
+  return [
+    {
+      tier: Math.max(...reached.map(medalOf)),
+      title: "Succès",
+      name: `${reached.length} paliers d'un coup`,
+      goal: names.length > 3 ? `${names.slice(0, 2).join(", ")} et ${names.length - 2} autres` : names.join(", "),
+      bonus: `+${formatBonus(reached.length * achievementSettings.bonusPercent)}`,
+      total,
+    },
+  ];
 }
 
 /** Une ligne par succès, pour la console. */
@@ -821,6 +849,43 @@ function formatDuration(ms: number): string {
   return minutes % 60 === 0 ? `${hours} h` : `${hours} h ${minutes % 60} min`;
 }
 
+export const themeNames: Record<ThemeId, string> = { family: "Familles", thrills: "Sensations fortes", relax: "Détente" };
+const themeModels: Record<ThemeId, string> = {
+  family: "la pataugeoire, la structure de jeux et la rivière lente",
+  thrills: "les toboggans et les montagnes russes aquatiques",
+  relax: "les bassins, les vagues et les bains à remous",
+};
+export const describeTheme = (id: ThemeId): string => `+${themeOf(id).visitorsPercent - 100} % de visiteurs attirés par ${themeModels[id]}`;
+export const findTheme = (name: string): ThemeId | null => THEMES.find((id) => plain(themeNames[id]) === plain(name)) ?? null;
+
+export const seasonLost = "Repart de zéro : l'argent, les attractions, les services, le personnel, les buffs et la note.";
+export const seasonKept = "Reste : les succès, les formations, les objectifs déjà atteints et leur récompense, donnée dès l'ouverture.";
+
+export type SeasonView = { name: string; price: string; current: string; progress: string; gain: string; ratio: number };
+
+/** Où en est la saison, et ce que rapporterait la suivante. */
+export function viewSeason(state: DeepReadonly<GameState>): SeasonView {
+  const { number, theme } = state.season;
+  const [best, target] = [seasonBestOf(state), seasonTargetOf(state)];
+  const next = nextSeasonBonusOf(state);
+  return {
+    current: `Saison ${number}${theme ? `, ${themeNames[theme]}` : ""} : ${number === 1 ? "pas encore de bonus" : `+${seasonBonusOf(state)} % de recettes`}`,
+    name: `Saison ${number}`,
+    price: `${formatMoney(best)} sur ${formatMoneyShort(target)}`,
+    progress: canStartSeason(state) ? `Record de la saison : ${formatMoney(best)} l'entrée` : `Entrée : ${formatMoney(best)} sur ${formatMoney(target)}`,
+    gain: canStartSeason(state)
+      ? `Une nouvelle saison donnerait +${next} % de recettes et ${formatMoneyShort(seasonStartCashOf(state))} au départ. Chaque euro d'entrée de plus ajoute ${BONUS_PER_EURO} %.`
+      : `À ${formatMoney(target)} l'entrée, vous pourrez ouvrir un nouveau parc avec un bonus permanent : +${BONUS_PER_EURO} % de recettes par euro au-dessus de ${formatMoneyShort(BONUS_FROM_CENTS)}.`,
+    ratio: Math.min(1, best / target),
+  };
+}
+
+/** Pour la console. */
+export function listSeason(state: DeepReadonly<GameState>): string {
+  const { current, progress, gain } = viewSeason(state);
+  return [current, progress, gain, seasonLost, seasonKept, ...THEMES.map((id) => `${themeNames[id]} : ${describeTheme(id)}`)].join("\n");
+}
+
 export const animations: Record<AnimationId, string> = { advertising: "Publicité", show: "Spectacle", cleanup: "Grand ménage" };
 
 export function describeAnimation(id: AnimationId): string {
@@ -871,7 +936,7 @@ export function describeAbsence({ awayMs, days, visitors, incomeCents, costCents
     `Pendant votre absence de ${formatDuration(awayMs)}, le parc a tourné ${decimal(days)} jour${days >= 2 ? "s" : ""}`,
     count(visitors, "visiteur"),
     `recettes ${formatMoneyShort(incomeCents)}`,
-    `coûts ${formatMoneyShort(costCents)}`,
+    `salaires ${formatMoneyShort(costCents)}`,
     `gain ${formatMoneyShort(gainCents)}`,
   ].join(" · ") + ".";
 }
@@ -928,6 +993,10 @@ export function describeEvent(event: GameEvent): string {
       return `Geste d'adresse : ${event.hits} sur ${GESTURE_TRIES}, +${event.points} en ${statNames[event.stat]}.`;
     case "statRaised":
       return `${statNames[event.stat]} niveau ${event.level} : ${describeStat(event.stat, event.level)}.`;
+    case "seasonReady":
+      return `Entrée à ${formatMoney(event.bestCents)} : vous pouvez ouvrir une nouvelle saison (Gérer, Nouvelle saison).`;
+    case "seasonStarted":
+      return `Saison ${event.number}, ${themeNames[event.theme]} : un nouveau parc, avec +${event.bonusPercent} % de recettes.`;
     case "cameBack":
       return describeAbsence(event.report);
   }

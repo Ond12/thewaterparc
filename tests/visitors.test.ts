@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ATTRACTIONS, isAttraction, statsOf, type ModelId } from "../src/core/catalog.ts";
+import { ATTRACTIONS, isAttraction, capacityOf, type ModelId } from "../src/core/catalog.ts";
 import type { DayReport } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
 import { TICK_MS, type GameState } from "../src/core/state.ts";
@@ -104,7 +104,7 @@ describe("files et places", () => {
       const using = new Set(session.state.visitors.filter((v) => v.activity.kind === "using").map((v) => v.id));
       for (const { id, model, level } of session.state.buildings) {
         const place = now.get(id)!;
-        expect(place.using).toBeLessThanOrEqual(statsOf(model, level).capacity);
+        expect(place.using).toBeLessThanOrEqual(capacityOf(model, level));
         queued = Math.max(queued, place.queue.length);
         // Parmi ceux qui attendaient, personne n'entre avant quelqu'un arrivé plus tôt et qui attend encore.
         const before = previous.get(id) ?? [];

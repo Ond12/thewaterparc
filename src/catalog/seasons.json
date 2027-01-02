@@ -1,0 +1,10 @@
+{
+  "fromCents": 200,
+  "bonusPercentPerEuro": 25,
+  "unlockCents": 300,
+  "themes": {
+    "family": { "visitorsPercent": 160, "models": ["paddlingPool", "playStructure", "lazyRiver"] },
+    "thrills": { "visitorsPercent": 160, "models": ["straightSlide", "racingSlide", "tubeSlide", "freeFall", "waterCoaster"] },
+    "relax": { "visitorsPercent": 140, "models": ["smallPool", "jacuzzi", "largePool", "sportsPool", "wavePool"] }
+  }
+}

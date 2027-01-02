@@ -5,11 +5,12 @@ import { ATTRACTIONS, maxLevelOf, MIN_LEVEL, SERVICES, type ModelId } from "../c
 import type { AdminCommand, Command, Result } from "../core/commands.ts";
 import { SaveError } from "../core/save.ts";
 import { GameSession } from "../core/session.ts";
+import { seasonBestOf, seasonTargetOf, THEMES } from "../core/season.ts";
 import { JOBS, MAX_PER_JOB } from "../core/staff.ts";
 import { VARIABLES, type DeepReadonly, type GameState } from "../core/state.ts";
 import { MAX_STAT_LEVEL, MAX_STAT_POINTS, STATS, statLevelOf } from "../core/training.ts";
 import { currentWeatherOf, WEATHERS } from "../core/weather.ts";
-import { animations, describeEvent, describeTraining, formatEuros, jobs, models, parseMoney, refusals, saveProblems, statNames, variables, viewStat, weathers } from "../text/fr.ts";
+import { animations, describeEvent, describeTraining, formatEuros, jobs, models, parseMoney, refusals, saveProblems, statNames, themeNames, variables, viewSeason, viewStat, weathers } from "../text/fr.ts";
 
 /** Panneau admin du jeu, réservé à la version construite avec `npm run build:jeu:triche`. */
 export type Game = {
@@ -311,6 +312,35 @@ export function preparePanel(game: Game): void {
     ];
   }
 
+  function seasons(): HTMLElement[] {
+    const current = make("p", "line");
+    const progress = make("p", "line");
+    refreshers.push((state) => {
+      const view = viewSeason(state);
+      setText(current, view.current);
+      setText(progress, view.progress);
+    });
+    const record = (euros: number) => button(`${euros} €`, `Meilleur prix d'entrée de la saison : ${euros} €.`, () => admin({ type: "setSeasonBest", cents: euros * 100 }), `Record de la saison à ${euros} €`);
+    return [
+      make("h3", "", "Saison en cours"),
+      current,
+      progress,
+      make("h3", "", "Meilleur prix d'entrée de la saison"),
+      group(...[2, 3, 4, 6, 10].map(record)),
+      make("h3", "", "Nouvelle saison tout de suite, au record ou au minimum"),
+      group(
+        ...THEMES.map((theme) =>
+          button(themeNames[theme], `Nouvelle saison : ${themeNames[theme]}.`, () => {
+            const { state } = game.session();
+            admin({ type: "setSeasonBest", cents: Math.max(seasonBestOf(state), seasonTargetOf(state)) });
+            return play({ type: "startSeason", theme });
+          }, `Nouvelle saison : ${themeNames[theme]}`),
+        ),
+      ),
+      group(button("Revenir à la saison 1", "Saison 1, sans bonus ni thème. Le parc reste.", () => admin({ type: "resetSeasons" }))),
+    ];
+  }
+
   function rules(): HTMLElement[] {
     const switches = VARIABLES.map((variable) => {
       const { name, whenOff } = variables[variable];
@@ -383,7 +413,7 @@ export function preparePanel(game: Game): void {
   tabs.setAttribute("role", "tablist");
   tabs.setAttribute("aria-label", "Panneau admin");
   const pages = make("div", "pages");
-  const shown = Object.entries({ "Argent, temps": moneyAndTime, Bâtiments: buildings, Formations: team, Événements: events, Règles: rules, Console: commands }).map(([name, fill], i) => {
+  const shown = Object.entries({ "Argent, temps": moneyAndTime, Bâtiments: buildings, Formations: team, Événements: events, Saisons: seasons, Règles: rules, Console: commands }).map(([name, fill], i) => {
     const tab = make("button", "", name);
     const page = make("div", "page");
     Object.assign(tab, { id: `admin-tab-${i}` }).setAttribute("role", "tab");
@@ -445,6 +475,6 @@ export function preparePanel(game: Game): void {
   const open = make("button", "", "Admin");
   open.id = "admin-open";
   open.addEventListener("click", () => show(box.hidden !== false));
-  document.getElementById("zoom")!.prepend(open);
+  document.getElementById("side")!.prepend(open);
   press(open, false);
 }

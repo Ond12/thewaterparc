@@ -1,8 +1,10 @@
-import { MAX_POINTS, pointsOf, priceOf, TRAITS, type ModelId } from "../core/catalog.ts";
+import { MAX_POINTS, pointsOf, priceOf, TRAITS, upgradePriceOf, type ModelId } from "../core/catalog.ts";
+import { debuffsOf } from "../core/debuffs.ts";
 import type { DeepReadonly, GameState } from "../core/state.ts";
-import { formatMoneyShort, models, traits } from "../text/fr.ts";
+import { formatMoneyShort, models, nameDebuff, traits } from "../text/fr.ts";
 import type { IconId } from "./pixelIcons.ts";
 import { picture } from "./pictures.ts";
+import { TROUBLES, troubleOf, troublePicture, type TroubleId } from "./stateIcons.ts";
 
 /** Les rayons de la boutique, dans l'ordre des prix. */
 export const CATEGORIES = {
@@ -15,7 +17,7 @@ export type Category = keyof typeof CATEGORIES;
 const NAMES = Object.keys(CATEGORIES) as Category[];
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const tickets = new Map<ModelId, { button: HTMLButtonElement; foot: HTMLElement }>();
+const tickets = new Map<ModelId, { button: HTMLButtonElement; level: HTMLElement; foot: HTMLElement; troubles: Map<TroubleId, HTMLElement> }>();
 let open: Category | null = null;
 
 function part<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ""): HTMLElementTagNameMap[K] {
@@ -39,12 +41,17 @@ function ticketOf(model: ModelId, choose: (model: ModelId) => void): HTMLElement
     gauges.append(row);
   }
   const foot = part("span", "foot");
-  button.append(picture(model), part("strong", "", models[model]), gauges, foot);
+  const level = part("span", "level");
+  const corner = part("span", "troubles");
+  const troubles = new Map(TROUBLES.map((id) => [id, troublePicture(id)]));
+  for (const icon of troubles.values()) icon.hidden = true;
+  corner.append(...troubles.values());
+  button.append(picture(model), part("strong", "", models[model]), gauges, foot, level, corner);
   button.addEventListener("click", () => {
     showCategory(null);
     choose(model);
   });
-  tickets.set(model, { button, foot });
+  tickets.set(model, { button, level, foot, troubles });
   const item = document.createElement("li");
   item.append(button);
   return item;
@@ -78,15 +85,30 @@ export function prepareShop(choose: (model: ModelId) => void): void {
   showCategory(null);
 }
 
-export function renderShop({ buildings, finance }: DeepReadonly<GameState>): void {
+/** Sur chaque ticket : le prix d'achat, ou celui de la prochaine amélioration avec le niveau et ce qui ne va pas. */
+export function renderShop(state: DeepReadonly<GameState>): void {
   if (!open) return;
+  const { buildings, finance } = state;
+  const debuffs = debuffsOf(state);
   for (const model of CATEGORIES[open].models) {
-    const { button, foot } = tickets.get(model)!;
+    const { button, level, foot, troubles } = tickets.get(model)!;
     const building = buildings.find((item) => item.model === model);
-    const price = priceOf(model);
-    const text = building ? `Niveau ${building.level}` : formatMoneyShort(price);
+    const price = building ? upgradePriceOf(model, building.level) : priceOf(model);
+    const text = price === null ? "Niveau max." : formatMoneyShort(price);
+    const shown = building ? `Niv. ${building.level}` : "";
+    if (level.textContent !== shown) level.textContent = shown;
+    const found = new Map((building ? debuffs.get(building.id)! : []).map((debuff) => [troubleOf(debuff), nameDebuff(debuff)]));
+    for (const [id, icon] of troubles) {
+      const name = found.get(id) ?? "";
+      if (icon.hidden !== !name) icon.hidden = !name;
+      if (name && icon.title !== name) {
+        icon.title = name;
+        icon.setAttribute("aria-label", name);
+      }
+    }
     if (foot.textContent !== text) foot.textContent = text;
     button.classList.toggle("owned", building !== undefined);
-    button.classList.toggle("dear", !building && price > finance.cashCents);
+    button.classList.toggle("upgrade", building !== undefined && price !== null);
+    button.classList.toggle("dear", price !== null && price > finance.cashCents);
   }
 }

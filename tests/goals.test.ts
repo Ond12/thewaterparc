@@ -79,7 +79,6 @@ it("tous les objectifs peuvent être atteints", () => {
     session.admin({ type: "finishDay" });
   }
   // Les premiers gestes : chacun est payé aussitôt.
-  session.dispatch({ type: "setSpeed", speed: 2 });
   session.dispatch({ type: "launchAnimation", kind: "advertising" });
   for (let i = 0; i < 10; i++) session.dispatch({ type: "greet" });
   session.dispatch({ type: "startTraining", stat: "care", kind: "course" });
@@ -89,6 +88,7 @@ it("tous les objectifs peuvent être atteints", () => {
   session.admin({ type: "soil", building: 1 });
   session.dispatch({ type: "help", building: 1 });
   session.admin({ type: "addBuffDays", days: 20 });
+  // Une commande du joueur fait vérifier les objectifs.
   session.dispatch({ type: "setSpeed", speed: 1 });
   expect(pendingGoalsOf(session.state)).toEqual([]);
   expect([...session.state.goals].sort()).toEqual([...GOALS].sort());
@@ -106,7 +106,7 @@ it("les premiers gestes ne sont pas donnés d'avance", () => {
   expect(reached.at(-1)).toBe("greet10");
   session.admin({ type: "finishDay" });
   expect(reached).toContain("firstDay");
-  expect(reached.some((id) => ["speed", "animation", "help", "training", "buff"].includes(id))).toBe(false);
+  expect(reached.some((id) => ["animation", "help", "training", "buff"].includes(id))).toBe(false);
 });
 
 it("l'accueil demandé reste sous une famille, et chaque objectif dit où aller", () => {

@@ -1,11 +1,12 @@
 import { achievementOf, isAchievementId, newRecords, recordsFrom } from "./achievements.ts";
 import { isAnimationId } from "./animations.ts";
 import { BUFFS, newBuffs } from "./buffs.ts";
-import { isAttraction, isModelId, maxLevelOf, MIN_LEVEL, NEEDS, spentOn, statsOf, type ModelId } from "./catalog.ts";
+import { isAttraction, isModelId, maxLevelOf, MIN_LEVEL, NEEDS, spentOn, capacityOf, type ModelId } from "./catalog.ts";
 import { isGoalId } from "./goals.ts";
 import { FAMILY_EVERY, MAX_WAITING, NEXT_WAITING_TICKS } from "./greeting.ts";
 import { recordOf } from "./history.ts";
 import { isSeed } from "./lib/random.ts";
+import { firstSeason, isThemeId } from "./season.ts";
 import { JOBS, MAX_PER_JOB, noStaff } from "./staff.ts";
 import { resultOf } from "./stats.ts";
 import { allVariablesOn, COMPLAINTS, emptyDay, emptyPlace, newActions, newAnimations, newGreeting, PHASES, SAVE_VERSION, SPEEDS, TICKS_PER_DAY, type Building, type DayRecord, type DayStats, type GameState, type Visitor, VARIABLES } from "./state.ts";
@@ -111,6 +112,16 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
   }
   // La version 28 ajoute l'accueil à l'entrée, avec une file déjà formée.
   if (current.version === 27) current = { ...current, version: 28, greeting: newGreeting() };
+  // La version 29 ajoute les saisons. Le meilleur prix d'entrée repart de celui du parc actuel.
+  if (current.version === 28) {
+    const { variables } = current;
+    current = { ...current, version: 29, season: firstSeason(), variables: isRecord(variables) ? { ...variables, seasons: true } : variables };
+  }
+  // Depuis la version 30, le joueur ne choisit plus la vitesse : l'objectif « passer en x2 » disparaît.
+  if (current.version === 29) {
+    const { goals } = current;
+    current = { ...current, version: 30, goals: Array.isArray(goals) ? goals.filter((id) => id !== "speed") : goals };
+  }
   return current;
 }
 
@@ -153,9 +164,9 @@ function withoutDoubles(data: Record<string, unknown>): Record<string, unknown> 
       for (const { level } of all.filter((building) => building !== best)) refundCents += spentOn(model, level);
       continue;
     }
-    const seats = all.reduce((sum, { level }) => sum + statsOf(model, level).capacity, 0);
+    const seats = all.reduce((sum, { level }) => sum + capacityOf(model, level), 0);
     let { level } = best;
-    while (level < maxLevelOf(model) && statsOf(model, level).capacity < seats) level += 1;
+    while (level < maxLevelOf(model) && capacityOf(model, level) < seats) level += 1;
     kept.set(model, { ...best, level });
   }
   const list = [...kept.values()].sort((a, b) => a.id - b.id);
@@ -318,6 +329,7 @@ function isGameState(data: Record<string, unknown>): data is GameState {
     isWeather(data.weather) &&
     isTraining(data.training) &&
     isGreeting(data.greeting) &&
+    isSeason(data.season) &&
     hasAll(data.help, ["waitTicks"], isCount) &&
     hasAll(data.staff, JOBS, (count) => isCount(count) && (count as number) <= MAX_PER_JOB) &&
     hasAll(variables, VARIABLES, (value) => typeof value === "boolean")
@@ -352,6 +364,11 @@ const isGreeting = (value: unknown) =>
   (value as GameState["greeting"]).waiting <= MAX_WAITING &&
   (value as GameState["greeting"]).nextTicks <= NEXT_WAITING_TICKS &&
   (value as GameState["greeting"]).streak < FAMILY_EVERY;
+
+const isSeason = (value: unknown) =>
+  hasAll(value, ["number", "recordCents", "bestCents", "pastDays"], isCount) &&
+  (value as GameState["season"]).number >= 1 &&
+  ((value as GameState["season"]).number === 1 ? (value as GameState["season"]).theme === null : isThemeId((value as GameState["season"]).theme));
 
 const isWeather = (value: unknown) =>
   isRecord(value) &&

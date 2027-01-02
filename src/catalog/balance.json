@@ -10,33 +10,29 @@
   "resalePercent": 50,
   "maxCostPercent": 80,
   "away": {
-    "minutesPerDay": 15,
+    "minutesPerDay": 5,
     "minMinutes": 1
   },
   "levels": [
     {
       "pricePercent": 60,
       "capacityPercent": 70,
-      "visitorsPercent": 70,
-      "dailyCostPercent": 80
+      "visitorsPercent": 70
     },
     {
       "pricePercent": 60,
       "capacityPercent": 100,
-      "visitorsPercent": 100,
-      "dailyCostPercent": 100
+      "visitorsPercent": 100
     },
     {
       "pricePercent": 90,
       "capacityPercent": 130,
-      "visitorsPercent": 130,
-      "dailyCostPercent": 120
+      "visitorsPercent": 130
     },
     {
       "pricePercent": 120,
       "capacityPercent": 160,
-      "visitorsPercent": 160,
-      "dailyCostPercent": 140
+      "visitorsPercent": 160
     }
   ],
   "points": {
@@ -52,7 +48,6 @@
     "pricePercent": 135,
     "steepFromLevel": 5,
     "steepPricePercent": 150,
-    "dailyCostPercent": 112,
     "prestigePercent": 115,
     "capacityPoints": 30,
     "visitorsPoints": 15,

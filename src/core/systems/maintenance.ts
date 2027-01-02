@@ -1,5 +1,5 @@
 import settings from "../../catalog/maintenance.json" with { type: "json" };
-import { isAttraction, statsOf } from "../catalog.ts";
+import { isAttraction, capacityOf } from "../catalog.ts";
 import { effectsOf } from "../effects.ts";
 import type { Emit } from "../events.ts";
 import { nextRandom } from "../lib/random.ts";
@@ -105,7 +105,7 @@ export function giveHelp(state: GameState, building: Building, emit: Emit): void
 
 /** Une utilisation salit et use l'élément. Avec plus de places, chaque visite se voit moins. */
 export function wearOut(state: GameState, building: Building, emit: Emit): void {
-  const { capacity } = statsOf(building.model, building.level);
+  const capacity = capacityOf(building.model, building.level);
   const { wearPercent, dirtPercent } = effectsOf(state, building.model);
   if (state.variables.breakdowns && isAttraction(building.model)) {
     building.wear = Math.min(100, building.wear + (settings.wearPerUse * wearPercent * (100 - statEffectOf(state, "prevention"))) / 10_000 / capacity);

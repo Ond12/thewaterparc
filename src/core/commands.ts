@@ -2,6 +2,7 @@ import { CHARGE_TICKS, isAnimationId, type AnimationId } from "./animations.ts";
 import { isAttraction, isModelId, maxLevelOf, MIN_LEVEL, type ModelId } from "./catalog.ts";
 import type { Emit } from "./events.ts";
 import { isJob, type Job } from "./staff.ts";
+import { canStartSeason, firstSeason, isThemeId, type ThemeId } from "./season.ts";
 import { closureOf } from "./places.ts";
 import { VARIABLES, SPEEDS, type GameState, type Speed, type Variable } from "./state.ts";
 import { updateAchievements } from "./systems/achievements.ts";
@@ -12,6 +13,7 @@ import { setCash } from "./systems/finance.ts";
 import { greet } from "./systems/greeting.ts";
 import { updateGoals } from "./systems/goals.ts";
 import { breakDown, canBreakDown, clearMaintenance, giveHelp, helpNeededBy, restoreEverything, soil } from "./systems/maintenance.ts";
+import { startSeason, updateSeason } from "./systems/season.ts";
 import { fire, hire } from "./systems/staff.ts";
 import { fillGreeting, offerGesture, setAchievements, setGoals, setLevel, setStat } from "./systems/testing.ts";
 import { catchTip, offerTip } from "./systems/tips.ts";
@@ -38,7 +40,9 @@ export type Command =
   | { type: "help"; building: number }
   | { type: "startTraining"; stat: StatId; kind: TrainingKind }
   /** Essais réussis du geste d'adresse, 0 pour s'en passer. */
-  | { type: "finishGesture"; hits: number };
+  | { type: "finishGesture"; hits: number }
+  /** Ferme le parc et en ouvre un autre, avec un bonus sur les recettes. */
+  | { type: "startSeason"; theme: ThemeId };
 
 /** Réservé aux tests : le jeu final n'appelle jamais ces commandes. */
 export type AdminCommand =
@@ -64,6 +68,10 @@ export type AdminCommand =
   | { type: "fillGreeting"; family: boolean }
   | { type: "setAchievements"; all: boolean }
   | { type: "setGoals"; all: boolean }
+  /** Meilleur prix d'entrée de la saison, comme s'il avait été atteint. */
+  | { type: "setSeasonBest"; cents: number }
+  /** Garde le parc, mais oublie les saisons passées, leur bonus et leur thème. */
+  | { type: "resetSeasons" }
   | { type: "setVariable"; variable: Variable; on: boolean };
 
 export type RefusalReason =
@@ -98,6 +106,8 @@ export type RefusalReason =
   | "unknownTraining"
   | "noGesture"
   | "invalidHits"
+  | "unknownTheme"
+  | "seasonNotReady"
   | TrainingBlock;
 export type Result = { ok: true } | { ok: false; reason: RefusalReason };
 
@@ -109,6 +119,7 @@ export function applyCommand(state: GameState, command: Command, emit: Emit): Re
   if (!answer.ok) return answer;
   updateGoals(state, emit);
   updateAchievements(state, emit);
+  updateSeason(state, emit);
   return answer;
 }
 
@@ -169,6 +180,12 @@ function execute(state: GameState, command: Command, emit: Emit): Result {
       if (!Number.isInteger(command.hits) || command.hits < 0 || command.hits > GESTURE_TRIES) return result(false, "invalidHits");
       if (!state.training.returned) return result(false, "noGesture");
       finishGesture(state, command.hits, emit);
+      return OK;
+    case "startSeason":
+      if (!isThemeId(command.theme)) return result(false, "unknownTheme");
+      if (!state.variables.seasons) return result(false, "variableOff");
+      if (!canStartSeason(state)) return result(false, "seasonNotReady");
+      startSeason(state, command.theme, emit);
       return OK;
   }
 }
@@ -248,6 +265,13 @@ export function applyAdminCommand(state: GameState, command: AdminCommand, tick:
       return OK;
     case "setGoals":
       setGoals(state, command.all);
+      return OK;
+    case "setSeasonBest":
+      if (!Number.isSafeInteger(command.cents) || command.cents < 0) return result(false, "invalidAmount");
+      state.season.bestCents = command.cents;
+      return OK;
+    case "resetSeasons":
+      state.season = { ...firstSeason(), pastDays: state.season.pastDays };
       return OK;
     case "setVariable":
       if (!VARIABLES.includes(command.variable)) return result(false, "unknownVariable");

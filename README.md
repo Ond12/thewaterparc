@@ -22,7 +22,10 @@ Si PowerShell refuse d'exécuter `npm`, utiliser « Invite de commandes » à la
 | `npm run build` | Construit le panneau en un seul fichier, `dist/index.html` |
 | `npm run build:jeu` | Construit le jeu en un seul fichier, `dist-jeu/index.html` |
 | `npm run build:jeu:triche` | Pareil, avec la console de triche (touche `²` ou `F2`), dans `dist-triche/index.html` |
-| `npm run dessins` | Refabrique toutes les images du jeu (une à deux minutes), à relancer après un changement dans `src/game/art`, `layout.ts`, `fun.ts` ou `plan.ts` |
+| `npm run showroom` | Ouvre le showroom : chaque attraction et chaque service, à chaque niveau |
+| `npm run build:showroom` | Construit le showroom en un seul fichier, `dist-showroom/index.html` |
+| `npm run dessins` | Refabrique toutes les images du jeu (une dizaine de minutes), à relancer après un changement dans `src/game/art`, `layout.ts`, `fun.ts`, `tiers.ts` ou `plan.ts` |
+| `npm run apercu -- vue.png snackBar 0,10,20` | Montre vite un ou plusieurs bâtiments à certains niveaux, sans refaire les images du jeu |
 
 ## Organisation
 
@@ -32,10 +35,11 @@ Si PowerShell refuse d'exécuter `npm`, utiliser « Invite de commandes » à la
 - `src/game` : la vue du parc, avec Phaser. Elle lit l'état du moteur et ne le change que par `dispatch`.
   - `layout.ts` : le plan (emplacements fixes, allées, files). Déplacer une attraction se fait ici.
   - `art/` : les dessins, fabriqués au démarrage par un petit moteur de formes 3D (`baker.ts`). De vrais dessins pourront les remplacer dans `sprites.ts`.
-  - `art/levels.ts` : les décorations gagnées aux niveaux 1, 3, 6, 10 et 20.
+  - `tiers.ts` : les niveaux où un bâtiment change de dessin (11 paliers, du niveau 1 au niveau 20). `fun.ts` donne la forme de ses pistes et de ses bassins à chaque palier, `art/annexes.ts` ce qu'il gagne sur sa pelouse, `art/levels.ts` ses drapeaux et ses guirlandes. `GROWTH`, dans `layout.ts`, réserve la pelouse où il s'étend.
   - `gesture.ts` : le geste d'adresse au retour d'une formation.
   - `menu.ts` : les onglets du menu. Les succès, les buffs et le bilan partagent leur code avec le panneau admin.
   - `crowd.ts` : les personnages. Leur nombre suit le moteur, mais ils marchent à leur propre allure.
+- `src/showroom` : la page qui montre les dessins des attractions et des services, niveau par niveau. Elle lit les images et les chiffres du jeu, sans partie. Les commentaires (`notes.ts`, `comments.ts`) sont gardés par claude.ai avec la page en ligne : ils ne marchent pas en local.
 - `src/admin` : le panneau admin. `src/cli` : la console.
 
 Les commandes du joueur passent par `dispatch`, celles réservées aux tests par `admin`.

@@ -78,6 +78,14 @@ export function describeEffect(model: ModelId): string {
     .join(", ");
 }
 
+/** À quoi sert un service, qui n'a pas d'effet unique. */
+export const serviceRoles: Partial<Record<ModelId, string>> = {
+  changingRooms: "Chaque visite commence ici. Sans eux, le parc reste fermé.",
+  toilets: "Répond au besoin d'hygiène des visiteurs.",
+  snackBar: "Nourrit les visiteurs et rapporte un peu.",
+  deckchairs: "Repose les visiteurs, sans coût par jour.",
+};
+
 /** « en panne » ou « trop sale », après le mot « fermé ». */
 export const closures: Record<Closure, string> = { broken: "en panne", dirty: "trop sale" };
 

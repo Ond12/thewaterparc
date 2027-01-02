@@ -26,6 +26,34 @@ export const LOTS: Record<ModelId, Lot> = {
   toilets: { x: 14, y: 26, w: 3, d: 3 },
   changingRooms: { x: 21, y: 26, w: 5, d: 3 },
 };
+/** Pelouse réservée autour d'un emplacement, en cases : le bâtiment s'y étend en montant de niveau. */
+export type Growth = { left: number; right: number; back: number };
+const lawn = (left: number, right: number, back: number): Growth => ({ left, right, back });
+export const GROWTH: Record<ModelId, Growth> = {
+  waterCoaster: lawn(0, 1, 2),
+  freeFall: lawn(0, 1, 2),
+  straightSlide: lawn(0, 1, 1),
+  racingSlide: lawn(0, 1, 1),
+  tubeSlide: lawn(0, 1, 2),
+  wavePool: lawn(1, 0, 0),
+  lazyRiver: lawn(1, 0, 0),
+  playStructure: lawn(1, 0, 1),
+  jacuzzi: lawn(0, 1, 2),
+  largePool: lawn(1, 0, 0),
+  sportsPool: lawn(0, 1, 1),
+  smallPool: lawn(1, 0, 1),
+  paddlingPool: lawn(0, 1, 1),
+  deckchairs: lawn(0, 2, 0),
+  snackBar: lawn(0, 1, 0),
+  toilets: lawn(0, 1, 0),
+  changingRooms: lawn(1, 0, 0),
+};
+/** L'emplacement et sa pelouse. */
+export function groundOf(model: ModelId): Lot {
+  const { x, y, w, d } = LOTS[model];
+  const { left, right, back } = GROWTH[model];
+  return { x: x - left, y: y - back, w: w + left + right, d: d + back };
+}
 export const PLACES = [...ATTRACTIONS, ...SERVICES] as ModelId[];
 
 const PATHS: Lot[] = [
@@ -40,8 +68,8 @@ export const GATE = { x: 18, y: 32 } as const;
 
 const within = ({ x, y, w, d }: Lot, px: number, py: number) => px >= x && px < x + w && py >= y && py < y + d;
 export const isPath = (x: number, y: number): boolean =>
-  PATHS.some((path) => within(path, x, y)) && !PLACES.some((model) => within(LOTS[model], x, y));
-export const lotAt = (x: number, y: number): ModelId | null => PLACES.find((model) => within(LOTS[model], x, y)) ?? null;
+  PATHS.some((path) => within(path, x, y)) && !PLACES.some((model) => within(groundOf(model), x, y));
+export const lotAt = (x: number, y: number): ModelId | null => PLACES.find((model) => within(groundOf(model), x, y)) ?? null;
 
 /** Case d'allée devant la porte. */
 export const doorOf = (model: ModelId): { x: number; y: number } => {

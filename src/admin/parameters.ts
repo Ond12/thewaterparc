@@ -362,7 +362,7 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
       "Coup de main du joueur",
       [],
       [
-        ["Nettoyer", `+${maintenance.helpCleaning} de propreté, sous ${maintenance.cleanBelow}`],
+        ["Nettoyer", `+${maintenance.helpCleaning} de propreté, sous ${maintenance.helpBelow}`],
         ["Réparer", `${formatWait(maintenance.helpRepairTicks)} de travail sur ${formatWait(maintenance.repairTicks)}`],
         ["Attente entre deux", formatWait(maintenance.helpWaitTicks)],
       ],

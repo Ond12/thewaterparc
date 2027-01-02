@@ -15,7 +15,7 @@ it("chaque attraction et service est dans un seul rayon de la boutique", () => {
 
 it("tout ce que le jeu affiche a été dessiné (sinon : npm run dessins)", () => {
   const needed = [
-    ...PLACES.flatMap((model) => [model, `lot-${LOTS[model].w}-${LOTS[model].d}`, ...TIER_LEVELS.map((_, i) => `deco-${LOTS[model].w}-${LOTS[model].d}-${i + 1}`)]),
+    ...PLACES.flatMap((model) => [`lot-${LOTS[model].w}-${LOTS[model].d}`, `${model}-0`, ...TIER_LEVELS.map((_, i) => `${model}-${i + 1}`)]),
     ...sceneryPlan().map(({ id }) => `prop-${id}`),
     "blimp",
   ];

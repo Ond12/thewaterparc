@@ -21,18 +21,54 @@ export function contains(shape: readonly Flat[], x: number, y: number): boolean 
   return inside;
 }
 
-/** Distance au bord d'une forme. */
-export function edgeDistance(shape: readonly Flat[], x: number, y: number): number {
+/** Côté des cases qui se partagent une liste de côtés, en cases du parc. */
+const NEARBY = 0.2;
+type Sides = { all: Float64Array; near: Map<number, Float64Array> };
+const known = new WeakMap<readonly Flat[], Sides>();
+/** Distance au plus proche des côtés donnés. */
+function nearest(list: Float64Array, x: number, y: number): number {
   let best = Infinity;
-  let a = shape[shape.length - 1]!;
-  for (let i = 0; i < shape.length; i++) {
-    const b = shape[i]!;
-    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-    const t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
-    best = Math.min(best, Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t));
-    a = b;
+  for (let i = 0; i < list.length; i += 5) {
+    const px = x - list[i]!;
+    const py = y - list[i + 1]!;
+    const dx = list[i + 2]!;
+    const dy = list[i + 3]!;
+    let t = (px * dx + py * dy) * list[i + 4]!;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const ex = px - dx * t;
+    const ey = py - dy * t;
+    const far = ex * ex + ey * ey;
+    if (far < best) best = far;
   }
-  return best;
+  return Math.sqrt(best);
+}
+/** Distance au bord d'une forme. Appelé pour chaque pixel d'eau : on ne regarde que les côtés qui peuvent être les plus proches de cet endroit. */
+export function edgeDistance(shape: readonly Flat[], x: number, y: number): number {
+  let sides = known.get(shape);
+  if (!sides) {
+    const all = Float64Array.from(shape.flatMap((b, i) => {
+      const a = shape.at(i - 1)!;
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      return [a[0], a[1], dx, dy, 1 / (dx * dx + dy * dy || 1)];
+    }));
+    known.set(shape, (sides = { all, near: new Map() }));
+  }
+  const i = Math.floor(x / NEARBY);
+  const j = Math.floor(y / NEARBY);
+  const key = i * 4096 + j;
+  let list = sides.near.get(key);
+  if (!list) {
+    const [cx, cy] = [(i + 0.5) * NEARBY, (j + 0.5) * NEARBY];
+    const { all } = sides;
+    const most = nearest(all, cx, cy) + NEARBY * 1.5;
+    const kept: number[] = [];
+    for (let k = 0; k < all.length; k += 5) {
+      const side = all.subarray(k, k + 5);
+      if (nearest(side, cx, cy) <= most) kept.push(...side);
+    }
+    sides.near.set(key, (list = Float64Array.from(kept)));
+  }
+  return nearest(list, x, y);
 }
 
 /** Courbe douce qui passe par tous les points. */

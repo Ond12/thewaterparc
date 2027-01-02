@@ -32,6 +32,7 @@ const SAMPLES = 3;
 const MARGIN = 6;
 /** En dessous, un pixel fait partie du sol : les visiteurs passent toujours devant. */
 const GROUND_Z = 0.07;
+const CELL = 8;
 const GROUND_ROW = -1;
 const EMPTY = -2;
 
@@ -47,6 +48,9 @@ export type Slice = {
   row: number | null;
   image: Picture;
 };
+
+type Around = { left: number; right: number; back: number };
+const NOTHING: Around = { left: 0, right: 0, back: 0 };
 
 export class Baker {
   readonly #scale: number;
@@ -65,28 +69,30 @@ export class Baker {
   readonly #litHeight: number;
   readonly #litLeft: number;
   readonly #litTop: number;
+  /** Les pixels finis, avant les contours. */
+  #done: { color: Float32Array; alpha: Uint8Array; row: Int16Array; near: Float32Array } | null = null;
   /** Brillance des prochaines formes, de 0 à 1. */
   gloss = 0;
   /** Lumière propre des prochaines formes : lampes, écume. */
   glow = 0;
 
-  /** `scale` agrandit le dessin, pour les icônes. */
-  constructor(w: number, d: number, h: number, scale = 1) {
+  /** `scale` agrandit le dessin, pour les icônes. `around` : place en plus autour, aux coordonnées négatives à gauche et au fond. */
+  constructor(w: number, d: number, h: number, scale = 1, { left, right, back }: Around = NOTHING) {
     this.#scale = scale;
     const across = (TILE_W / 2) * scale;
     const down = (TILE_H / 2) * scale;
-    this.#ox = Math.ceil((d + 1) * across) + MARGIN;
-    this.#oy = Math.ceil((h * TILE_Z + TILE_H) * scale) + MARGIN;
+    this.#ox = Math.ceil((d + 1 + left) * across) + MARGIN;
+    this.#oy = Math.ceil((h * TILE_Z + TILE_H) * scale + (left + back) * down) + MARGIN;
     // Les ombres partent vers la droite, d'autant plus loin que l'objet est haut.
-    this.#width = Math.ceil(this.#ox + (w + 1) * across + h * 40 * scale) + MARGIN;
-    this.#height = Math.ceil(this.#oy + (w + d + 2) * down) + MARGIN;
+    this.#width = Math.ceil(this.#ox + (w + 1 + right + back) * across + h * 40 * scale) + MARGIN;
+    this.#height = Math.ceil(this.#oy + (w + d + 2 + right) * down) + MARGIN;
     const size = this.#width * this.#height * SAMPLES ** 2;
     this.#near = new Float32Array(size).fill(-Infinity);
     this.#base = new Uint32Array(size);
     this.#normal = new Float32Array(size * 3);
     this.#place = new Float32Array(size * 3);
     this.#gloss = new Float32Array(size);
-    const corners = [-1, w + 1].flatMap((x) => [-1, d + 1].flatMap((y) => [-0.3, h + 0.5].map((z): Vec => [x, y, z])));
+    const corners = [-1 - left, w + right + 1].flatMap((x) => [-1 - back, d + 1].flatMap((y) => [-0.3, h + 0.5].map((z): Vec => [x, y, z])));
     const us = corners.map((corner) => dot(corner, SIDE));
     const vs = corners.map((corner) => dot(corner, RISE));
     this.#litLeft = Math.min(...us);
@@ -299,7 +305,9 @@ export class Baker {
     const inside: Paint = (px, py, pz) => (contains(shape, px, py) ? (typeof water === "number" ? water : water(px, py, pz)) : null);
     const before = this.gloss;
     this.gloss = 0.35;
-    this.floor(x, y, Math.max(...xs) - x, Math.max(...ys) - y, inside, -depth);
+    const [X, Y] = [Math.max(...xs), Math.max(...ys)];
+    // Le fond ne fait d'ombre sur rien.
+    this.quad([x, y, -depth], [X, y, -depth], [X, Y, -depth], [x, Y, -depth], inside, false);
     this.gloss = before;
     shape.forEach((a, i) => {
       const b = shape[(i + 1) % shape.length]!;
@@ -337,8 +345,44 @@ export class Baker {
     return Math.min(1, covered / 5);
   }
 
-  finish(): Slice[] {
+  /** Cases de 8 pixels où une forme a bougé depuis `like`, avec la portée des creux autour. */
+  #moved(like: Baker): Uint8Array {
+    const wide = Math.ceil(this.#width / CELL) + 1;
+    const cells = new Uint8Array(wide * (Math.ceil(this.#height / CELL) + 1));
+    const line = this.#width * SAMPLES;
+    for (let i = 0; i < this.#near.length; i++) {
+      if (this.#near[i] !== like.#near[i]) cells[Math.floor(i / line / (SAMPLES * CELL)) * wide + Math.floor((i % line) / (SAMPLES * CELL))] = 1;
+    }
+    return spread(cells, wide, 3);
+  }
+  /** Cases de la carte des ombres qui ont changé depuis `like`. */
+  #relit(like: Baker): Uint8Array {
+    const wide = Math.ceil(this.#litWidth / 16) + 1;
+    const cells = new Uint8Array(wide * (Math.ceil(this.#litHeight / 16) + 1));
+    for (let i = 0; i < this.#lit.length; i++) {
+      if (this.#lit[i] !== like.#lit[i]) cells[(Math.floor(i / this.#litWidth) >> 4) * wide + ((i % this.#litWidth) >> 4)] = 1;
+    }
+    return spread(cells, wide, 1);
+  }
+
+  /** `like` : une image du même objet, déjà finie et de même taille. Ce qui n'a pas changé est repris tel quel. */
+  finish(like: Baker | null = null): Slice[] {
     const [width, height] = [this.#width, this.#height];
+    const moved = like && this.#moved(like);
+    const relit = like && this.#relit(like);
+    const same = (px: number, py: number): boolean => {
+      if (!like || !moved || !relit || moved[(py >> 3) * (Math.ceil(width / CELL) + 1) + (px >> 3)]) return false;
+      for (let k = 0; k < SAMPLES ** 2; k++) {
+        const i = (py * SAMPLES + Math.floor(k / SAMPLES)) * width * SAMPLES + px * SAMPLES + (k % SAMPLES);
+        if (this.#base[i] !== like.#base[i] || this.#gloss[i] !== like.#gloss[i]) return false;
+        if (k % 4) continue;
+        const [gx, gy] = [(px + 0.5 - this.#ox) / this.#scale, (py + 0.5 - this.#oy) / this.#scale];
+        const at: Vec = this.#near[i] === -Infinity ? [gx / TILE_W + gy / TILE_H, gy / TILE_H - gx / TILE_W, 0] : [this.#place[i * 3]!, this.#place[i * 3 + 1]!, this.#place[i * 3 + 2]!];
+        const [u, v] = this.#toLight(at);
+        if (u >= 0 && v >= 0 && u < this.#litWidth && v < this.#litHeight && relit[(Math.floor(v) >> 4) * (Math.ceil(this.#litWidth / 16) + 1) + (Math.floor(u) >> 4)]) return false;
+      }
+      return true;
+    };
     const wide = width * SAMPLES;
     const color = new Float32Array(width * height * 3);
     const alpha = new Uint8Array(width * height);
@@ -347,6 +391,12 @@ export class Baker {
     for (let py = 0; py < height; py++) {
       for (let px = 0; px < width; px++) {
         const out = py * width + px;
+        if (same(px, py)) {
+          const { color: old, alpha: solidity, row: rows, near: depths } = like!.#done!;
+          for (let c = 0; c < 3; c++) color[out * 3 + c] = old[out * 3 + c]!;
+          [alpha[out], row[out], near[out]] = [solidity[out]!, rows[out]!, depths[out]!];
+          continue;
+        }
         let [solid, onGround, best, shaded] = [0, 0, -1, 0];
         for (let k = 0; k < SAMPLES ** 2; k++) {
           const i = (py * SAMPLES + Math.floor(k / SAMPLES)) * wide + px * SAMPLES + (k % SAMPLES);
@@ -368,11 +418,13 @@ export class Baker {
         }
         const ground = onGround * 2 > solid;
         const sum = [0, 0, 0];
-        let count = 0;
+        let [count, hollow] = [0, -1];
         for (let k = 0; k < SAMPLES ** 2; k++) {
           const i = (py * SAMPLES + Math.floor(k / SAMPLES)) * wide + px * SAMPLES + (k % SAMPLES);
           if (this.#near[i] === -Infinity || this.#place[i * 3 + 2]! < GROUND_Z !== ground) continue;
-          const lit = this.#light(i, wide);
+          // Les creux varient peu à l'intérieur d'un pixel : un essai sur quatre suffit.
+          if (hollow < 0 || k % 4 === 0) hollow = this.#hollow(i, wide);
+          const lit = this.#light(i, hollow);
           for (let c = 0; c < 3; c++) sum[c]! += lit[c]!;
           count += 1;
         }
@@ -383,11 +435,12 @@ export class Baker {
         row[out] = ground ? GROUND_ROW : Math.max(0, Math.floor(this.#place[best * 3]!) + Math.floor(this.#place[best * 3 + 1]!));
       }
     }
+    this.#done = { color: color.slice(), alpha, row, near };
     this.#outline(color, near, row);
     return this.#slices(color, alpha, row);
   }
 
-  #light(i: number, wide: number): [number, number, number] {
+  #light(i: number, hollow: number): [number, number, number] {
     const base = this.#base[i]!;
     const own = Math.max(0, -this.#gloss[i]!);
     const normal: Vec = [this.#normal[i * 3]!, this.#normal[i * 3 + 1]!, this.#normal[i * 3 + 2]!];
@@ -395,7 +448,6 @@ export class Baker {
     const facing = Math.max(0, dot(normal, KEY));
     const sun = facing > 0 ? facing * this.#sun(x + normal[0] * 0.03, y + normal[1] * 0.03, z + normal[2] * 0.03) : 0;
     const sky = 0.5 + 0.5 * normal[2];
-    const hollow = this.#hollow(i, wide);
     const cover = 1 - hollow * 0.55;
     const fill = Math.max(0, dot(normal, FILL));
     const shine = this.#gloss[i]! > 0 && sun > 0 ? Math.max(0, dot(normal, SHINE)) ** 34 * this.#gloss[i]! : 0;
@@ -464,6 +516,16 @@ export class Baker {
 
 /** Ombre posée sur ce qu'il y a dessous. */
 export const SHADOW = [24, 26, 66, 92] as const;
+
+/** Étend les cases marquées à leurs voisines. */
+function spread(cells: Uint8Array, wide: number, by: number): Uint8Array {
+  const wider = new Uint8Array(cells.length);
+  cells.forEach((marked, i) => {
+    if (!marked) return;
+    for (let y = -by; y <= by; y++) for (let x = -by; x <= by; x++) if (i + y * wide + x >= 0 && i + y * wide + x < cells.length) wider[i + y * wide + x] = 1;
+  });
+  return wider;
+}
 
 /** Parcourt les pixels d'un triangle, avec le poids de chaque sommet. */
 function scan([ax, ay]: Flat, [bx, by]: Flat, [cx, cy]: Flat, width: number, height: number, visit: (px: number, py: number, u: number, v: number, w: number) => void): void {

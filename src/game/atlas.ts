@@ -16,6 +16,8 @@ export type Atlas = {
   people: Record<string, number>;
   ground: { x: number; y: number };
   sheets: number;
+  /** Les premières planches : décor, visiteurs, emplacements libres. Les suivantes sont celles des bâtiments. */
+  common: number;
   /** Icônes et vignettes de l'interface : x, y, largeur, hauteur. */
   ui: { width: number; height: number; images: Record<string, number[]> };
 };

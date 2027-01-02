@@ -9,9 +9,9 @@ import type { PropId } from "./plan.ts";
 const atlas = data as unknown as Atlas;
 const sheetUrls = import.meta.glob<string>("./assets/parc-*.png", { eager: true, import: "default", query: "?url" });
 
-/** Un morceau de dessin, avec sa position. `frames` a une image, ou une par temps de l'animation. */
 /** Planche et image. */
 type Picture = [texture: string, frame: string];
+/** Un morceau de dessin, avec sa position. `frames` a une image, ou une par temps de l'animation. */
 export type Piece = { frames: Picture[]; x: number; y: number; row: number | null; calm: boolean };
 
 const pictureAt = (image: number): Picture => [`parc-${atlas.images[image]![0]}`, String(image)];
@@ -126,38 +126,83 @@ export const ICONS = {
 } as const;
 export type IconId = keyof typeof ICONS;
 
-async function open(url: string): Promise<HTMLImageElement> {
+/** `ready` : décode tout de suite l'image, sinon au premier usage. */
+async function open(url: string, ready = true): Promise<HTMLImageElement> {
   const image = new Image();
   image.src = url;
-  await image.decode();
+  if (ready) await image.decode();
+  else if (!image.complete) await new Promise((done, fail) => Object.assign(image, { onload: done, onerror: fail }));
   return image;
 }
 
 /** À attendre avant de lancer la scène. */
 export async function loadPictures(): Promise<{ ground: HTMLImageElement; sheets: HTMLImageElement[] }> {
-  const [ground, ...sheets] = await Promise.all([open(groundUrl), ...Array.from({ length: atlas.sheets }, (_, i) => open(sheetUrls[`./assets/parc-${i}.png`]!))]);
+  const [ground, ...sheets] = await Promise.all([open(groundUrl), ...Array.from({ length: atlas.sheets }, (_, i) => open(sheetUrls[`./assets/parc-${i}.png`]!, i < atlas.common))]);
   return { ground: ground!, sheets };
 }
 export type Pictures = Awaited<ReturnType<typeof loadPictures>>;
 
+/** Range des images en rangées, les plus hautes d'abord. */
+function shelve(images: number[]): { spots: Map<number, [number, number]>; width: number; height: number } {
+  const width = 2048;
+  const spots = new Map<number, [number, number]>();
+  const sizeOf = (image: number) => atlas.images[image]!.slice(3) as [number, number];
+  let [x, y, tall] = [0, 0, 0];
+  for (const image of images.sort((a, b) => sizeOf(b)[1] - sizeOf(a)[1])) {
+    const [w, h] = sizeOf(image);
+    if (x + w > width) [x, y, tall] = [0, y + tall + 1, 0];
+    spots.set(image, [x, y]);
+    x += w + 1;
+    tall = Math.max(tall, h);
+  }
+  return { spots, width, height: y + tall + 1 };
+}
+
 /** Donne à Phaser les dessins fabriqués par `npm run dessins`. */
 export class Sprites {
   readonly #textures: Phaser.Textures.TextureManager;
+  readonly #sheets: readonly HTMLImageElement[];
+  readonly #places = new Map<ModelId, string>();
 
   constructor(textures: Phaser.Textures.TextureManager, { ground, sheets }: Pictures) {
     this.#textures = textures;
     textures.addImage("ground", ground);
-    const added = sheets.map((image, i) => textures.addImage(`parc-${i}`, image)!);
-    atlas.images.forEach(([sheet = 0, x = 0, y = 0, width = 0, height = 0], i) => added[sheet]!.add(String(i), 0, x, y, width, height));
+    this.#sheets = sheets;
+    const added = sheets.slice(0, atlas.common).map((image, i) => textures.addImage(`parc-${i}`, image)!);
+    atlas.images.forEach(([sheet = 0, x = 0, y = 0, width = 0, height = 0], i) => added[sheet]?.add(String(i), 0, x, y, width, height));
   }
 
   #pieces(key: string): Piece[] {
     return (atlas.sprites[key] ?? []).map(({ frames, x, y, row, calm = false }) => ({ frames: frames.map(pictureAt), x, y, row, calm }));
   }
 
-  /** `tier` : décorations gagnées avec le niveau, posées par-dessus. */
+  /**
+   * `tier` : l'étape de dessin du niveau (tiers.ts). Les images de l'étape sont recopiées dans une planche à elle :
+   * garder toutes les étapes de tous les bâtiments en mémoire vidéo serait trop pour un téléphone.
+   * Les dessins de l'étape d'avant doivent déjà être retirés de la scène.
+   */
   place(model: ModelId, tier: number): Piece[] {
-    return [...this.#pieces(model), ...this.#pieces(`deco-${LOTS[model].w}-${LOTS[model].d}-${tier}`)];
+    const pieces = this.#pieces(`${model}-${tier}`);
+    const key = `${model}-${tier}`;
+    const before = this.#places.get(model);
+    const own = pieces.map((piece) => ({ ...piece, frames: piece.frames.map(([, frame]): Picture => [key, frame]) }));
+    if (before === key) return own;
+    if (before) this.#textures.remove(before);
+    this.#places.set(model, key);
+    const { spots, width, height } = shelve([...new Set(pieces.flatMap(({ frames }) => frames.map(([, frame]) => Number(frame))))]);
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [width, height];
+    const context = canvas.getContext("2d")!;
+    for (const [image, [x, y]] of spots) {
+      const [sheet = 0, left = 0, top = 0, w = 0, h = 0] = atlas.images[image]!;
+      context.drawImage(this.#sheets[sheet]!, left, top, w, h, x, y, w, h);
+    }
+    const texture = this.#textures.addCanvas(key, canvas)!;
+    for (const [image, [x, y]] of spots) {
+      const [, , , w = 0, h = 0] = atlas.images[image]!;
+      texture.add(String(image), 0, x, y, w, h);
+    }
+    return own;
   }
   emptyLot = (model: ModelId): Piece[] => this.#pieces(`lot-${LOTS[model].w}-${LOTS[model].d}`);
   prop = (id: PropId): Piece[] => this.#pieces(`prop-${id}`);

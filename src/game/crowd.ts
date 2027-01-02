@@ -3,9 +3,9 @@ import { closureOf } from "../core/places.ts";
 import type { DeepReadonly, GameState } from "../core/state.ts";
 import { occupancyOf } from "../core/stats.ts";
 import type { Vec } from "./art/geometry.ts";
-import { PLAY_AREAS } from "./fun.ts";
+import { playAreaOf, type Fun } from "./fun.ts";
 import { LOOKS, type Pose } from "./looks.ts";
-import { doorOf, GATE, LOTS, PATH_TILES, queueSpot, route } from "./layout.ts";
+import { doorOf, GATE, GROWTH, LOTS, PATH_TILES, queueSpot, route } from "./layout.ts";
 
 /**
  * La foule affichée. Une journée du moteur dure 5,6 secondes : à cette allure, personne ne serait visible.
@@ -49,7 +49,9 @@ export type Person = {
   visible: boolean;
 };
 
-export type Demand = { present: number; places: Map<ModelId, { using: number; queue: number; open: boolean }> };
+/** `level` : le niveau du bâtiment, qui change ses toboggans et ses bassins. */
+type Wanted = { using: number; queue: number; open: boolean; level?: number };
+export type Demand = { present: number; places: Map<ModelId, Wanted> };
 
 /** Ce que le moteur demande de montrer en ce moment. */
 export function demandOf(state: DeepReadonly<GameState>): Demand {
@@ -59,7 +61,7 @@ export function demandOf(state: DeepReadonly<GameState>): Demand {
     places: new Map(
       state.buildings.map((building) => {
         const { using = 0, queue = [] } = occupancy.get(building.id) ?? {};
-        return [building.model, { using, queue: queue.length, open: closureOf(building) === null }];
+        return [building.model, { using, queue: queue.length, open: closureOf(building) === null, level: building.level }];
       }),
     ),
   };
@@ -70,7 +72,7 @@ export class Crowd {
   readonly #random: () => number;
   #nextId = 0;
   #present = 0;
-  readonly #wanted = new Map<ModelId, { using: number; queue: number; open: boolean }>();
+  readonly #wanted = new Map<ModelId, Wanted>();
   readonly #queues = new Map<ModelId, Person[]>();
   /** Dernier départ de chaque toboggan, pour espacer les descentes. */
   readonly #lastRide = new Map<ModelId, number>();
@@ -80,6 +82,8 @@ export class Crowd {
   constructor(random: () => number = Math.random) {
     this.#random = random;
   }
+
+  #funOf = (model: ModelId): Fun => playAreaOf(model, this.#wanted.get(model)?.level ?? 0).fun;
 
   /** Nombre de visiteurs du moteur que représente un personnage. */
   get scale(): number {
@@ -113,11 +117,12 @@ export class Crowd {
     const share = 1 - Math.exp(-seconds / SMOOTHING);
     this.#present += (present - this.#present) * share;
     for (const model of this.#wanted.keys()) if (!places.has(model)) this.#wanted.delete(model);
-    for (const [model, { using, queue, open }] of places) {
+    for (const [model, { using, queue, open, level = 0 }] of places) {
       const wanted = this.#wanted.get(model) ?? { using: 0, queue: 0, open };
       wanted.using += (using - wanted.using) * share;
       wanted.queue += (queue - wanted.queue) * share;
       wanted.open = open;
+      wanted.level = level;
       this.#wanted.set(model, wanted);
     }
   }
@@ -296,7 +301,7 @@ export class Crowd {
     for (const [model, queue] of this.#queues) {
       const wanted = this.#wanted.get(model);
       if (!wanted?.open) continue;
-      const { fun } = PLAY_AREAS[model];
+      const fun = this.#funOf(model);
       const waiting = Math.min(MAX_QUEUE, Math.round(wanted.queue / this.scale));
       let using = this.countAt(model, "use");
       const places = fun.kind === "sit" ? fun.spots.length : 60;
@@ -317,7 +322,7 @@ export class Crowd {
   }
 
   #start(person: Person, model: ModelId): void {
-    const { fun } = PLAY_AREAS[model];
+    const fun = this.#funOf(model);
     const between = ([low, high]: readonly [number, number]) => low + this.#random() * (high - low);
     if (fun.kind === "ride") {
       const path = fun.paths[Math.floor(this.#random() * fun.paths.length)]!;
@@ -337,10 +342,11 @@ export class Crowd {
   }
 
   #swimSpot(model: ModelId): Vec {
-    const { fun } = PLAY_AREAS[model];
+    const fun = this.#funOf(model);
     const { w, d } = LOTS[model];
+    const { left, right, back } = GROWTH[model];
     for (let i = 0; i < 60 && fun.kind === "swim"; i++) {
-      const [x, y] = [this.#random() * w, this.#random() * d];
+      const [x, y] = [this.#random() * (w + left + right) - left, this.#random() * (d + back) - back];
       // Un peu à l'écart du bord.
       if ([[0, 0], [0.22, 0.22], [-0.22, -0.22], [0.22, -0.22], [-0.22, 0.22]].every(([dx = 0, dy = 0]) => fun.area(x + dx, y + dy))) return [x, y, -0.12];
     }
@@ -350,7 +356,7 @@ export class Crowd {
   #use(person: Person, doing: Extract<Doing, { kind: "use" }>, seconds: number): void {
     const model = person.target!;
     const lot = LOTS[model];
-    const { fun } = PLAY_AREAS[model];
+    const fun = this.#funOf(model);
     doing.left -= seconds;
     if (doing.left <= 0 || !this.#wanted.get(model)?.open) {
       person.last = model;

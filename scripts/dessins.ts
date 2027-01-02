@@ -1,94 +1,71 @@
 /**
- * Fabrique toutes les images du jeu et les range dans src/game/assets : `npm run dessins`.
- * À relancer après chaque changement dans src/game/art, src/game/layout.ts, src/game/fun.ts ou src/game/plan.ts.
+ * Fabrique toutes les images du jeu et les range dans src/game/assets : `npm run dessins`. Compter une dizaine de minutes.
+ * Pour voir vite un bâtiment pendant qu'on le dessine : `npm run apercu`.
+ * À relancer après chaque changement dans src/game/art, src/game/layout.ts, src/game/fun.ts, src/game/tiers.ts ou src/game/plan.ts.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { isMainThread, parentPort, Worker } from "node:worker_threads";
 import { deflateSync } from "node:zlib";
-import type { ModelId } from "../src/core/catalog.ts";
-import { DRAWINGS, drawEmptyLot } from "../src/game/art/attractions.ts";
 import { Baker, newPicture, SHADOW, type Picture, type Slice } from "../src/game/art/baker.ts";
-import { TILE_H, TILE_W, TILE_Z } from "../src/game/art/geometry.ts";
 import { UI_ICONS } from "../src/game/art/icons.ts";
-import { drawBlimp, drawDecorations } from "../src/game/art/levels.ts";
 import { drawPerson } from "../src/game/art/people.ts";
-import { drawGround, PROPS } from "../src/game/art/scenery.ts";
+import { drawGround } from "../src/game/art/scenery.ts";
 import type { Atlas, BakedPiece } from "../src/game/atlas.ts";
-import { PLAY_AREAS } from "../src/game/fun.ts";
-import { LOTS } from "../src/game/layout.ts";
 import { LOOKS, personFrame, POSES } from "../src/game/looks.ts";
-import { TIER_LEVELS } from "../src/game/tiers.ts";
+import { BUILDINGS, buildingOf, CARD, stills, type Building, type Still } from "./dessins/jobs.ts";
+import { closest, index, labOf, layersOf, near, piecesOf, Store, tighten, usePalette, type Indexed, type Lab } from "./dessins/pixels.ts";
 
 const OUT = new URL("../src/game/assets/", import.meta.url);
-const FRAMES = 8;
-/** La houle avance loin d'une image à l'autre : il lui en faut plus pour que le fondu soit propre. */
-const WAVE_FRAMES = 24;
-/** Leur eau est au-dessus du sol. */
-const RAISED_WATER = ["jacuzzi"];
 const SHEET = 2048;
 const COLORS = 254;
-const CARD = { width: 176, height: 120 };
 const ICON = 64;
 
 const started = performance.now();
 const log = (text: string) => console.log(`${((performance.now() - started) / 1000).toFixed(1).padStart(6)} s  ${text}`);
 
-// 1. Rendu en vraies couleurs, réparti entre les cœurs de la machine
-
-type Raw = { key: string; frames: Slice[][] };
-type Job = { key: string; w: number; d: number; height: number; draw: (b: Baker, t: number) => void; frames?: number; scale?: number };
-const models = Object.entries(DRAWINGS) as [ModelId, (typeof DRAWINGS)[ModelId]][];
-const jobs: Job[] = models.map(([model, draw]) => ({ key: model, ...LOTS[model], height: PLAY_AREAS[model].height, draw, frames: model === "wavePool" ? WAVE_FRAMES : FRAMES }));
-for (const size of new Set(models.map(([model]) => `${LOTS[model].w}-${LOTS[model].d}`))) {
-  const [w = 0, d = 0] = size.split("-").map(Number);
-  jobs.push({ key: `lot-${size}`, w, d, height: 1.6, draw: (b) => drawEmptyLot(b, w, d) });
-  TIER_LEVELS.forEach((_, i) => jobs.push({ key: `deco-${size}-${i + 1}`, w, d, height: 2.2, draw: (b, t) => drawDecorations(b, w, d, i + 1, t), frames: FRAMES }));
-}
-for (const [id, { w = 1, d = 1, height, draw }] of Object.entries(PROPS)) jobs.push({ key: `prop-${id}`, w, d, height, draw });
-jobs.push({ key: "blimp", w: 4, d: 2, height: 2.2, draw: drawBlimp });
-for (const [model, draw] of models) {
-  const { w, d } = LOTS[model];
-  const { height } = PLAY_AREAS[model];
-  const scale = Math.min((CARD.width - 6) / (((w + d) * TILE_W) / 2), (CARD.height - 6) / (((w + d) * TILE_H) / 2 + height * TILE_Z * 0.72));
-  jobs.push({ key: `card-${model}`, w, d, height, scale, draw: (b) => draw(b, 0.25) });
-}
-
-function render({ key, w, d, height, draw, frames = 1, scale = 1 }: Job): Raw {
-  return {
-    key,
-    frames: Array.from({ length: frames }, (_, i) => {
-      const baker = new Baker(w, d, height, scale);
-      draw(baker, i / frames);
-      return baker.finish();
-    }),
-  };
-}
+type Order = { still: number } | { building: number } | { palette: readonly Lab[] };
 if (!isMainThread) {
-  parentPort!.on("message", (at: number) => parentPort!.postMessage(render(jobs[at]!)));
+  parentPort!.on("message", (order: Order) => {
+    if ("palette" in order) usePalette(order.palette);
+    else if ("still" in order) parentPort!.postMessage({ key: stills[order.still]!.key, slices: stills[order.still]!.draw() } satisfies Still);
+    else parentPort!.postMessage(buildingOf(BUILDINGS[order.building]!));
+  });
   await new Promise(() => {});
 }
-const rendered: Raw[] = [];
-let nextJob = 0;
-const cores = Math.min(8, availableParallelism());
-const ground = await Promise.all([
-  ...Array.from({ length: cores }, () => new Promise<void>((done, fail) => {
-    const worker = new Worker(new URL(import.meta.url));
-    const give = () => (nextJob < jobs.length ? worker.postMessage(nextJob++) : void worker.terminate().then(() => done()));
-    worker.on("message", (raw: Raw) => {
-      rendered[jobs.findIndex(({ key }) => key === raw.key)] = raw;
-      give();
-    });
-    worker.on("error", fail);
+const crew = Array.from({ length: Math.min(8, availableParallelism()) }, () => new Worker(new URL(import.meta.url)));
+/** Répartit `count` commandes entre les cœurs. */
+const share = <T>(count: number, order: (i: number) => Order, name: (result: T) => string): Promise<T[]> => {
+  const results: T[] = [];
+  let next = 0;
+  return Promise.all(crew.map((worker) => new Promise<void>((done, fail) => {
+    const give = () => {
+      if (next >= count) return done();
+      const at = next++;
+      worker.removeAllListeners("message");
+      worker.once("message", (result: T) => {
+        results[at] = result;
+        if (name(result)) log(name(result));
+        give();
+      });
+      worker.postMessage(order(at));
+    };
+    worker.removeAllListeners("error");
+    worker.once("error", fail);
     give();
-  })),
-]).then(() => drawGround());
-const raws = rendered.filter(({ key }) => !key.startsWith("card-"));
-log("dessins");
+  }))).then(() => results);
+};
+
+// 1. Tout ce qui ne bouge pas, en vraies couleurs
+
+const pending = share<Still>(stills.length, (still) => ({ still }), () => "");
+const ground = drawGround();
+const rendered = await pending;
+log("dessins fixes");
 
 /** Rassemble les tranches d'un dessin en une image, sans l'ombre portée au sol, et la recadre. */
 function flatten(slices: readonly Slice[]): Picture {
-    const [left, top] = [Math.min(...slices.map(({ x }) => x)), Math.min(...slices.map(({ y }) => y))];
+  const [left, top] = [Math.min(...slices.map(({ x }) => x)), Math.min(...slices.map(({ y }) => y))];
   const [right, bottom] = [Math.max(...slices.map(({ x, image }) => x + image.width)), Math.max(...slices.map(({ y, image }) => y + image.height))];
   const whole = newPicture(right - left, bottom - top);
   const box = { left: whole.width, right: 0, top: whole.height, bottom: 0 };
@@ -115,7 +92,7 @@ function crop(from: Picture, left: number, top: number, width: number, height: n
 const centered = (image: Picture, width: number, height: number) => crop(image, Math.round((image.width - width) / 2), Math.round((image.height - height) / 2), width, height);
 
 const ui = new Map<string, Picture>();
-for (const { key, frames } of rendered) if (key.startsWith("card-")) ui.set(key.slice(5), centered(flatten(frames[0]!), CARD.width, CARD.height));
+for (const { key, slices } of rendered) if (key.startsWith("card-")) ui.set(key.slice(5), centered(flatten(slices), CARD.width, CARD.height));
 for (const [id, draw] of Object.entries(UI_ICONS)) {
   // Un premier essai donne la taille, un second remplit la case.
   const at = (scale: number) => {
@@ -136,15 +113,6 @@ for (let look = 0; look < LOOKS; look++) for (const pose of POSES) people.set(pe
 
 // 2. Une palette commune, tirée de tous les dessins
 
-type Lab = [number, number, number];
-const linear = Float64Array.from({ length: 256 }, (_, i) => (i / 255 <= 0.04045 ? i / 255 / 12.92 : ((i / 255 + 0.055) / 1.055) ** 2.4));
-function labOf(r: number, g: number, b: number): Lab {
-  const [R, G, B] = [linear[r]!, linear[g]!, linear[b]!];
-  const l = Math.cbrt(0.4122 * R + 0.5363 * G + 0.0815 * B);
-  const m = Math.cbrt(0.2119 * R + 0.6807 * G + 0.1074 * B);
-  const s = Math.cbrt(0.0883 * R + 0.2817 * G + 0.63 * B);
-  return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s];
-}
 const buckets = new Map<number, { n: number; r: number; g: number; b: number }>();
 function count({ data }: Picture, weight: number): void {
   for (let i = 0; i < data.length; i += 4) {
@@ -155,13 +123,12 @@ function count({ data }: Picture, weight: number): void {
     buckets.set(key, { n: bucket.n + weight, r: bucket.r + r * weight, g: bucket.g + g * weight, b: bucket.b + b * weight });
   }
 }
-for (const { key, frames } of raws) if (!key.startsWith("deco")) for (const { image } of frames[0]!) count(image, 1);
+for (const { key, slices } of rendered) if (!key.startsWith("card-")) for (const { image } of slices) count(image, key.startsWith("sample-") ? 0.4 : 1);
 for (const image of ui.values()) count(image, 2);
 for (const image of people.values()) count(image, 1.5);
 count(ground.image, 0.15);
 // La racine carrée laisse leur place aux couleurs rares, comme le rouge d'une bouée.
 const points = [...buckets.values()].map(({ n, r, g, b }) => ({ weight: Math.sqrt(n), lab: labOf(Math.round(r / n), Math.round(g / n), Math.round(b / n)), rgb: [r / n, g / n, b / n] as Lab }));
-const near = (a: Lab, b: Lab) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
 const centers: Lab[] = [points.reduce((best, point) => (point.weight > best.weight ? point : best)).lab];
 const far = points.map(({ lab }) => near(lab, centers[0]!));
 while (centers.length < COLORS) {
@@ -174,18 +141,10 @@ while (centers.length < COLORS) {
   points.forEach(({ lab }, i) => (far[i] = Math.min(far[i]!, near(lab, center))));
 }
 const palette: Lab[] = centers.map(() => [0, 0, 0]);
-const closest = (lab: Lab) => {
-  let [best, distance] = [0, Infinity];
-  for (let c = 0; c < centers.length; c++) {
-    const at = near(lab, centers[c]!);
-    if (at < distance) [best, distance] = [c, at];
-  }
-  return best;
-};
 for (let round = 0; round < 14; round++) {
   const sums = centers.map(() => ({ n: 0, lab: [0, 0, 0], rgb: [0, 0, 0] }));
   for (const { weight, lab, rgb } of points) {
-    const sum = sums[closest(lab)]!;
+    const sum = sums[closest(centers, lab)]!;
     sum.n += weight;
     for (let k = 0; k < 3; k++) {
       sum.lab[k]! += lab[k]! * weight;
@@ -201,104 +160,31 @@ for (let round = 0; round < 14; round++) {
 palette.forEach((rgb, c) => (centers[c] = labOf(...rgb)));
 log(`palette de ${palette.length} couleurs`);
 
-// 3. Réduction à la palette, avec une trame ordonnée : le même motif à chaque image de l'animation.
+usePalette(centers);
+for (const worker of crew) worker.postMessage({ palette: centers } satisfies Order);
 
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-const DITHER = 9;
-const known = new Map<number, number>();
-type Indexed = { width: number; height: number; data: Uint8Array };
-/** 0 : transparent. 1 : ombre. Le reste : la palette. */
-function index({ width, height, data }: Picture, x: number, y: number): Indexed {
-  const result = new Uint8Array(width * height);
-  for (let i = 0; i < result.length; i++) {
-    const alpha = data[i * 4 + 3]!;
-    if (alpha === 0) continue;
-    if (alpha !== 255) {
-      result[i] = 1;
-      continue;
-    }
-    const step = (BAYER[(((y + Math.floor(i / width)) & 3) << 2) | ((x + (i % width)) & 3)]! / 15 - 0.5) * DITHER;
-    const at = (k: number) => Math.min(255, Math.max(0, Math.round(data[i * 4 + k]! + step)));
-    const key = (at(0) << 16) | (at(1) << 8) | at(2);
-    let color = known.get(key);
-    if (color === undefined) known.set(key, (color = closest(labOf(at(0), at(1), at(2))) + 2));
-    result[i] = color;
-  }
-  return { width, height, data: result };
+// 3. Les bâtiments, étape par étape
+
+const store = new Store();
+const sprites: Record<string, BakedPiece[]> = {};
+for (const { key, slices } of rendered) {
+  if (key.startsWith("card-") || key.startsWith("sample-")) continue;
+  const [left, top] = [Math.min(...slices.map(({ x }) => x)), Math.min(...slices.map(({ y }) => y))];
+  const box = { left, top, width: Math.max(...slices.map(({ x, image }) => x + image.width)) - left, height: Math.max(...slices.map(({ y, image }) => y + image.height)) - top };
+  sprites[key] = piecesOf(layersOf([slices], box, 1, false), box, store, null);
 }
+const buildings = await share<Building>(BUILDINGS.length, (building) => ({ building }), ({ model, images: { length } }) => `${model}, ${length} images`);
+for (const worker of crew) void worker.terminate();
+/** Chaque bâtiment a ses planches : le jeu n'ouvre que ce qu'il montre. */
+const lots = buildings.map(({ model, images, stages }) => {
+  const own = new Store();
+  const done = new Map<BakedPiece, BakedPiece[]>();
+  const tight = (piece: BakedPiece) => done.get(piece) ?? done.set(piece, tighten(piece, images, own)).get(piece)!;
+  return { model, images: own.images, stages: stages.map((pieces) => pieces.flatMap(tight)) };
+});
+const persons = Object.fromEntries([...people].map(([name, image]) => [name, store.add(index(image, 0, 0))]));
 
 // 4. Rangement dans les planches
-
-const images: Indexed[] = [];
-const seen = new Map<string, number>();
-function store(image: Indexed): number {
-  const key = `${image.width}/${Buffer.from(image.data).toString("latin1")}`;
-  const found = seen.get(key);
-  if (found !== undefined) return found;
-  seen.set(key, images.push(image) - 1);
-  return images.length - 1;
-}
-function trim({ width, height, data }: Indexed): { image: Indexed; left: number; top: number } | null {
-  let [left, right, top, bottom] = [width, -1, height, -1];
-  for (let i = 0; i < data.length; i++) {
-    if (data[i] === 0) continue;
-    const [x, y] = [i % width, Math.floor(i / width)];
-    [left, right, top, bottom] = [Math.min(left, x), Math.max(right, x), Math.min(top, y), Math.max(bottom, y)];
-  }
-  if (right < 0) return null;
-  const image = { width: right - left + 1, height: bottom - top + 1, data: new Uint8Array((right - left + 1) * (bottom - top + 1)) };
-  for (let y = 0; y < image.height; y++) image.data.set(data.subarray((y + top) * width + left, (y + top) * width + right + 1), y * image.width);
-  return { image, left, top };
-}
-
-const sprites: Record<string, BakedPiece[]> = {};
-for (const { key, frames } of raws) {
-  const pieces: BakedPiece[] = [];
-  for (const row of new Set(frames.flatMap((slices) => slices.map((slice) => slice.row)))) {
-    const calm = row === null || RAISED_WATER.includes(key);
-    const slices = (calm ? frames : frames.filter((_, i) => i % (frames.length / FRAMES || 1) === 0)).map((all) => all.find((slice) => slice.row === row));
-    const present = slices.filter((slice): slice is Slice => slice !== undefined);
-    const [left, top] = [Math.min(...present.map(({ x }) => x)), Math.min(...present.map(({ y }) => y))];
-    const [width, height] = [Math.max(...present.map(({ x, image }) => x + image.width)) - left, Math.max(...present.map(({ y, image }) => y + image.height)) - top];
-    const whole = slices.map((slice): Uint8Array => {
-      const data = new Uint8Array(width * height);
-      if (!slice) return data;
-      const small = index(slice.image, slice.x, slice.y);
-      for (let y = 0; y < small.height; y++) data.set(small.data.subarray(y * small.width, (y + 1) * small.width), (y + slice.y - top) * width + slice.x - left);
-      return data;
-    });
-    // L'eau et ce qui passe devant n'avancent pas à la même allure : on complète ce qu'un jet cachait avec l'image la plus proche.
-    if (row === null && frames.length > 1) {
-      const seen = whole.map((data) => data.slice());
-      whole.forEach((data, f) => {
-        for (let i = 0; i < data.length; i++) {
-          for (let gap = 1; data[i] === 0 && gap <= frames.length / 2; gap++) {
-            const other = seen[(f + gap) % frames.length]![i]! || seen[(f - gap + frames.length) % frames.length]![i]!;
-            if (other > 1) data[i] = other;
-          }
-        }
-      });
-    }
-    // Ce qui ne bouge pas une seule fois, puis ce qui change à chaque image.
-    const still = whole[0]!.map((color, i) => (whole.every((data) => data[i] === color) ? color : 0));
-    const fixed = trim({ width, height, data: still });
-    if (fixed) pieces.push({ frames: [store(fixed.image)], x: left + fixed.left, y: top + fixed.top, row });
-    const moves = trim({ width, height, data: still.map((_, i) => (whole.some((data) => data[i] !== still[i]) ? 1 : 0)) });
-    if (!moves) continue;
-    const { left: mx, top: my, image: area } = moves;
-    const steps = whole.map((data) => {
-      const part = new Uint8Array(area.width * area.height);
-      for (let i = 0; i < part.length; i++) {
-        const at = (my + Math.floor(i / area.width)) * width + mx + (i % area.width);
-        if (data[at] !== still[at]) part[i] = data[at]!;
-      }
-      return store({ width: area.width, height: area.height, data: part });
-    });
-    pieces.push({ frames: steps, x: left + mx, y: top + my, row, calm });
-  }
-  sprites[key] = pieces;
-}
-const persons = Object.fromEntries([...people].map(([name, image]) => [name, store(index(image, 0, 0))]));
 
 function pack(list: readonly Indexed[], size: number): { sheets: Indexed[]; places: number[][] } {
   const places: number[][] = [];
@@ -367,17 +253,33 @@ function writePng(name: string, { width, height, data }: Indexed): void {
 }
 
 mkdirSync(OUT, { recursive: true });
-const park = pack(images, SHEET);
-park.sheets.forEach((sheet, i) => writePng(`parc-${i}.png`, sheet));
+for (const name of readdirSync(OUT)) if (/^parc-\d+\.png$/.test(name)) rmSync(new URL(name, OUT));
+const places: number[][] = [];
+let sheets = 0;
+/** Range des images dans de nouvelles planches. Rend le numéro de la première image. */
+function shelve(images: readonly Indexed[]): number {
+  const first = places.length;
+  const packed = pack(images, SHEET);
+  places.push(...packed.places.map(([sheet = 0, ...rest]) => [sheets + sheet, ...rest]));
+  for (const sheet of packed.sheets) writePng(`parc-${sheets++}.png`, sheet);
+  return first;
+}
+shelve(store.images);
+const common = sheets;
+for (const { model, images, stages } of lots) {
+  const first = shelve(images);
+  stages.forEach((pieces, stage) => (sprites[`${model}-${stage}`] = pieces.map((piece) => ({ ...piece, frames: piece.frames.map((id) => first + id) }))));
+}
 writePng("terrain.png", index(ground.image, 0, 0));
 const cards = pack([...ui.values()].map((image) => index(image, 0, 0)), 1024);
 writePng("menu.png", cards.sheets[0]!);
 const atlas: Atlas = {
-  images: park.places,
+  images: places,
   sprites,
   people: persons,
   ground: { x: ground.x, y: ground.y },
-  sheets: park.sheets.length,
+  sheets,
+  common,
   ui: { width: cards.sheets[0]!.width, height: cards.sheets[0]!.height, images: Object.fromEntries([...ui.keys()].map((id, i) => [id, cards.places[i]!.slice(1)])) },
 };
 writeFileSync(new URL("atlas.json", OUT), JSON.stringify(atlas));

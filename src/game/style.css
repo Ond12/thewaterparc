@@ -247,12 +247,13 @@ textarea { width: 100%; padding: 6px; border: 2px solid; border-color: var(--san
 }
 
 h3 { margin: 0; font-size: 21px; font-weight: 400; color: var(--title); }
-#staff li { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; column-gap: 4px; align-items: center; }
+#staff li { display: grid; grid-template-columns: 38px minmax(0, 1fr) 44px 44px; column-gap: 4px; align-items: center; }
 #staff strong { font-weight: 400; }
-#staff span { grid-row: 2; font-size: 16px; color: #5a5a50; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#staff li > i { grid-row: 1 / 3; }
+#staff span { grid-row: 2; grid-column: 2; font-size: 16px; color: #5a5a50; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #staff button { grid-row: 1 / 3; padding: 0; font-size: 22px; }
-#staff button:nth-of-type(1) { grid-column: 2; }
-#staff button:nth-of-type(2) { grid-column: 3; }
+#staff button:nth-of-type(1) { grid-column: 3; }
+#staff button:nth-of-type(2) { grid-column: 4; }
 
 #menu-pages progress { width: 100%; height: 11px; appearance: none; border: 1px solid var(--ink); overflow: hidden; background: #ece6d6; }
 #menu-pages progress::-webkit-progress-bar { background: #ece6d6; }
@@ -323,13 +324,18 @@ summary { min-height: 44px; padding-top: 10px; cursor: pointer; }
 #training > progress, #training .why, #training .kinds, #training .chiefs { grid-column: 1 / -1; }
 #training .why { font-size: 17px; color: var(--soft); }
 #training .kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-#training .kinds button { display: grid; justify-items: center; padding: 3px 4px 5px; line-height: 1; }
+#training .kinds button { display: grid; grid-template-columns: 32px auto; justify-content: center; align-content: center; column-gap: 8px; justify-items: start; padding: 3px 4px 5px; line-height: 1; }
 #menu-pages .kinds button:disabled span { color: inherit; }
 #training li { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 6px; }
-#training .chief { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+#training .kinds i { grid-row: 1 / 3; align-self: center; }
+#training .chief strong { flex: 1; }
+.stat-icon { display: block; width: 33px; height: 33px; background-size: 100% 100%; image-rendering: pixelated; }
+#training .stat-icon { grid-row: 1 / 4; }
+#training .kinds button:disabled i { filter: grayscale(1); opacity: 0.6; }
+#training .chief { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 #training .state { flex: none; }
-#training .stat { display: grid; grid-template-columns: minmax(0, 1fr) 64px; column-gap: 6px; align-items: center; padding: 4px 8px 6px; text-align: left; line-height: 18px; }
-#training .stat .effect { grid-column: 1 / -1; }
+#training .stat { display: grid; grid-template-columns: 33px minmax(0, 1fr) 64px; column-gap: 6px; align-items: center; padding: 4px 8px 6px; text-align: left; line-height: 18px; }
+#training .stat .effect { grid-column: 2 / -1; }
 #training .level, #training .points { text-align: right; }
 #menu-pages .stat[aria-pressed="true"] span { color: #fff; }
 #manage-open.main, #staff-open.main, #manage button.main, #tabs button.main { background: var(--sun); }
@@ -357,8 +363,19 @@ summary { min-height: 44px; padding-top: 10px; cursor: pointer; }
   #buffs .effect { grid-row: 2; grid-column: 2; }
   #menu-pages #buffs strong { font-size: 18px; }
   #training { grid-template-columns: minmax(0, 1fr) 118px; }
-  #training .stat { grid-template-columns: minmax(0, 1fr) 46px; column-gap: 2px; padding-inline: 5px; }
+  /* Le conseil a besoin de toute la largeur. */
+  #staff li > i { grid-row: 1; }
+  #staff li > span { grid-column: 1 / -1; margin-top: 4px; }
+  #staff button { grid-row: 1; }
+  #menu-pages #staff strong { font-size: 19px; white-space: nowrap; }
+  /* Trop étroit pour l'icône à côté du nom : elle se met devant l'effet. */
+  #training .stat { grid-template-columns: 22px minmax(0, 1fr) 46px; column-gap: 4px; padding-inline: 5px; }
+  #training .stat-icon { grid-area: 2 / 1; width: 22px; height: 22px; }
+  #training .stat strong, #training .stat progress { grid-column: 1 / 3; }
+  #training .stat strong { grid-row: 1; }
+  #training .kinds button { grid-template-columns: auto; justify-items: center; row-gap: 2px; }
+  #training .kinds i { grid-row: auto; }
   #menu-pages .stat strong { font-size: 18px; }
-  #training .stat .effect { height: 36px; white-space: normal; }
-  #menu-pages .chief strong { font-size: 18px; }
+  #training .stat .effect { height: 36px; white-space: normal; text-wrap: balance; }
+  #menu-pages .chief strong { font-size: 18px; line-height: 16px; white-space: normal; }
 }

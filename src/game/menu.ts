@@ -12,10 +12,12 @@ import { currentWageOf } from "../core/costs.ts";
 import { goalOf, goalProgressOf, GOALS, pendingGoalsOf } from "../core/goals.ts";
 import { JOBS } from "../core/staff.ts";
 import { staffAdviceOf } from "../core/staffing.ts";
+import { STATS, TRAINING_KINDS } from "../core/training.ts";
 import { TICKS_PER_DAY, type DeepReadonly, type GameState } from "../core/state.ts";
 import { animations, describeAdvice, describeAnimation, describeCharge, describeGoal, describeGoalProgress, formatEuros, formatMoneyShort, jobs, refusals } from "../text/fr.ts";
 
 import { picture, showPicture } from "./pictures.ts";
+import { statPicture } from "./teamIcons.ts";
 
 type ReadState = DeepReadonly<GameState>;
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -127,7 +129,7 @@ export function prepareMenu(act: (command: Command) => Result, playGesture: () =
       });
       return button;
     };
-    row.append(node("strong", `staff-${job}`), change("fire", "−", "Renvoyer"), change("hire", "+", "Embaucher"), node("span", `wage-${job}`));
+    row.append(picture(`job-${job}`), node("strong", `staff-${job}`), change("fire", "−", "Renvoyer"), change("hire", "+", "Embaucher"), node("span", `wage-${job}`));
     el("staff").append(row);
   }
 
@@ -140,6 +142,10 @@ export function prepareMenu(act: (command: Command) => Result, playGesture: () =
     },
     playGesture,
   );
+  // Le panneau admin séparé partage ces formations, sans les icônes.
+  JOBS.forEach((job, i) => document.querySelectorAll("#training .chief")[i]!.prepend(picture(`job-${job}`)));
+  for (const stat of STATS) document.querySelector(`#training [data-stat="${stat}"]`)!.prepend(statPicture(stat));
+  for (const kind of TRAINING_KINDS) document.querySelector(`#training [data-kind="${kind}"]`)!.prepend(picture(`training-${kind}`));
 
   prepareSeason(el("season"), (command) => {
     const result = act(command);

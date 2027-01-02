@@ -6,9 +6,12 @@ import { ANIMATIONS, CHARGE_TICKS, type AnimationId } from "../src/core/animatio
 import type { ModelId } from "../src/core/catalog.ts";
 import type { GameEvent } from "../src/core/events.ts";
 import { forecastOf } from "../src/core/forecast.ts";
+import { nextRandom } from "../src/core/lib/random.ts";
 import { GameSession } from "../src/core/session.ts";
-import { TICK_MS, TICKS_PER_DAY, type Building } from "../src/core/state.ts";
+import { TICK_MS, TICKS_PER_DAY, type Building, type GameState } from "../src/core/state.ts";
+import { updateTips } from "../src/core/systems/tips.ts";
 import { attendanceOf, expectedVisitors } from "../src/core/systems/visitors.ts";
+import { tipValueOf } from "../src/core/tips.ts";
 import { startWithoutGoals, withoutUpkeep } from "./helpers.ts";
 
 function park(...models: ModelId[]) {
@@ -109,7 +112,7 @@ describe("pourboires", () => {
     session.dispatch({ type: "startDay" });
     while (!session.state.tips.offered && session.state.clock.phase === "open") play(session, 10);
     const { offered } = session.state.tips;
-    expect(events).toContainEqual({ type: "tipOffered", cents: offered!.cents });
+    expect(events).toContainEqual({ type: "tipOffered", cents: offered!.cents, golden: offered!.golden });
     const { cashCents } = session.state.finance;
     const { entryIncomeCents } = session.state.today;
     expect(session.dispatch({ type: "catchTip" }).ok).toBe(true);
@@ -130,6 +133,35 @@ describe("pourboires", () => {
     playDay(session);
     expect(events).toContainEqual({ type: "tipLost" });
     expect(session.state.tips).toEqual({ waitTicks: tipSettings.waitDays * TICKS_PER_DAY, offered: null });
+  });
+
+  it("un doré vaut cent fois plus et attend le joueur", () => {
+    const session = park("paddlingPool");
+    const ordinary = tipValueOf(session.state);
+    session.admin({ type: "offerTip", golden: true });
+    for (let day = 0; day < tipSettings.staysDays + 2; day++) playDay(session);
+    const { cashCents } = session.state.finance;
+    expect(session.dispatch({ type: "catchTip" }).ok).toBe(true);
+    expect(session.state.finance.cashCents).toBe(cashCents + ordinary * 100);
+  });
+
+  it("un pourboire sur cent environ est doré", () => {
+    const state = structuredClone(park("paddlingPool").state) as GameState;
+    const count = 5_000;
+    let golden = 0;
+    for (let i = 0; i < count; i++) {
+      state.tips = { waitTicks: 0, offered: null };
+      nextRandom(state);
+      updateTips(state, [5], () => {});
+      if (state.tips.offered!.golden) golden += 1;
+    }
+    expect((100 * golden) / count).toBeCloseTo(tipSettings.goldenPercent, 0);
+  });
+
+  it("une partie de la version 31 garde son pourboire", () => {
+    const { state } = park("paddlingPool");
+    const old = { ...state, version: 31, tips: { waitTicks: 0, offered: { cents: 500, ticksLeft: 9 } } };
+    expect(GameSession.load(JSON.stringify(old)).state).toMatchObject({ version: 32, tips: { offered: { cents: 500, golden: false, ticksLeft: 9 } } });
   });
 });
 
@@ -173,7 +205,7 @@ describe("sauvegarde des actions", () => {
   it("donne une jauge pleine à une partie de la version 20", () => {
     const { animations: _, tips: __, help: ___, ...old } = park("paddlingPool").state;
     const session = GameSession.load(JSON.stringify({ ...old, version: 20 }));
-    expect(session.state).toMatchObject({ version: 31, tips: { waitTicks: 0, offered: null }, help: { waitTicks: 0 } });
+    expect(session.state).toMatchObject({ version: 32, tips: { waitTicks: 0, offered: null }, help: { waitTicks: 0 } });
     for (const kind of ANIMATIONS) {
       session.admin({ type: "chargeAnimations" });
       expect(launch(session, kind).ok).toBe(true);
@@ -184,8 +216,9 @@ describe("sauvegarde des actions", () => {
   it.each([
     ["animations", { chargeTicks: -1, running: null }],
     ["animations", { chargeTicks: 0, running: { kind: "toString", ticksLeft: 5 } }],
-    ["tips", { waitTicks: 0, offered: { cents: -5, ticksLeft: 5 } }],
-    ["tips", { waitTicks: 0, offered: { cents: 5, ticksLeft: 0 } }],
+    ["tips", { waitTicks: 0, offered: { cents: 5, ticksLeft: 5 } }],
+    ["tips", { waitTicks: 0, offered: { cents: -5, golden: false, ticksLeft: 5 } }],
+    ["tips", { waitTicks: 0, offered: { cents: 5, golden: false, ticksLeft: 0 } }],
     ["help", {}],
   ])("refuse des actions abîmées : %s %o", (part, value) => {
     expect(() => GameSession.load(JSON.stringify({ ...GameSession.create(1).state, [part]: value }))).toThrow();

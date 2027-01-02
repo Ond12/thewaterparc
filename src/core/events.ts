@@ -48,8 +48,8 @@ export type GameEvent =
   | { type: "animationReady" }
   | { type: "animationStarted"; kind: AnimationId }
   | { type: "animationEnded"; kind: AnimationId }
-  | { type: "tipOffered"; cents: number }
-  | { type: "tipCaught"; cents: number }
+  | { type: "tipOffered"; cents: number; golden: boolean }
+  | { type: "tipCaught"; cents: number; golden: boolean }
   | { type: "tipLost" }
   | { type: "greeted"; cents: number; family: boolean }
   | { type: "weatherChanged"; kind: WeatherId; days: number }

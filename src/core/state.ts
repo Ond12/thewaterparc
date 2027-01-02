@@ -13,7 +13,7 @@ import { noStaff, type Staff } from "./staff.ts";
 import { newTraining, type Training } from "./training.ts";
 import { newWeather, type WeatherState } from "./weather.ts";
 
-export const SAVE_VERSION = 31;
+export const SAVE_VERSION = 32;
 /** Durée réelle d'un tour à la vitesse normale : une journée dure 5,6 secondes. */
 export const TICK_MS = 3.125;
 export const TICKS_PER_DAY = balance.ticksPerDay;
@@ -259,8 +259,8 @@ export type GameState = {
   tips: {
     /** Temps d'ouverture avant qu'un visiteur puisse laisser un pourboire. */
     waitTicks: number;
-    /** Pourboire à attraper avant qu'il disparaisse. */
-    offered: { cents: number; ticksLeft: number } | null;
+    /** Pourboire à attraper avant qu'il disparaisse. Un doré ne disparaît pas. */
+    offered: { cents: number; golden: boolean; ticksLeft: number } | null;
   };
   /** Temps d'ouverture avant le prochain coup de main du joueur. */
   help: { waitTicks: number };

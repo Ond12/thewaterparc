@@ -342,6 +342,7 @@ export function parameterSections(state: DeepReadonly<GameState>): HTMLElement[]
         ["Laissé par", `un visiteur qui part avec une note de ${tipSettings.minRating} ou plus`],
         ["Attente entre deux", `${number(tipSettings.waitDays)} jour d'ouverture`],
         ["Reste à attraper pendant", `${number(tipSettings.staysDays)} jour d'ouverture`],
+        ["Pourboire doré", `${number(tipSettings.goldenPercent)} % des pourboires, ${tipSettings.goldenTimes} fois plus gros, attend sans limite`],
       ],
       "Cet argent ne compte pas dans les recettes du jour.",
     ),

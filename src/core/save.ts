@@ -128,6 +128,11 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
     const { seed, variables } = current;
     current = { ...current, version: 31, pearls: isSeed(seed) ? newPearls(seed) : null, variables: isRecord(variables) ? { ...variables, pearls: true } : variables };
   }
+  // La version 32 ajoute le pourboire doré.
+  if (current.version === 31) {
+    const { tips } = current;
+    current = { ...current, version: 32, tips: isRecord(tips) && isRecord(tips.offered) ? { ...tips, offered: { ...tips.offered, golden: false } } : tips };
+  }
   return current;
 }
 
@@ -364,7 +369,7 @@ const areAnimations = (value: unknown) =>
 const areTips = (value: unknown) =>
   isRecord(value) &&
   isCount(value.waitTicks) &&
-  (value.offered === null || (hasAll(value.offered, ["cents", "ticksLeft"], isCount) && (value.offered as { ticksLeft: number }).ticksLeft > 0));
+  (value.offered === null || (hasAll(value.offered, ["cents", "ticksLeft"], isCount) && (value.offered as { ticksLeft: number }).ticksLeft > 0 && typeof (value.offered as { golden?: unknown }).golden === "boolean"));
 
 const isGreeting = (value: unknown) =>
   hasAll(value, ["waiting", "nextTicks", "streak"], isCount) &&

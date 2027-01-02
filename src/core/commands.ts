@@ -55,7 +55,7 @@ export type AdminCommand =
   | { type: "setCash"; cents: number }
   | { type: "finishDay" }
   | { type: "chargeAnimations" }
-  | { type: "offerTip" }
+  | { type: "offerTip"; golden?: boolean }
   | { type: "skipTraining" }
   | { type: "addBuffDays"; days: number }
   | { type: "setWeather"; kind: WeatherId }
@@ -230,7 +230,7 @@ export function applyAdminCommand(state: GameState, command: AdminCommand, tick:
       return OK;
     case "offerTip":
       if (state.tips.offered) return result(false, "tipAlreadyThere");
-      offerTip(state, emit);
+      offerTip(state, command.golden === true, emit);
       return OK;
     case "skipTraining":
       if (!state.variables.training) return result(false, "variableOff");

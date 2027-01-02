@@ -293,6 +293,7 @@ export function preparePanel(game: Game): void {
       make("h3", "", "Actions du joueur"),
       group(
         button("Pourboire", "Un billet attend dans une allée.", () => admin({ type: "offerTip" })),
+        button("Pourboire doré", "Une liasse dorée attend dans une allée.", () => admin({ type: "offerTip", golden: true })),
         button("Coup de main prêt", "Le prochain coup de main est prêt.", () => admin({ type: "readyHelp" })),
         button("File d'accueil pleine", "La file de l'entrée est pleine.", () => admin({ type: "fillGreeting", family: false })),
         button("Famille au prochain clic", "Le prochain accueil est une famille.", () => admin({ type: "fillGreeting", family: true })),

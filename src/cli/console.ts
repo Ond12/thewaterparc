@@ -105,7 +105,7 @@ const HELP = `Commandes :
   aider <n°>        nettoyer ou réparer un élément soi-même
   meteo [temps]     voir la météo et la prévision, ou la changer (test) : meteo pluie
   recharger         remplir la jauge des animations (test)
-  pourboire         faire apparaître un pourboire (test)
+  pourboire [doré]  faire apparaître un pourboire (test)
   panne <n°>        mettre une attraction en panne (test)
   salir <n°>        rendre un élément trop sale (test)
   objectifs         voir les objectifs à atteindre et leur récompense
@@ -234,7 +234,7 @@ export class TestConsole {
       case "recharger":
         return this.#report(this.#session.admin({ type: "chargeAnimations" }));
       case "pourboire":
-        return this.#report(this.#session.admin({ type: "offerTip" }));
+        return this.#report(this.#session.admin({ type: "offerTip", golden: arg === "doré" }));
       case "panne":
         return this.#report(this.#session.admin({ type: "breakDown", building: Number(arg) }));
       case "salir":

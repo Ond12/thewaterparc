@@ -89,6 +89,8 @@ function use(next: GameSession): void {
     if (event.type === "built" || event.type === "upgraded") scene.celebrate(event.model);
     if (event.type === "seasonStarted") openPark(describeEvent(event));
     if (event.type === "tipCaught") scene.pickUpTip();
+    // Trop rare pour se perdre si la page se ferme juste après.
+    if ((event.type === "tipOffered" || event.type === "tipCaught") && event.golden) queueMicrotask(store);
     if (event.type === "animationStarted") scene.startAnimation(event.kind);
     // Au retour d'une absence, ses gains sont annoncés juste avant.
     if (event.type === "trainingEnded" || event.type === "pearlRipe") say([justCameBack ? el("message").textContent : "", describeEvent(event)].filter(Boolean).join(" "));

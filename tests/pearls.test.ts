@@ -160,7 +160,7 @@ it("cueillir ne change pas la suite de la journée", () => {
 it("reprend une partie de la version 30, et refuse une huître abîmée", () => {
   const { pearls, ...old } = GameSession.create(1).state;
   const { pearls: _, ...variables } = old.variables;
-  expect(GameSession.load(JSON.stringify({ ...old, version: 30, variables })).state).toMatchObject({ version: 31, pearls, variables: { pearls: true } });
+  expect(GameSession.load(JSON.stringify({ ...old, version: 30, variables })).state).toMatchObject({ version: 32, pearls, variables: { pearls: true } });
   for (const change of [{ leftMs: -1 }, { leftMs: RIPE_MS + 1 }, { held: 0.5 }, { kind: "x" }, { stars: { smallPool: MAX_STARS + 1 } }, { stars: { inconnu: 1 } }, { stars: null }]) {
     expect(() => GameSession.load(JSON.stringify({ ...old, pearls: { ...pearls, ...change } }))).toThrow();
   }

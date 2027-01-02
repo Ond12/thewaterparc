@@ -1066,9 +1066,10 @@ export function describeEvent(event: GameEvent): string {
     case "animationEnded":
       return `Animation terminée : ${animations[event.kind]}.`;
     case "tipOffered":
+      if (event.golden) return `Un pourboire doré de ${formatMoneyShort(event.cents)} ! Il vous attend dans une allée.`;
       return `Un visiteur content laisse un pourboire de ${formatMoneyShort(event.cents)}.`;
     case "tipCaught":
-      return `Pourboire attrapé : +${formatMoneyShort(event.cents)}.`;
+      return `Pourboire ${event.golden ? "doré " : ""}attrapé : +${formatMoneyShort(event.cents)}.`;
     case "tipLost":
       return "Le pourboire a disparu.";
     case "greeted":

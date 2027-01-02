@@ -3,5 +3,7 @@
   "minRating": 4,
   "incomePercent": 6,
   "minCents": 100,
-  "staysDays": 3
+  "staysDays": 3,
+  "goldenPercent": 1,
+  "goldenTimes": 100
 }

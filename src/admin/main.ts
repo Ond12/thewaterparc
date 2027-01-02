@@ -339,6 +339,7 @@ function prepareActions(): void {
   );
   el("charge-animations").addEventListener("click", () => report(session.admin({ type: "chargeAnimations" }), "La jauge est pleine."));
   el("offer-tip").addEventListener("click", () => report(session.admin({ type: "offerTip" }), "Un pourboire est apparu."));
+  el("offer-golden").addEventListener("click", () => report(session.admin({ type: "offerTip", golden: true }), "Un pourboire doré est apparu."));
 }
 
 function prepareWeather(): void {
@@ -379,7 +380,7 @@ function renderActions(): void {
   const catching = document.querySelector<HTMLButtonElement>('[data-key="catch-tip"]')!;
   catching.disabled = !tips.offered;
   catching.classList.toggle("main", tips.offered !== null);
-  setText("tip-text", tips.offered ? `+${formatMoney(tips.offered.cents)}, disparaît dans ${formatWait(tips.offered.ticksLeft)}` : "Un visiteur content en laisse parfois un");
+  setText("tip-text", tips.offered ? `+${formatMoney(tips.offered.cents)}, ${tips.offered.golden ? "doré, il vous attend" : `disparaît dans ${formatWait(tips.offered.ticksLeft)}`}` : "Un visiteur content en laisse parfois un");
   document.querySelector<HTMLButtonElement>('[data-key="greet"]')!.disabled = greeting.waiting === 0;
   const { cents, family } = nextGreetingOf(session.state);
   setText("greeting-text", `${greeting.waiting} en file, +${formatMoney(cents)}${family ? " (famille)" : ""}`);

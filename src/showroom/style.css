@@ -105,6 +105,26 @@ li div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .source { font-size: 17px; }
 .source a { color: #0f6a7a; }
 
+/* Thèmes */
+#themes { max-width: 1800px; margin: auto; padding: 16px; }
+#themes-intro { margin-bottom: 12px; color: #fff; font-size: 22px; }
+#themes-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 540px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+#themes-list li { display: grid; align-content: start; gap: 6px; padding: 10px; border: 2px solid var(--ink); background: var(--sand); box-shadow: var(--raised); }
+#themes-list button { display: block; width: 100%; padding: 8px; background: var(--water); box-shadow: none; }
+#themes-list button:hover { background: #2a9bb2; }
+#themes-list img { display: block; width: 100%; max-width: 846px; height: auto; margin: auto; }
+#themes-list h2 { min-height: 0; margin-top: 4px; }
+#themes-list p { font-size: 21px; }
+#themes-list dl div { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 8px; padding: 5px 0; border-top: 1px dotted #a08a55; }
+#themes-list dt { color: #0f6a7a; }
+#themes-list dd { font-size: 19px; white-space: normal; }
+#theme-big { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--water); color: #fff; }
+#theme-big[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+#theme-big > div { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px; background: var(--title); border-bottom: 2px solid var(--ink); }
+#theme-big h2 { min-height: 0; }
+#theme-scroll { display: grid; overflow: auto; padding: 16px; overscroll-behavior: contain; }
+#theme-image { display: block; max-width: none; height: auto; margin: auto; image-rendering: pixelated; }
+
 /* Tout comparer */
 #all { height: calc(100dvh - 64px); overflow: auto; }
 table { table-layout: fixed; width: 100%; min-width: 2080px; border-collapse: separate; border-spacing: 0; }
@@ -136,8 +156,11 @@ tbody canvas { width: 100%; height: 132px; }
   #styles { padding: 10px; }
   #styles-bar select { width: auto; flex: 1; }
   nav { flex: 1 0 100%; order: 1; }
-  nav button { flex: 1 1 auto; padding-inline: 4px; font-size: 17px; white-space: nowrap; }
   header button { padding-inline: 8px; }
+  nav button { flex: 1 1 auto; padding-inline: 1px; font-size: 16px; white-space: nowrap; }
+  #view-all { text-transform: capitalize; }
+  #view-all span { display: none; }
+  #themes { padding: 10px; }
   #one { grid-template-columns: minmax(0, 1fr); }
   #shelf { position: static; display: flex; gap: 14px; height: auto; grid-row: auto; overflow-x: auto; padding: 0 10px 8px; border: 0; border-bottom: 2px solid var(--ink); }
   #shelf div { display: grid; grid-template-rows: auto 1fr; grid-auto-flow: column; flex: none; }

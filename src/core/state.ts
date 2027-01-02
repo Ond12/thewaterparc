@@ -3,7 +3,7 @@ import balance from "../catalog/balance.json" with { type: "json" };
 import greetingSettings from "../catalog/greeting.json" with { type: "json" };
 import { newRecords, type AchievementId, type Records } from "./achievements.ts";
 import type { AnimationId } from "./animations.ts";
-import { newBuffs, type BuffId } from "./buffs.ts";
+import { newBuffs, type BuffId, type ForcedBuff } from "./buffs.ts";
 import { NEEDS, type ModelId, type Need } from "./catalog.ts";
 import type { GoalId } from "./goals.ts";
 import { newPearls, type Pearls } from "./pearls.ts";
@@ -250,6 +250,8 @@ export type GameState = {
     days: Record<BuffId, number>;
     /** Séries arrêtées depuis l'ouverture : la journée ne compte pas pour elles. */
     lostToday: BuffId[];
+    /** Réglages de test : toujours actif au maximum, ou jamais. Absent : les séries décident. */
+    forced?: Partial<Record<BuffId | "modelPark", ForcedBuff>>;
   };
   animations: {
     /** Remplissage de la jauge, en tours d'ouverture. */

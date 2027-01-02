@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { achievementBonusOf } from "../src/core/achievements.ts";
-import { activeBuffsOf, buffEffectOf, BUFFS, buffOf, isModelPark, MODEL_PARK, newBuffs, strengthAfter, type BuffId } from "../src/core/buffs.ts";
+import { activeBuffsOf, BUFF_KEYS, buffEffectOf, BUFFS, buffOf, buffStrengthOf, isModelPark, MODEL_PARK, newBuffs, strengthAfter, type BuffId, type BuffKey } from "../src/core/buffs.ts";
 import { wagesOf } from "../src/core/costs.ts";
 import type { GameEvent } from "../src/core/events.ts";
 import { GameSession } from "../src/core/session.ts";
@@ -48,6 +48,34 @@ describe("force d'un buff", () => {
     expect([activeBuffsOf(three).length, isModelPark(three), buffEffectOf(three, "income")]).toEqual([3, false, 0]);
     const four = park({ sparklingPark: 10, wordOfMouth: 5, expressQueue: 5, fullBellies: 5 }).session.state;
     expect([isModelPark(four), buffEffectOf(four, "income")]).toEqual([true, MODEL_PARK.strength]);
+  });
+});
+
+describe("réglages de test", () => {
+  it("force un buff au maximum, le coupe, puis rend la main à sa série", () => {
+    const { session, started, lost } = park({ sparklingPark: 10 });
+    const force = (buff: BuffKey, mode: "on" | "off" | null) => session.admin({ type: "forceBuff", buff, mode });
+    const strength = (id: BuffId) => buffStrengthOf(session.state, id);
+    force("unitedTeam", "on");
+    expect([strength("unitedTeam"), started()]).toEqual([buffOf("unitedTeam").max, ["unitedTeam"]]);
+    force("sparklingPark", "off");
+    expect([strength("sparklingPark"), lost(), session.state.buffs.days.sparklingPark]).toEqual([0, ["sparklingPark"], 10]);
+    force("sparklingPark", null);
+    expect(strength("sparklingPark")).toBe(strengthAfter("sparklingPark", 10));
+    for (const buff of BUFF_KEYS) force(buff, "off");
+    expect([activeBuffsOf(session.state), isModelPark(session.state)]).toEqual([[], false]);
+    for (const buff of BUFF_KEYS) force(buff, "on");
+    expect([activeBuffsOf(session.state).length, isModelPark(session.state)]).toEqual([BUFFS.length, true]);
+    expect(force("rien" as BuffKey, "on")).toEqual({ ok: false, reason: "unknownBuff" });
+  });
+
+  it("garde le réglage malgré les fautes, la remise à zéro des séries et la sauvegarde", () => {
+    const { session, lost } = park();
+    session.admin({ type: "forceBuff", buff: "sparklingPark", mode: "on" });
+    session.admin({ type: "soil", building: session.state.buildings[0]!.id });
+    session.admin({ type: "resetBuffs" });
+    const again = GameSession.load(session.save());
+    expect([lost(), buffStrengthOf(again.state, "sparklingPark")]).toEqual([[], buffOf("sparklingPark").max]);
   });
 });
 

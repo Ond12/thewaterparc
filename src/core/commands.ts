@@ -7,7 +7,8 @@ import { canStartSeason, firstSeason, isThemeId, type ThemeId } from "./season.t
 import { closureOf } from "./places.ts";
 import { VARIABLES, SPEEDS, type GameState, type Speed, type Variable } from "./state.ts";
 import { updateAchievements } from "./systems/achievements.ts";
-import { addBuffDays, resetBuffs } from "./systems/buffs.ts";
+import { BUFF_KEYS, FORCED, type BuffKey, type ForcedBuff } from "./buffs.ts";
+import { addBuffDays, forceBuff, resetBuffs } from "./systems/buffs.ts";
 import { launchAnimation } from "./systems/animations.ts";
 import { build, hasChangingRooms, sell, upgrade } from "./systems/building.ts";
 import { setCash } from "./systems/finance.ts";
@@ -70,6 +71,8 @@ export type AdminCommand =
   /** Un chef revient de formation : son geste d'adresse attend. */
   | { type: "offerGesture"; stat: StatId }
   | { type: "resetBuffs" }
+  /** Un buff toujours actif (on), jamais actif (off), ou normal (null). */
+  | { type: "forceBuff"; buff: BuffKey; mode: ForcedBuff | null }
   /** Remplit la file de l'entrée. Avec `family`, le prochain accueil est une famille. */
   | { type: "fillGreeting"; family: boolean }
   /** L'huître porte cette perle, mûre ou seulement cueillable. */
@@ -86,6 +89,7 @@ export type AdminCommand =
 
 export type RefusalReason =
   | "alreadyOpen"
+  | "unknownBuff"
   | "notOpen"
   | "noChangingRooms"
   | "invalidSpeed"
@@ -282,6 +286,11 @@ export function applyAdminCommand(state: GameState, command: AdminCommand, tick:
       return OK;
     case "resetBuffs":
       resetBuffs(state, emit);
+      return OK;
+    case "forceBuff":
+      if (!BUFF_KEYS.includes(command.buff) || !(command.mode === null || FORCED.includes(command.mode))) return result(false, "unknownBuff");
+      if (!state.variables.buffs) return result(false, "variableOff");
+      forceBuff(state, command.buff, command.mode, emit);
       return OK;
     case "fillGreeting":
       fillGreeting(state, command.family);

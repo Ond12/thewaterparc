@@ -19,7 +19,7 @@ export function updateSeason(state: GameState, emit: Emit): void {
  */
 export function startSeason(state: GameState, theme: ThemeId, emit: Emit): void {
   const { season } = state;
-  const { seed, rng, clock, goals, achievements, records, weather, training, pearls, variables, history } = state;
+  const { seed, rng, clock, goals, achievements, records, weather, training, pearls, variables, history, buffs } = state;
   const next: GameState["season"] = {
     number: season.number + 1,
     theme,
@@ -40,6 +40,7 @@ export function startSeason(state: GameState, theme: ThemeId, emit: Emit): void 
     weather,
     training,
     pearls,
+    buffs: { ...fresh.buffs, forced: buffs.forced ?? {} },
     variables,
     season: next,
   } satisfies Partial<GameState>);

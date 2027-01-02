@@ -1,6 +1,7 @@
 import "./panel.css";
 import { TestConsole } from "../cli/console.ts";
 import { ANIMATIONS } from "../core/animations.ts";
+import { BUFF_KEYS } from "../core/buffs.ts";
 import { ATTRACTIONS, maxLevelOf, MIN_LEVEL, SERVICES, type ModelId } from "../core/catalog.ts";
 import type { AdminCommand, Command, Result } from "../core/commands.ts";
 import { SaveError } from "../core/save.ts";
@@ -11,7 +12,8 @@ import { JOBS, MAX_PER_JOB } from "../core/staff.ts";
 import { VARIABLES, type DeepReadonly, type GameState } from "../core/state.ts";
 import { MAX_STAT_LEVEL, MAX_STAT_POINTS, STATS, statLevelOf } from "../core/training.ts";
 import { currentWeatherOf, WEATHERS } from "../core/weather.ts";
-import { animations, describeEvent, describeTraining, formatEuros, jobs, models, parseMoney, pearlNames, refusals, saveProblems, statNames, themeNames, variables, viewOyster, viewSeason, viewStat, weathers } from "../text/fr.ts";
+import { animations, buffNames, describeEvent, describeTraining, formatEuros, jobs, models, parseMoney, pearlNames, refusals, saveProblems, statNames, themeNames, variables, viewBuff, viewOyster, viewSeason, viewStat, weathers } from "../text/fr.ts";
+import { buffPicture } from "./buffIcons.ts";
 
 /** Panneau admin du jeu, réservé à la version construite avec `npm run build:jeu:triche`. */
 export type Game = {
@@ -298,18 +300,58 @@ export function preparePanel(game: Game): void {
         button("File d'accueil pleine", "La file de l'entrée est pleine.", () => admin({ type: "fillGreeting", family: false })),
         button("Famille au prochain clic", "Le prochain accueil est une famille.", () => admin({ type: "fillGreeting", family: true })),
       ),
-      make("h3", "", "Buffs"),
-      group(
-        button("+1 jour", "1 jour ajouté à toutes les séries.", () => admin({ type: "addBuffDays", days: 1 }), "Buffs, 1 jour de plus"),
-        button("+5 jours", "5 jours ajoutés à toutes les séries.", () => admin({ type: "addBuffDays", days: 5 }), "Buffs, 5 jours de plus"),
-        button("Perdre les buffs", "Toutes les séries repartent de zéro.", () => admin({ type: "resetBuffs" })),
-      ),
       make("h3", "", "Succès et objectifs"),
       group(
         button("Tous les succès", "Tous les succès sont débloqués.", () => admin({ type: "setAchievements", all: true })),
         button("Effacer les succès", "Succès effacés. Ceux déjà mérités reviennent.", () => admin({ type: "setAchievements", all: false })),
         button("Tous les objectifs", "Tous les objectifs sont atteints, sans paiement.", () => admin({ type: "setGoals", all: true })),
         button("Effacer les objectifs", "Objectifs effacés. Ceux déjà mérités sont repayés.", () => admin({ type: "setGoals", all: false })),
+      ),
+    ];
+  }
+
+  function buffs(): HTMLElement[] {
+    const modes = [
+      { mode: null, name: "Normal", done: "normal, il se gagne avec sa série" },
+      { mode: "on", name: "Illimité", done: "toujours actif, à sa force maximum" },
+      { mode: "off", name: "Désactivé", done: "désactivé" },
+    ] as const;
+    const everyone = modes.map(({ mode, name, done }) => {
+      const element = button(name, `Tous les buffs : ${done}.`, () => all(BUFF_KEYS, (buff) => admin({ type: "forceBuff", buff, mode })), `Tous les buffs : ${name}`);
+      refreshers.push((state) => press(element, BUFF_KEYS.every((buff) => (state.buffs.forced?.[buff] ?? null) === mode)));
+      return element;
+    });
+    const list = make("ul", "buffs");
+    for (const buff of BUFF_KEYS) {
+      const row = make("li");
+      const gain = make("span", "gain");
+      refreshers.push((state) => {
+        const view = viewBuff(state, buff);
+        setText(gain, view.active ? view.gain : "pas actif");
+        gain.classList.toggle("active", view.active);
+      });
+      row.append(
+        buffPicture(buff),
+        make("span", "name", buffNames[buff]),
+        gain,
+        ...modes.map(({ mode, name, done }) => {
+          const element = button(name, `${buffNames[buff]} : ${done}.`, () => admin({ type: "forceBuff", buff, mode }), `${buffNames[buff]} : ${name}`);
+          refreshers.push((state) => press(element, (state.buffs.forced?.[buff] ?? null) === mode));
+          return element;
+        }),
+      );
+      list.append(row);
+    }
+    return [
+      make("h3", "", "Tous les buffs à la fois"),
+      group(...everyone),
+      make("h3", "", "Un par un"),
+      list,
+      make("h3", "", "Séries de jours, pour les buffs en normal"),
+      group(
+        button("+1 jour", "1 jour ajouté à toutes les séries.", () => admin({ type: "addBuffDays", days: 1 }), "Buffs, 1 jour de plus"),
+        button("+5 jours", "5 jours ajoutés à toutes les séries.", () => admin({ type: "addBuffDays", days: 5 }), "Buffs, 5 jours de plus"),
+        button("Remettre à zéro", "Toutes les séries repartent de zéro.", () => admin({ type: "resetBuffs" }), "Remettre les séries à zéro"),
       ),
     ];
   }
@@ -457,7 +499,7 @@ export function preparePanel(game: Game): void {
   tabs.setAttribute("role", "tablist");
   tabs.setAttribute("aria-label", "Panneau admin");
   const pages = make("div", "pages");
-  const shown = Object.entries({ "Argent, temps": moneyAndTime, Bâtiments: buildings, Formations: team, Événements: events, Perles: pearls, Saisons: seasons, Règles: rules, Console: commands }).map(([name, fill], i) => {
+  const shown = Object.entries({ "Argent, temps": moneyAndTime, Bâtiments: buildings, Formations: team, Événements: events, Buffs: buffs, Perles: pearls, Saisons: seasons, Règles: rules, Console: commands }).map(([name, fill], i) => {
     const tab = make("button", "", name);
     const page = make("div", "page");
     Object.assign(tab, { id: `admin-tab-${i}` }).setAttribute("role", "tab");

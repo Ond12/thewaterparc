@@ -1,6 +1,6 @@
 import { achievementOf, isAchievementId, newRecords, recordsFrom } from "./achievements.ts";
 import { isAnimationId } from "./animations.ts";
-import { BUFFS, newBuffs } from "./buffs.ts";
+import { BUFF_KEYS, BUFFS, FORCED, newBuffs } from "./buffs.ts";
 import { isAttraction, isModelId, maxLevelOf, MIN_LEVEL, NEEDS, spentOn, capacityOf, type ModelId } from "./catalog.ts";
 import { isGoalId } from "./goals.ts";
 import { FAMILY_EVERY, MAX_WAITING, NEXT_WAITING_TICKS } from "./greeting.ts";
@@ -370,7 +370,8 @@ const areBuffs = (value: unknown) =>
   hasAll(value.days, BUFFS, isCount) &&
   Array.isArray(value.lostToday) &&
   value.lostToday.every((id) => (BUFFS as unknown[]).includes(id)) &&
-  new Set(value.lostToday).size === value.lostToday.length;
+  new Set(value.lostToday).size === value.lostToday.length &&
+  (value.forced === undefined || (isRecord(value.forced) && Object.entries(value.forced).every(([id, mode]) => (BUFF_KEYS as readonly string[]).includes(id) && (FORCED as readonly unknown[]).includes(mode))));
 const isPositive = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0;
 
 const areAnimations = (value: unknown) =>

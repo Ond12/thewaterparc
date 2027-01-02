@@ -156,6 +156,7 @@ export const refusals: Record<RefusalReason, string> = {
   nobodyWaiting: "Plus personne à accueillir : la file de l'entrée se reforme.",
   tipAlreadyThere: "Un pourboire attend déjà.",
   nothingToFix: "Rien à nettoyer ni à réparer ici.",
+  unknownBuff: "Ce buff ou ce réglage n'existe pas.",
   unknownWeather: "Ce temps n'existe pas : tapez « meteo » pour voir la liste.",
   unknownTraining: "Cette formation n'existe pas : tapez « formations » pour voir la liste.",
   noChief: "Embauchez d'abord quelqu'un dans ce métier : son chef d'équipe pourra se former.",
@@ -696,6 +697,12 @@ export function describeBuffHow(id: BuffId | "modelPark"): string {
 /** `gain` : ce que le buff donne, sans la règle. */
 export type BuffView = { name: string; effect: string; gain: string; progress: string; ratio: number; active: boolean; hint: string };
 
+/** Un buff réglé au panneau admin le dit, à la place de sa série. */
+function forcedText({ buffs, variables }: DeepReadonly<GameState>, id: BuffId | "modelPark"): string | null {
+  const forced = variables.buffs ? buffs.forced?.[id] : undefined;
+  return forced === "on" ? "illimité" : forced === "off" ? "désactivé" : null;
+}
+
 /** Tout ce qu'une ligne de la liste affiche : la série en cours, puis la force du buff une fois actif. */
 export function viewBuff(state: DeepReadonly<GameState>, id: BuffId | "modelPark"): BuffView {
   if (id === "modelPark") {
@@ -707,8 +714,8 @@ export function viewBuff(state: DeepReadonly<GameState>, id: BuffId | "modelPark
       name: buffNames[id],
       effect: active ? text : `${activeBuffs} buffs actifs : ${text}`,
       gain: text,
-      progress: active ? "actif" : `${found} sur ${activeBuffs}`,
-      ratio: Math.min(1, found / activeBuffs),
+      progress: forcedText(state, id) ?? (active ? "actif" : `${found} sur ${activeBuffs}`),
+      ratio: active ? 1 : Math.min(1, found / activeBuffs),
       active,
       hint: `${text} tant que ${activeBuffs} buffs sont actifs en même temps.`,
     };
@@ -721,7 +728,7 @@ export function viewBuff(state: DeepReadonly<GameState>, id: BuffId | "modelPark
     name: buffNames[id],
     effect: active ? describeStrength(effect, strength) : `${describeBuffRule(id)} : ${describeStrength(effect, start)}`,
     gain: active ? describeStrength(effect, strength) : `${describeStrength(effect, start)} (max. ${decimal(max)})`,
-    progress: active ? (strength === max ? "maximum" : `max. ${decimal(max)}`) : `${Math.min(days, startDays)} sur ${startDays} j`,
+    progress: forcedText(state, id) ?? (active ? (strength === max ? "maximum" : `max. ${decimal(max)}`) : `${Math.min(days, startDays)} sur ${startDays} j`),
     ratio: active ? strength / max : Math.min(1, days / startDays),
     active,
     hint: `${describeBuffRule(id)} : ${describeStrength(effect, start)}, puis ${decimal(perDay)} de plus par jour, ${decimal(max)} au plus. Série en cours : ${count(days, "jour")}. Perdu si : ${buffFaults[id]}.`,

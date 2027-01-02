@@ -126,6 +126,7 @@ button:disabled { background: #e2d5b4; box-shadow: inset 2px 2px 0 #efe5c9, inse
 
 /* En bas à droite, sous le pouce : le bouton à marteler */
 #greet { position: fixed; z-index: 1; right: var(--right); bottom: var(--bottom); display: grid; justify-items: center; align-content: space-between; width: 104px; height: 92px; padding: 8px 8px 9px; background: var(--sand); line-height: 1; font-size: 19px; }
+#greet { touch-action: none; -webkit-touch-callout: none; }
 #greet.main { background: var(--sun); }
 #greet.empty { background: #e2d5b4; color: #5d5846; }
 #greet-face { display: flex; align-items: center; gap: 5px; }

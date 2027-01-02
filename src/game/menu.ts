@@ -1,6 +1,7 @@
 import { prepareAchievements, renderAchievements } from "../admin/achievements.ts";
 import { prepareBuffs, renderBuffs } from "../admin/buffs.ts";
 import { prepareHistory, renderHistory } from "../admin/history.ts";
+import { preparePearls, renderPearls } from "../admin/pearls.ts";
 import { prepareSeason, renderSeason } from "../admin/season.ts";
 import { prepareTraining, renderTraining } from "../admin/training.ts";
 import { ANIMATIONS, CHARGE_TICKS, animationOf, isAnimationReady } from "../core/animations.ts";
@@ -12,10 +13,12 @@ import { currentWageOf } from "../core/costs.ts";
 import { goalOf, goalProgressOf, GOALS, pendingGoalsOf } from "../core/goals.ts";
 import { JOBS } from "../core/staff.ts";
 import { staffAdviceOf } from "../core/staffing.ts";
+import { pearlStageOf } from "../core/pearls.ts";
 import { STATS, TRAINING_KINDS } from "../core/training.ts";
 import { TICKS_PER_DAY, type DeepReadonly, type GameState } from "../core/state.ts";
 import { animations, describeAdvice, describeAnimation, describeCharge, describeGoal, describeGoalProgress, formatEuros, formatMoneyShort, jobs, refusals } from "../text/fr.ts";
 
+import { prepareOysterPicture, showOyster } from "./oyster.ts";
 import { picture, showPicture } from "./pictures.ts";
 import { statPicture } from "./teamIcons.ts";
 
@@ -32,7 +35,7 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, id = "", text = "")
   return element;
 }
 
-export const TABS = ["show", "staff", "goals", "buffs", "achievements", "history", "season", "save"] as const;
+export const TABS = ["show", "staff", "goals", "buffs", "achievements", "history", "pearls", "season", "save"] as const;
 export type Tab = (typeof TABS)[number];
 let open: Tab = "show";
 
@@ -94,6 +97,10 @@ export function prepareMenu(act: (command: Command) => Result, playGesture: () =
     showList(false);
     openMenu("staff");
   });
+  el("pearls-open").addEventListener("click", () => {
+    showList(false);
+    openMenu("pearls");
+  });
   el("manage-open").addEventListener("click", () => showList(el("manage").hidden !== false));
   document.addEventListener("pointerdown", ({ target }) => {
     if (!el("manage-corner").contains(target as Node)) showList(false);
@@ -147,6 +154,14 @@ export function prepareMenu(act: (command: Command) => Result, playGesture: () =
   for (const stat of STATS) document.querySelector(`#training [data-stat="${stat}"]`)!.prepend(statPicture(stat));
   for (const kind of TRAINING_KINDS) document.querySelector(`#training [data-kind="${kind}"]`)!.prepend(picture(`training-${kind}`));
 
+  // Ce que la perle a donné est annoncé par le jeu, avant que la commande réponde.
+  preparePearls(el("pearls"), (command) => {
+    const result = act(command);
+    if (!result.ok) setText("menu-message", refusals[result.reason]);
+    return result;
+  });
+  prepareOysterPicture(document.querySelector("#pearls .oyster")!);
+
   prepareSeason(el("season"), (command) => {
     const result = act(command);
     setText("menu-message", result.ok ? "" : refusals[result.reason]);
@@ -167,10 +182,13 @@ export function prepareMenu(act: (command: Command) => Result, playGesture: () =
   prepareHistory();
 }
 
-/** Un chef de retour attend son geste d'adresse : le chemin jusqu'à lui est en jaune. */
+/** Un chef de retour attend son geste d'adresse, ou une perle est mûre : le chemin jusque-là est en jaune. */
 export function renderAlert(state: ReadState): void {
   const waiting = state.training.returned !== null && state.variables.training;
-  for (const id of ["staff-open", "manage-open", "manage-staff", "tab-staff"]) el(id).classList.toggle("main", waiting);
+  const ripe = pearlStageOf(state) === "ripe" && state.variables.pearls;
+  for (const id of ["staff-open", "manage-staff", "tab-staff"]) el(id).classList.toggle("main", waiting);
+  for (const id of ["pearls-open", "manage-pearls", "tab-pearls"]) el(id).classList.toggle("main", ripe);
+  el("manage-open").classList.toggle("main", waiting || ripe);
 }
 
 /** Appelé à chaque image quand le menu est ouvert. `game` change à chaque nouvelle partie. */
@@ -180,7 +198,10 @@ export function renderMenu(state: ReadState, game: number): void {
   else if (open === "goals") renderGoals(state);
   else if (open === "buffs") renderBuffs(state, el("buffs-count"));
   else if (open === "achievements") renderAchievements(state, el("achievements-summary"));
-  else if (open === "season") renderSeason(state);
+  else if (open === "pearls") {
+    renderPearls(state);
+    showOyster(state);
+  } else if (open === "season") renderSeason(state);
   else if (open === "history") renderHistory(state.history, game);
 }
 

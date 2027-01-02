@@ -12,6 +12,9 @@
     "relief": {},
     "effect": {
       "needsLifeguard": false
+    },
+    "star": {
+      "crowdPercent": 10
     }
   },
   "smallPool": {
@@ -28,6 +31,9 @@
     "relief": {},
     "effect": {
       "wearPercent": 0
+    },
+    "star": {
+      "dirtPercent": -15
     }
   },
   "jacuzzi": {
@@ -45,6 +51,9 @@
     },
     "effect": {
       "rainproof": true
+    },
+    "star": {
+      "rainPercent": 20
     }
   },
   "largePool": {
@@ -60,6 +69,9 @@
     "relief": {},
     "effect": {
       "dirtPercent": 50
+    },
+    "star": {
+      "dirtPercent": -8
     }
   },
   "playStructure": {
@@ -75,6 +87,10 @@
     "relief": {},
     "effect": {
       "stayPercent": 125
+    },
+    "star": {
+      "stayPercent": 2,
+      "arrivalJoy": 1
     }
   },
   "sportsPool": {
@@ -90,6 +106,10 @@
     "relief": {},
     "effect": {
       "hunger": 20
+    },
+    "star": {
+      "hunger": 2,
+      "crowdPercent": 5
     }
   },
   "straightSlide": {
@@ -105,6 +125,9 @@
     "relief": {},
     "effect": {
       "wearPercent": 50
+    },
+    "star": {
+      "wearPercent": -8
     }
   },
   "racingSlide": {
@@ -120,6 +143,9 @@
     "relief": {},
     "effect": {
       "racePercent": 5
+    },
+    "star": {
+      "racePercent": 1
     }
   },
   "lazyRiver": {
@@ -138,6 +164,10 @@
     "effect": {
       "crowdedChoicePercent": 300,
       "heatRestPercent": 200
+    },
+    "star": {
+      "crowdedChoicePercent": 40,
+      "heatRestPercent": 20
     }
   },
   "tubeSlide": {
@@ -153,6 +183,9 @@
     "relief": {},
     "effect": {
       "queuePenaltyPercent": 50
+    },
+    "star": {
+      "queuePenaltyPercent": -8
     }
   },
   "freeFall": {
@@ -168,6 +201,9 @@
     "relief": {},
     "effect": {
       "prestigePercent": 200
+    },
+    "star": {
+      "prestigePercent": 20
     }
   },
   "wavePool": {
@@ -183,6 +219,9 @@
     "relief": {},
     "effect": {
       "animationPercent": 150
+    },
+    "star": {
+      "animationPercent": 15
     }
   },
   "waterCoaster": {
@@ -198,6 +237,9 @@
     "relief": {},
     "effect": {
       "wearPercent": 200
+    },
+    "star": {
+      "wearPercent": -20
     }
   }
 }

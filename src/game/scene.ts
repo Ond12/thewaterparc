@@ -13,6 +13,7 @@ import type { Viewpoint } from "./camera.ts";
 import { Crowd, demandOf, type Person } from "./crowd.ts";
 import { groundOf, lotAt, LOTS, PATH_TILES, PLACES } from "./layout.ts";
 import { personFrame } from "./looks.ts";
+import { drawOyster, lookOf, OYSTER_HEIGHT, OYSTER_SPOT, OYSTER_WIDTH, oysterKey } from "./oyster.ts";
 import { Rain } from "./rain.ts";
 import { Sprites, type IconId, type Piece, type Pictures } from "./sprites.ts";
 
@@ -95,6 +96,8 @@ export class ParkScene extends Phaser.Scene {
   #tip: { x: number; y: number; age: number; /** Hauteur au-dessus du sol, en pixels de dessin. */ lift: number } | null = null;
   /** Pied de chaque arbre, en pixels de dessin. */
   readonly #trees: (readonly [number, number])[] = [];
+  #oyster!: { now: Phaser.GameObjects.Image; before: Phaser.GameObjects.Image; key: string; x: number; y: number };
+  #oysterGlow!: Phaser.GameObjects.Graphics;
   #tipImage!: Phaser.GameObjects.Image;
   #tipText!: Phaser.GameObjects.Text;
   #tipGlow!: Phaser.GameObjects.Graphics;
@@ -120,9 +123,11 @@ export class ParkScene extends Phaser.Scene {
     this.#sprites.icons();
     this.add.image(x, y, "ground").setOrigin(0).setDepth(GROUND);
     for (const { id, x: px, y: py } of sceneryPlan()) {
+      if (px >= OYSTER_SPOT.x && px < OYSTER_SPOT.x + OYSTER_SPOT.w && py >= OYSTER_SPOT.y && py < OYSTER_SPOT.y + OYSTER_SPOT.d) continue;
       this.#put(this.#sprites.prop(id), px, py);
       if (/palm|tree|pine|birch|oak/i.test(id)) this.#trees.push(project(px + 0.5, py + 0.5));
     }
+    this.#prepareOyster();
     this.#marker = this.add.graphics().setDepth(GROUND + 9_000);
     this.#alerts = this.add.graphics().setDepth(GROUND + 9_001);
     for (const model of PLACES) {
@@ -173,6 +178,7 @@ export class ParkScene extends Phaser.Scene {
     this.#drawPeople(Math.min(delta, 100) / 1000);
     this.#drawIcons(state, time);
     this.#drawTip(state, time, Math.min(delta, 100) / 1000);
+    this.#drawOyster(state, time, Math.min(delta, 100) / 1000);
     this.#animateWater(time);
     this.#showWeather(currentWeatherOf(state), Math.min(delta, 100) / 1000);
     this.#animateSky(state, paused ? 0 : seconds);
@@ -340,6 +346,41 @@ export class ParkScene extends Phaser.Scene {
     if (!this.#tip || this.#pickedUp !== null) return false;
     const size = Math.max(1, (0.65 * this.#view.ratio) / this.#view.zoom);
     return Math.abs(wx - this.#tip.x) <= 40 * size && wy <= this.#tip.y + 22 * size && wy >= this.#tip.y - (50 + this.#tip.lift) * size;
+  }
+
+  #prepareOyster(): void {
+    const { x, y, w, d } = OYSTER_SPOT;
+    const [cx, cy] = project(x + w / 2, y + d / 2);
+    this.#oysterGlow = this.add.graphics().setDepth(x + y + 0.4);
+    const image = () => this.add.image(cx, cy + OYSTER_HEIGHT * 0.36, "icons").setOrigin(0.5, 1).setDepth(x + y + 1);
+    this.#oyster = { now: image(), before: image().setAlpha(0), key: "", x: cx, y: cy };
+  }
+
+  /** L'huître près de l'entrée. Elle s'ouvre en fondu, et un halo calme l'entoure quand la perle est mûre. */
+  #drawOyster(state: DeepReadonly<GameState>, time: number, seconds: number): void {
+    const oyster = this.#oyster;
+    const look = lookOf(state);
+    const key = oysterKey(look);
+    if (!this.textures.exists(key)) this.textures.addCanvas(key, drawOyster(look));
+    if (oyster.key !== key) {
+      if (oyster.key) oyster.before.setTexture(oyster.key).setAlpha(1);
+      oyster.now.setTexture(key).setAlpha(oyster.key ? 0 : 1);
+      oyster.key = key;
+    }
+    // L'ancienne image reste pleine dessous, puis s'efface : jamais de trou pendant le fondu.
+    if (oyster.now.alpha < 1) oyster.now.setAlpha(Math.min(1, oyster.now.alpha + 2 * seconds));
+    else if (oyster.before.alpha > 0) oyster.before.setAlpha(Math.max(0, oyster.before.alpha - 3 * seconds));
+    this.#oysterGlow.clear();
+    if (look.stage !== "ripe") return;
+    const wave = (Math.sin(time / 900) + 1) / 2;
+    for (const [i, alpha] of [0.16, 0.2, 0.26].entries()) this.#oysterGlow.fillStyle(0xffe58a, alpha).fillEllipse(oyster.x, oyster.y + 6, 128 - 20 * i + 10 * wave, 64 - 10 * i + 5 * wave);
+  }
+
+  /** De loin, la zone reste assez large pour un doigt. */
+  touchesOyster(wx: number, wy: number): boolean {
+    if (!this.#read().variables.pearls) return false;
+    const size = Math.max(1, (0.65 * this.#view.ratio) / this.#view.zoom);
+    return Math.abs(wx - this.#oyster.x) <= (OYSTER_WIDTH / 2) * size && Math.abs(wy - (this.#oyster.y - OYSTER_HEIGHT * 0.14)) <= (OYSTER_HEIGHT / 2) * size;
   }
 
   pickUpTip(): void {

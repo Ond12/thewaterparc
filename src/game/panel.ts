@@ -6,11 +6,12 @@ import type { AdminCommand, Command, Result } from "../core/commands.ts";
 import { SaveError } from "../core/save.ts";
 import { GameSession } from "../core/session.ts";
 import { seasonBestOf, seasonTargetOf, THEMES } from "../core/season.ts";
+import { MAX_STARS, PEARL_KINDS } from "../core/pearls.ts";
 import { JOBS, MAX_PER_JOB } from "../core/staff.ts";
 import { VARIABLES, type DeepReadonly, type GameState } from "../core/state.ts";
 import { MAX_STAT_LEVEL, MAX_STAT_POINTS, STATS, statLevelOf } from "../core/training.ts";
 import { currentWeatherOf, WEATHERS } from "../core/weather.ts";
-import { animations, describeEvent, describeTraining, formatEuros, jobs, models, parseMoney, refusals, saveProblems, statNames, themeNames, variables, viewSeason, viewStat, weathers } from "../text/fr.ts";
+import { animations, describeEvent, describeTraining, formatEuros, jobs, models, parseMoney, pearlNames, refusals, saveProblems, statNames, themeNames, variables, viewOyster, viewSeason, viewStat, weathers } from "../text/fr.ts";
 
 /** Panneau admin du jeu, réservé à la version construite avec `npm run build:jeu:triche`. */
 export type Game = {
@@ -341,6 +342,48 @@ export function preparePanel(game: Game): void {
     ];
   }
 
+  function pearls(): HTMLElement[] {
+    const oyster = make("p", "line");
+    refreshers.push((state) => {
+      const view = viewOyster(state);
+      setText(oyster, `${view.name}. ${view.state}.`);
+    });
+    const starsOf = (state: ReadState, model: ModelId) => state.pearls.stars[model] ?? 0;
+    const purse = make("ul");
+    purse.append(
+      stepper(
+        "Perles en réserve",
+        (state) => String(state.pearls.held),
+        (step) => admin({ type: "setPearls", count: game.session().state.pearls.held + step }),
+        (state, step) => step === 1 || state.pearls.held > 0,
+      ),
+    );
+    const list = make("ul");
+    for (const model of ATTRACTIONS) {
+      list.append(
+        stepper(
+          models[model],
+          (state) => `${starsOf(state, model)} sur ${MAX_STARS}`,
+          (step) => admin({ type: "setStars", model, stars: starsOf(game.session().state, model) + step }),
+          (state, step) => (step === 1 ? starsOf(state, model) < MAX_STARS : starsOf(state, model) > 0),
+        ),
+      );
+    }
+    const every = (stars: number) => () => all(ATTRACTIONS, (model) => admin({ type: "setStars", model, stars }));
+    return [
+      make("h3", "", "Huître"),
+      oyster,
+      group(...PEARL_KINDS.map((kind) => button(`${pearlNames[kind]} mûre`, `${pearlNames[kind]} mûre dans l'huître.`, () => admin({ type: "setOyster", kind, ripe: true })))),
+      group(button("Perle cueillable trop tôt", "3 h avant d'être mûre : la cueillir est risqué.", () => admin({ type: "setOyster", kind: game.session().state.pearls.kind, ripe: false }))),
+      make("h3", "", "Perles"),
+      purse,
+      group(button("+20 perles", "20 perles ajoutées.", () => admin({ type: "setPearls", count: game.session().state.pearls.held + 20 }))),
+      make("h3", "", "Étoiles"),
+      group(button("Toutes au maximum", "Toutes les attractions ont 5 étoiles.", every(MAX_STARS)), button("Aucune étoile", "Plus aucune étoile.", every(0))),
+      list,
+    ];
+  }
+
   function rules(): HTMLElement[] {
     const switches = VARIABLES.map((variable) => {
       const { name, whenOff } = variables[variable];
@@ -413,7 +456,7 @@ export function preparePanel(game: Game): void {
   tabs.setAttribute("role", "tablist");
   tabs.setAttribute("aria-label", "Panneau admin");
   const pages = make("div", "pages");
-  const shown = Object.entries({ "Argent, temps": moneyAndTime, Bâtiments: buildings, Formations: team, Événements: events, Saisons: seasons, Règles: rules, Console: commands }).map(([name, fill], i) => {
+  const shown = Object.entries({ "Argent, temps": moneyAndTime, Bâtiments: buildings, Formations: team, Événements: events, Perles: pearls, Saisons: seasons, Règles: rules, Console: commands }).map(([name, fill], i) => {
     const tab = make("button", "", name);
     const page = make("div", "page");
     Object.assign(tab, { id: `admin-tab-${i}` }).setAttribute("role", "tab");

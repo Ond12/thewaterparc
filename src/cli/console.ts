@@ -24,6 +24,7 @@ import { nextPurchaseOf } from "../core/next.ts";
 import type { Result } from "../core/commands.ts";
 import { isSeed } from "../core/lib/random.ts";
 import { SaveError } from "../core/save.ts";
+import type { PearlKind } from "../core/pearls.ts";
 import { themedVisitorsOf, type ThemeId } from "../core/season.ts";
 import { GameSession } from "../core/session.ts";
 import { currentWeatherOf, WEATHERS, type WeatherId } from "../core/weather.ts";
@@ -65,6 +66,8 @@ import {
   findStat,
   findTheme,
   listSeason,
+  listPearls,
+  findPearl,
   listTraining,
   models,
   needs,
@@ -110,6 +113,10 @@ const HELP = `Commandes :
   buffs [jours]     voir les buffs, ou ajouter des jours à leurs séries (test)
   saison [thème]    voir la saison, ou fermer le parc et en ouvrir un autre : saison détente
   record <euros>    fixer le meilleur prix d'entrée de la saison (test)
+  perles [n]        voir l'huître et les étoiles, ou fixer le nombre de perles (test)
+  cueillir          cueillir la perle, au risque de la perdre si elle n'est pas mûre
+  etoile <n°>       payer en perles une étoile de plus sur une attraction
+  huitre <perle>    faire mûrir une perle simple, double ou dorée (test)
   formations        voir les chefs d'équipe et leurs stats
   former <stat> <${TRAINING_KINDS.map((kind) => trainingOf(kind).hours).join("|")}> envoyer un chef en formation, par exemple : former soin 5
   geste <0-${GESTURE_TRIES}>       jouer le geste d'adresse au retour, avec ce nombre d'essais réussis
@@ -247,6 +254,16 @@ export class TestConsole {
         const result = this.#session.admin({ type: "setSeasonBest", cents: parseMoney(arg) ?? NaN });
         return result.ok ? listSeason(this.#session.state) : refusals[result.reason];
       }
+      case "perles":
+        return this.#pearls(arg === "" ? { ok: true } : this.#session.admin({ type: "setPearls", count: Number(arg) }));
+      case "cueillir":
+        return this.#pearls(this.#session.dispatch({ type: "pickPearl" }));
+      case "etoile":
+      case "étoile":
+        return this.#pearls(this.#session.dispatch({ type: "addStar", building: Number(arg) }));
+      case "huitre":
+      case "huître":
+        return this.#pearls(this.#session.admin({ type: "setOyster", kind: findPearl(arg) as PearlKind, ripe: true }));
       case "formations":
         return listTraining(this.#session.state);
       case "former": {
@@ -308,6 +325,10 @@ export class TestConsole {
 
   #report(result: Result): string {
     return result.ok ? this.#status() : refusals[result.reason];
+  }
+
+  #pearls(result: Result): string {
+    return result.ok ? listPearls(this.#session.state) : refusals[result.reason];
   }
 
   #train(result: Result): string {

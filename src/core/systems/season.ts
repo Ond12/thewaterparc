@@ -14,12 +14,12 @@ export function updateSeason(state: GameState, emit: Emit): void {
 }
 
 /**
- * Ferme le parc et en ouvre un autre. Restent : succès, records, objectifs, formations, météo, vitesse et réglages.
+ * Ferme le parc et en ouvre un autre. Restent : succès, records, objectifs, formations, perles, étoiles, météo, vitesse et réglages.
  * Tout le reste repart comme au premier jour.
  */
 export function startSeason(state: GameState, theme: ThemeId, emit: Emit): void {
   const { season } = state;
-  const { seed, rng, clock, goals, achievements, records, weather, training, variables, history } = state;
+  const { seed, rng, clock, goals, achievements, records, weather, training, pearls, variables, history } = state;
   const next: GameState["season"] = {
     number: season.number + 1,
     theme,
@@ -39,6 +39,7 @@ export function startSeason(state: GameState, theme: ThemeId, emit: Emit): void 
     records: { ...records, ratingStreak: 0, cleanStreak: 0, soundStreak: 0, aloneStreak: 0 },
     weather,
     training,
+    pearls,
     variables,
     season: next,
   } satisfies Partial<GameState>);

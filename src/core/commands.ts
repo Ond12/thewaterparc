@@ -2,6 +2,7 @@ import { CHARGE_TICKS, isAnimationId, type AnimationId } from "./animations.ts";
 import { isAttraction, isModelId, maxLevelOf, MIN_LEVEL, type ModelId } from "./catalog.ts";
 import type { Emit } from "./events.ts";
 import { isJob, type Job } from "./staff.ts";
+import { isPearlKind, MAX_STARS, pearlStageOf, starBlockOf, type PearlKind, type StarBlock } from "./pearls.ts";
 import { canStartSeason, firstSeason, isThemeId, type ThemeId } from "./season.ts";
 import { closureOf } from "./places.ts";
 import { VARIABLES, SPEEDS, type GameState, type Speed, type Variable } from "./state.ts";
@@ -13,6 +14,7 @@ import { setCash } from "./systems/finance.ts";
 import { greet } from "./systems/greeting.ts";
 import { updateGoals } from "./systems/goals.ts";
 import { breakDown, canBreakDown, clearMaintenance, giveHelp, helpNeededBy, restoreEverything, soil } from "./systems/maintenance.ts";
+import { addStar, pickPearl, setOyster } from "./systems/pearls.ts";
 import { startSeason, updateSeason } from "./systems/season.ts";
 import { fire, hire } from "./systems/staff.ts";
 import { fillGreeting, offerGesture, setAchievements, setGoals, setLevel, setStat } from "./systems/testing.ts";
@@ -41,6 +43,10 @@ export type Command =
   | { type: "startTraining"; stat: StatId; kind: TrainingKind }
   /** Essais réussis du geste d'adresse, 0 pour s'en passer. */
   | { type: "finishGesture"; hits: number }
+  /** Cueille la perle. Avant qu'elle soit mûre, elle peut être perdue. */
+  | { type: "pickPearl" }
+  /** Paie en perles une étoile de plus sur une attraction. */
+  | { type: "addStar"; building: number }
   /** Ferme le parc et en ouvre un autre, avec un bonus sur les recettes. */
   | { type: "startSeason"; theme: ThemeId };
 
@@ -66,6 +72,10 @@ export type AdminCommand =
   | { type: "resetBuffs" }
   /** Remplit la file de l'entrée. Avec `family`, le prochain accueil est une famille. */
   | { type: "fillGreeting"; family: boolean }
+  /** L'huître porte cette perle, mûre ou seulement cueillable. */
+  | { type: "setOyster"; kind: PearlKind; ripe: boolean }
+  | { type: "setPearls"; count: number }
+  | { type: "setStars"; model: ModelId; stars: number }
   | { type: "setAchievements"; all: boolean }
   | { type: "setGoals"; all: boolean }
   /** Meilleur prix d'entrée de la saison, comme s'il avait été atteint. */
@@ -108,6 +118,9 @@ export type RefusalReason =
   | "invalidHits"
   | "unknownTheme"
   | "seasonNotReady"
+  | "pearlNotReady"
+  | "unknownPearl"
+  | StarBlock
   | TrainingBlock;
 export type Result = { ok: true } | { ok: false; reason: RefusalReason };
 
@@ -181,6 +194,19 @@ function execute(state: GameState, command: Command, emit: Emit): Result {
       if (!state.training.returned) return result(false, "noGesture");
       finishGesture(state, command.hits, emit);
       return OK;
+    case "pickPearl":
+      if (!state.variables.pearls) return result(false, "variableOff");
+      if (pearlStageOf(state) === "growing") return result(false, "pearlNotReady");
+      pickPearl(state, emit);
+      return OK;
+    case "addStar": {
+      const building = state.buildings.find(({ id }) => id === command.building);
+      if (!building) return result(false, "unknownBuilding");
+      const block = starBlockOf(state, building.model);
+      if (block) return result(false, block);
+      addStar(state, building.model, emit);
+      return OK;
+    }
     case "startSeason":
       if (!isThemeId(command.theme)) return result(false, "unknownTheme");
       if (!state.variables.seasons) return result(false, "variableOff");
@@ -259,6 +285,21 @@ export function applyAdminCommand(state: GameState, command: AdminCommand, tick:
       return OK;
     case "fillGreeting":
       fillGreeting(state, command.family);
+      return OK;
+    case "setOyster":
+      if (!isPearlKind(command.kind)) return result(false, "unknownPearl");
+      if (!state.variables.pearls) return result(false, "variableOff");
+      setOyster(state, command.kind, command.ripe, emit);
+      return OK;
+    case "setPearls":
+      if (!Number.isSafeInteger(command.count) || command.count < 0) return result(false, "invalidAmount");
+      state.pearls.held = command.count;
+      return OK;
+    case "setStars":
+      if (!isModelId(command.model)) return result(false, "unknownModel");
+      if (!isAttraction(command.model)) return result(false, "noStars");
+      if (!Number.isInteger(command.stars) || command.stars < 0 || command.stars > MAX_STARS) return result(false, "invalidLevel");
+      state.pearls.stars[command.model] = command.stars;
       return OK;
     case "setAchievements":
       setAchievements(state, command.all);

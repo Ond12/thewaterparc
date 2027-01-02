@@ -6,6 +6,7 @@ import { isGoalId } from "./goals.ts";
 import { FAMILY_EVERY, MAX_WAITING, NEXT_WAITING_TICKS } from "./greeting.ts";
 import { recordOf } from "./history.ts";
 import { isSeed } from "./lib/random.ts";
+import { isPearlKind, newPearls, MAX_STARS, RIPE_MS } from "./pearls.ts";
 import { firstSeason, isThemeId } from "./season.ts";
 import { JOBS, MAX_PER_JOB, noStaff } from "./staff.ts";
 import { resultOf } from "./stats.ts";
@@ -121,6 +122,11 @@ function migrate(data: Record<string, unknown>): Record<string, unknown> {
   if (current.version === 29) {
     const { goals } = current;
     current = { ...current, version: 30, goals: Array.isArray(goals) ? goals.filter((id) => id !== "speed") : goals };
+  }
+  // La version 31 ajoute l'huître, ses perles et les étoiles.
+  if (current.version === 30) {
+    const { seed, variables } = current;
+    current = { ...current, version: 31, pearls: isSeed(seed) ? newPearls(seed) : null, variables: isRecord(variables) ? { ...variables, pearls: true } : variables };
   }
   return current;
 }
@@ -328,6 +334,7 @@ function isGameState(data: Record<string, unknown>): data is GameState {
     areTips(data.tips) &&
     isWeather(data.weather) &&
     isTraining(data.training) &&
+    arePearls(data.pearls) &&
     isGreeting(data.greeting) &&
     isSeason(data.season) &&
     hasAll(data.help, ["waitTicks"], isCount) &&
@@ -386,6 +393,16 @@ const isTraining = (value: unknown) =>
   (value.returned === null || isCourse(value.returned)) &&
   (value.running === null ||
     (isCourse(value.running) && isPositive(value.running.leftMs) && value.running.leftMs !== 0 && (value.running.leftMs as number) <= trainingOf(value.running.kind as TrainingKind).durationMs));
+
+const arePearls = (value: unknown) =>
+  isRecord(value) &&
+  isSeed(value.rng) &&
+  isPearlKind(value.kind) &&
+  isPositive(value.leftMs) &&
+  (value.leftMs as number) <= RIPE_MS &&
+  isCount(value.held) &&
+  isRecord(value.stars) &&
+  Object.entries(value.stars).every(([model, stars]) => isModelId(model) && isAttraction(model) && isCount(stars) && (stars as number) <= MAX_STARS);
 
 const isPeriod = (kind: unknown, days: unknown) => isWeatherId(kind) && isCount(days) && days !== 0;
 

@@ -6,7 +6,7 @@ import type { WeatherId } from "../core/weather.ts";
 export type IconId =
   | "coin" | "ticket" | "people" | "star" | WeatherId
   | "pools" | "slides" | "family" | "services"
-  | "manage" | "show" | "staff" | "goals" | "buffs" | "achievements" | "history" | "season" | "save" | `launch-${AnimationId}`
+  | "manage" | "show" | "staff" | "goals" | "buffs" | "achievements" | "history" | "pearls" | "season" | "save" | `launch-${AnimationId}`
   | `job-${Job}` | `training-${TrainingKind}`;
 
 /** Couleur de chaque lettre des dessins. Le point est vide. */
@@ -100,6 +100,11 @@ export const PIXEL_ICONS: Record<IconId, readonly string[]> = {
   history: [
     "..........vvvV", "..........vvvV", "..........vvvV", "..........vvvV", ".....Yyyo.vvvV", ".....Yyyo.vvvV", ".....Yyyo.vvvV",
     ".....Yyyo.vvvV", "cbbB.Yyyo.vvvV", "cbbB.Yyyo.vvvV", "cbbB.Yyyo.vvvV", "cbbB.Yyyo.vvvV", "cbbB.Yyyo.vvvV", "cbbB.Yyyo.vvvV",
+  ],
+  // Une huître ouverte et sa perle
+  pearls: [
+    "....pqpqpq....", "..ppqpqqpqpP..", ".pqpqpqqpqpqP.", ".pqqLLLLLLqqP.", "pqLLLwwwwLLLqP", "pqLLwwwwwwLLqP", "PqLLwwwwwgLLqP",
+    ".PLLwwwwwgLLP.", "GGLLLwwggLLLGG", "GgGGLLLLLLGGgG", "GggggGGGGggggG", ".GgGgggggggGG.", "..GGgGggGgGG..", "....GGGGGG....",
   ],
   // Un soleil qui se lève derrière une flèche de retour
   season: [

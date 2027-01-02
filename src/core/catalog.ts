@@ -33,6 +33,8 @@ export type Effects = {
   dirtPercent: number;
   /** Durée de la visite de ceux qui arrivent quand elle est ouverte. */
   stayPercent: number;
+  /** Satisfaction ajoutée à chaque arrivée quand elle est ouverte. */
+  arrivalJoy: number;
   /** Faim ajoutée à chaque utilisation. */
   hunger: number;
   /** Temps d'utilisation gagné par personne qui attend. */
@@ -47,6 +49,10 @@ export type Effects = {
   animationPercent: number;
   /** Garde tous ses visiteurs sous la pluie. */
   rainproof: boolean;
+  /** Visiteurs attirés sous la pluie, comparés à un jour de soleil, si elle les garde. */
+  rainPercent: number;
+  /** Visiteurs attirés et places. */
+  crowdPercent: number;
   /** Repos donné pendant la canicule. */
   heatRestPercent: number;
 };
@@ -56,6 +62,7 @@ export const NO_EFFECT: Effects = {
   wearPercent: 100,
   dirtPercent: 100,
   stayPercent: 100,
+  arrivalJoy: 0,
   hunger: 0,
   racePercent: 0,
   crowdedChoicePercent: 100,
@@ -63,8 +70,13 @@ export const NO_EFFECT: Effects = {
   prestigePercent: 100,
   animationPercent: 100,
   rainproof: false,
+  rainPercent: 100,
+  crowdPercent: 100,
   heatRestPercent: 100,
 };
+
+/** Les effets qui se mesurent : une étoile les change d'autant. */
+export type StarGain = Partial<Record<Exclude<keyof Effects, "needsLifeguard" | "rainproof">, number>>;
 
 type Attraction = {
   priceCents: number;
@@ -78,6 +90,8 @@ type Attraction = {
   /** Besoins soulagés en plus de l'amusement. */
   relief: Partial<Record<Need, number>>;
   effect: Partial<Effects>;
+  /** Ce que chaque étoile ajoute à son effet unique. */
+  star: StarGain;
 };
 type AttractionId = keyof typeof attractions;
 type ServiceId = keyof typeof services;
@@ -143,6 +157,9 @@ export const pointsOf = (model: ModelId): Record<Trait, number> | null => detail
 
 /** Effet unique d'un élément, tel qu'il est dans le catalogue. */
 export const effectOf = (model: ModelId): Partial<Effects> => details[model]?.effect ?? {};
+
+/** Ce que chaque étoile ajoute à l'effet unique. Vide pour un service. */
+export const starGainOf = (model: ModelId): StarGain => details[model]?.star ?? {};
 
 function rates(level: number) {
   const found = balance.levels[Math.min(level, TOP_LEVEL)];

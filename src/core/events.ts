@@ -3,6 +3,7 @@ import type { AnimationId } from "./animations.ts";
 import type { BuffId } from "./buffs.ts";
 import type { ModelId } from "./catalog.ts";
 import type { GoalId } from "./goals.ts";
+import type { PearlKind } from "./pearls.ts";
 import type { Closure } from "./places.ts";
 import type { ThemeId } from "./season.ts";
 import type { Job } from "./staff.ts";
@@ -59,6 +60,10 @@ export type GameEvent =
   | { type: "trainingEnded"; stat: StatId; kind: TrainingKind; points: number }
   | { type: "gestureDone"; stat: StatId; hits: number; points: number }
   | { type: "statRaised"; stat: StatId; level: number }
+  | { type: "pearlRipe"; kind: PearlKind }
+  | { type: "pearlPicked"; kind: PearlKind; count: number }
+  | { type: "pearlLost" }
+  | { type: "starAdded"; model: ModelId; stars: number; cost: number }
   | { type: "seasonReady"; bestCents: number }
   | { type: "seasonStarted"; number: number; theme: ThemeId; bonusPercent: number }
   | { type: "cameBack"; report: AwayReport };

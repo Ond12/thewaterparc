@@ -1,4 +1,3 @@
-import { capacityOf } from "../core/catalog.ts";
 import { TICKS_PER_DAY, type DeepReadonly, type GameState } from "../core/state.ts";
 import { occupancyOf } from "../core/stats.ts";
 
@@ -50,8 +49,7 @@ export class Calm {
     this.#now = 0;
   }
 
-  crowdOf({ id, model, level }: DeepReadonly<GameState["buildings"][number]>): { using: number; queue: number; size: QueueSize } {
-    const capacity = capacityOf(model, level);
+  crowdOf({ id }: DeepReadonly<GameState["buildings"][number]>, capacity: number): { using: number; queue: number; size: QueueSize } {
     const place = this.#places.get(id);
     // Une seule personne, c'est quelqu'un qui passe la porte.
     const longest = place?.queue.shown ?? 0;

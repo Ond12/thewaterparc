@@ -88,7 +88,7 @@ function liveCalculation(state: DeepReadonly<GameState>): HTMLElement {
       ["Effet de la vigilance", "formation des maîtres-nageurs, attractions surveillées", `× ${number(trainingFactor)}`],
       ["Visiteurs attendus", `${number(base)} × ${number(reputationFactor)} × ${number(animationFactor)} × ${number(weatherFactor)} × ${number(buffFactor)} × ${number(trainingFactor)}`, number(expected)],
       ["Prix d'entrée", `${formatMoney(balance.entryPriceCents)} × prestige ${formatFactor(prestige)}`, formatMoney(entryPriceCents)],
-      ["Bonus de recettes", `succès : ${number(achievementSettings.bonusPercent)} % × ${tiersReachedOf(state)} paliers, plus les buffs et les saisons passées`, `× ${factor}`],
+      ["Bonus de recettes", `succès : ${number(achievementSettings.bonusPercent)} % × ${tiersReachedOf(state)} paliers, plus les buffs, les perles gardées et les saisons passées`, `× ${factor}`],
       ["Entrées prévues", `${number(expected)} × ${formatMoney(entryPriceCents)} × ${factor}`, formatMoney(income)],
       ["Salaires du jour", "les installations ne coûtent rien par jour", `− ${formatMoney(fullCosts)}`],
       ["Salaires payés", `au plus ${balance.maxCostPercent} % des recettes`, `− ${formatMoney(costs)}`],

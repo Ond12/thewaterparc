@@ -1,15 +1,32 @@
-import { ATTRACTIONS, effectOf, NO_EFFECT, SERVICES, type Effects, type ModelId } from "./catalog.ts";
+import settings from "../catalog/pearls.json" with { type: "json" };
+import { ATTRACTIONS, capacityOf, effectOf, NO_EFFECT, SERVICES, starGainOf, type Effects, type ModelId } from "./catalog.ts";
+import { starsOf } from "./pearls.ts";
 import { closureOf } from "./places.ts";
 import type { DeepReadonly, GameState } from "./state.ts";
 
 type ReadState = DeepReadonly<GameState>;
 
-const effects = Object.fromEntries([...ATTRACTIONS, ...SERVICES].map((model) => [model, { ...NO_EFFECT, ...effectOf(model) }])) as Record<ModelId, Effects>;
+/** L'effet unique d'une attraction avec ses étoiles. Chacune le renforce, et attire aussi un peu plus de monde, avec les places pour le recevoir. */
+export function starredEffectOf(model: ModelId, stars: number): Effects {
+  const effects: Effects = { ...NO_EFFECT, ...effectOf(model) };
+  effects.crowdPercent += settings.starVisitorsPercent * stars;
+  for (const [key, gain] of Object.entries(starGainOf(model)) as [keyof ReturnType<typeof starGainOf>, number][]) effects[key] += gain * stars;
+  return effects;
+}
 
-/** Effet unique d'un élément dans cette partie : aucun quand la variable est coupée. */
-export const effectsOf = ({ variables }: ReadState, model: ModelId): Effects =>
-  variables.effects ? effects[model] : NO_EFFECT;
+/** Calculés une fois : le moteur les lit à chaque tour. */
+const table = Object.fromEntries(
+  [...ATTRACTIONS, ...SERVICES].map((model) => [model, Array.from({ length: settings.maxStars + 1 }, (_, stars) => starredEffectOf(model, stars))]),
+) as Record<ModelId, Effects[]>;
+
+/** Effet unique d'un élément dans cette partie, étoiles comprises : aucun quand la variable est coupée. */
+export const effectsOf = (state: ReadState, model: ModelId): Effects =>
+  state.variables.effects ? table[model][starsOf(state, model)]! : NO_EFFECT;
+
+/** Places d'un élément dans cette partie, étoiles comprises. */
+export const seatsOf = (state: ReadState, { model, level }: { model: ModelId; level: number }): number =>
+  Math.round((capacityOf(model, level) * effectsOf(state, model).crowdPercent) / 100);
 
 /** Effet le plus fort parmi les éléments ouverts, pour ce qui touche tout le parc. */
-export const parkEffectOf = (state: ReadState, effect: "stayPercent" | "animationPercent"): number =>
+export const parkEffectOf = (state: ReadState, effect: "stayPercent" | "arrivalJoy" | "animationPercent"): number =>
   Math.max(NO_EFFECT[effect], ...state.buildings.filter((building) => !closureOf(building)).map(({ model }) => effectsOf(state, model)[effect]));

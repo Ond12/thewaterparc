@@ -5,11 +5,13 @@ import { achievementBonusOf, achievementOf, ACHIEVEMENTS, measureOf, TIER_COUNT,
 import { animationOf, type AnimationId } from "../core/animations.ts";
 import { activeBuffsOf, buffOf, BUFFS, buffStrengthOf, isModelPark, MODEL_PARK, type BuffEffect, type BuffId } from "../core/buffs.ts";
 import type { RefusalReason } from "../core/commands.ts";
-import { effectOf, NEEDS, pointsOf, reliefOf, type ModelId, type Need, type Trait } from "../core/catalog.ts";
+import { effectOf, NEEDS, starGainOf, type Effects, pointsOf, reliefOf, type ModelId, type Need, type Trait } from "../core/catalog.ts";
 import type { Debuff } from "../core/debuffs.ts";
+import { starredEffectOf } from "../core/effects.ts";
 import type { PeriodUnit } from "../core/history.ts";
 import type { AwayReport, DayReport, GameEvent } from "../core/events.ts";
 import { goalOf, goalProgressOf, type GoalId } from "../core/goals.ts";
+import { bonusOfPearls, EARLY_CHANCE_PERCENT, MAX_PEARL_BONUS, MAX_STARS, PEARL_BONUS_PERCENT, pearlCountOf, pearlStageOf, RIPE_MS, starBlockOf, starPriceOf, type PearlKind, type PearlStage } from "../core/pearls.ts";
 import { BONUS_FROM_CENTS, BONUS_PER_EURO, canStartSeason, nextSeasonBonusOf, seasonBestOf, seasonBonusOf, seasonStartCashOf, seasonTargetOf, themeOf, THEMES, type ThemeId } from "../core/season.ts";
 import type { StaffAdvice } from "../core/staffing.ts";
 import type { Job } from "../core/staff.ts";
@@ -54,27 +56,38 @@ export const jobs: Record<Job, { one: string; many: string; role: string }> = {
 
 export const traits: Record<Trait, string> = { crowd: "Affluence", seats: "Places", joy: "Plaisir" };
 
-/** Ce qu'une attraction a d'unique, avec ses chiffres. Vide pour un service. */
-export function describeEffect(model: ModelId): string {
+/** L'effet d'une attraction avec ses étoiles, sans ce qui ne la concerne pas. */
+function shownEffectOf(model: ModelId, stars: number): Partial<Effects> {
+  if (stars === 0) return effectOf(model);
+  const all = starredEffectOf(model, stars);
+  const keys = Object.keys({ ...effectOf(model), ...starGainOf(model), crowdPercent: 0 }) as (keyof Effects)[];
+  return Object.fromEntries(keys.map((key) => [key, all[key]]));
+}
+
+/** Ce qu'une attraction a d'unique, avec ses chiffres et ses étoiles. Vide pour un service. */
+export function describeEffect(model: ModelId, stars = 0): string {
   if (!pointsOf(model)) return "";
-  const effect = effectOf(model);
+  const effect = shownEffectOf(model, stars);
   const rest = reliefOf(model).rest;
   return [
     effect.needsLifeguard === false && "Pas besoin de maître-nageur",
     effect.wearPercent === 0 && "Jamais en panne",
-    effect.wearPercent && (effect.wearPercent > 100 ? `S'use ${formatFactor(effect.wearPercent / 100)} fois plus vite` : `S'use ${formatFactor(100 / effect.wearPercent)} fois moins vite`),
+    effect.wearPercent && (effect.wearPercent === 100 ? "S'use comme les autres" : effect.wearPercent > 100 ? `S'use ${formatFactor(effect.wearPercent / 100)} fois plus vite` : `S'use ${formatFactor(100 / effect.wearPercent)} fois moins vite`),
     effect.dirtPercent !== undefined && `Se salit ${formatFactor(100 / effect.dirtPercent)} fois moins vite`,
     effect.stayPercent !== undefined && `Les visiteurs restent ${effect.stayPercent - 100} % plus longtemps`,
+    effect.arrivalJoy && `+${effect.arrivalJoy} de satisfaction à l'arrivée`,
     effect.hunger && "Donne faim, donc plus de ventes au snack",
     effect.racePercent && "Plus la file est longue, plus elle va vite",
     effect.queuePenaltyPercent !== undefined && `L'attente y agace ${formatFactor(100 / effect.queuePenaltyPercent)} fois moins`,
     effect.prestigePercent !== undefined && `Compte ${formatFactor(effect.prestigePercent / 100)} fois plus dans le prix d'entrée`,
     effect.animationPercent !== undefined && `Animations ${effect.animationPercent - 100} % plus fortes`,
     rest && (rest >= 60 ? "Repose beaucoup" : effect.heatRestPercent ? "Repose, surtout en canicule" : "Repose"),
-    effect.rainproof && "garde son monde sous la pluie",
+    effect.rainproof && (effect.rainPercent ? `+${effect.rainPercent - 100} % de monde sous la pluie` : "garde son monde sous la pluie"),
     effect.crowdedChoicePercent && "désengorge les files",
+    effect.crowdPercent !== undefined && `+${effect.crowdPercent - 100} % d'affluence et de places`,
   ]
-    .filter(Boolean)
+    .filter((text) => typeof text === "string")
+    .map((text, i) => (i === 0 ? text : text[0]!.toLowerCase() + text.slice(1)))
     .join(", ");
 }
 
@@ -145,6 +158,11 @@ export const refusals: Record<RefusalReason, string> = {
   noGesture: "Aucun chef n'attend de geste d'adresse.",
   invalidHits: `Indiquez un nombre d'essais réussis, de 0 à ${GESTURE_TRIES}.`,
   unknownTheme: "Ce thème n'existe pas : tapez « saison » pour voir la liste.",
+  pearlNotReady: "La perle est encore trop petite pour être cueillie.",
+  unknownPearl: "Cette perle n'existe pas : simple, double ou dorée.",
+  notEnoughPearls: "Il n'y a pas assez de perles.",
+  maxStars: "Cette attraction a déjà toutes ses étoiles.",
+  noStars: "Seules les attractions ont des étoiles.",
   seasonNotReady: "Le prix d'entrée n'est pas encore assez haut pour une nouvelle saison.",
   helpNotReady: "Reprenez votre souffle avant le prochain coup de main.",
 };
@@ -230,6 +248,7 @@ export const variables: Record<Variable, { name: string; whenOff: string }> = {
   buffs: { name: "Buffs", whenOff: "Aucun buff n'agit, et les séries de jours attendent." },
   training: { name: "Formations", whenOff: "Les stats des équipes n'agissent plus, et les formations attendent." },
   seasons: { name: "Saisons", whenOff: "Le bonus et le thème de la saison n'agissent plus." },
+  pearls: { name: "Perles", whenOff: "Les perles gardées et les étoiles n'agissent plus, et l'huître attend." },
 };
 
 /** Ce que fait un visiteur, avec le nom du lieu quand il y en a un. */
@@ -859,7 +878,7 @@ export const describeTheme = (id: ThemeId): string => `+${themeOf(id).visitorsPe
 export const findTheme = (name: string): ThemeId | null => THEMES.find((id) => plain(themeNames[id]) === plain(name)) ?? null;
 
 export const seasonLost = "Repart de zéro : l'argent, les attractions, les services, le personnel, les buffs et la note.";
-export const seasonKept = "Reste : les succès, les formations, les objectifs déjà atteints et leur récompense, donnée dès l'ouverture.";
+export const seasonKept = "Reste : les succès, les formations, les perles, les étoiles, les objectifs déjà atteints et leur récompense, donnée dès l'ouverture.";
 
 export type SeasonView = { name: string; price: string; current: string; progress: string; gain: string; ratio: number };
 
@@ -884,6 +903,77 @@ export function viewSeason(state: DeepReadonly<GameState>): SeasonView {
 export function listSeason(state: DeepReadonly<GameState>): string {
   const { current, progress, gain } = viewSeason(state);
   return [current, progress, gain, seasonLost, seasonKept, ...THEMES.map((id) => `${themeNames[id]} : ${describeTheme(id)}`)].join("\n");
+}
+
+export const pearlNames: Record<PearlKind, string> = { single: "Perle simple", double: "Perle double", golden: "Perle dorée" };
+export const findPearl = (name: string): PearlKind | null => ({ simple: "single", double: "double", doree: "golden" } as const)[plain(name)] ?? null;
+
+function describePearlCount(kind: PearlKind): string {
+  const [low, high] = pearlCountOf(kind);
+  return low === high ? count(low, "perle") : `${low} à ${high} perles`;
+}
+
+export type OysterView = { stage: PearlStage; name: string; state: string; ratio: number; held: string; bonus: string };
+
+/** Ce que porte l'huître, et ce que rapportent les perles gardées. */
+export function viewOyster(state: DeepReadonly<GameState>): OysterView {
+  const { kind, leftMs, held } = state.pearls;
+  const stage = pearlStageOf(state);
+  const left = formatLeft(leftMs);
+  return {
+    stage,
+    name: `${pearlNames[kind]} : ${describePearlCount(kind)}`,
+    state: stage === "ripe" ? "Mûre, elle vous attend" : stage === "early" ? `Mûre dans ${left}, ou ${EARLY_CHANCE_PERCENT} % de chances maintenant` : `Mûre dans ${left}`,
+    ratio: 1 - leftMs / RIPE_MS,
+    held: `${count(held, "perle")} en réserve`,
+    bonus: `+${bonusOfPearls(held)} % de recettes`,
+  };
+}
+
+export const pearlRule = `Chaque perle gardée donne +${PEARL_BONUS_PERCENT} % de recettes, jusqu'à +${MAX_PEARL_BONUS} %. Dépensée, elle donne une étoile à une attraction, pour toujours.`;
+
+const starGains: Record<keyof ReturnType<typeof starGainOf>, string> = {
+  crowdPercent: "",
+  rainPercent: "plus de monde sous la pluie",
+  dirtPercent: "se salit moins vite",
+  wearPercent: "s'use moins vite",
+  stayPercent: "visites plus longues",
+  arrivalJoy: "visiteurs plus contents",
+  hunger: "plus de ventes au snack",
+  racePercent: "file plus rapide",
+  crowdedChoicePercent: "désengorge mieux les files",
+  heatRestPercent: "repose mieux en canicule",
+  queuePenaltyPercent: "l'attente agace moins",
+  prestigePercent: "compte plus dans le prix d'entrée",
+  animationPercent: "animations plus fortes",
+};
+
+/** Ce que chaque étoile ajoute à cette attraction. */
+export function describeStarGain(model: ModelId): string {
+  const extra = (Object.keys(starGainOf(model)) as (keyof typeof starGains)[]).map((key) => starGains[key]).filter(Boolean);
+  return [`+${starredEffectOf(model, 1).crowdPercent - 100} % d'affluence et de places`, ...extra].join(", ");
+}
+
+export type StarView = { stars: number; price: string; ready: boolean; label: string };
+
+export function viewStars(state: DeepReadonly<GameState>, model: ModelId): StarView {
+  const stars = state.pearls.stars[model] ?? 0;
+  const price = starPriceOf(state, model);
+  return { stars, price: price === null ? "Maximum" : count(price, "perle"), ready: starBlockOf(state, model) === null, label: `${stars} sur ${MAX_STARS}` };
+}
+
+/** Pour la console. */
+export function listPearls(state: DeepReadonly<GameState>): string {
+  const { name, state: progress, held, bonus } = viewOyster(state);
+  const owned = state.buildings.filter(({ model }) => pointsOf(model));
+  return [
+    `${name}. ${progress}.`,
+    `${held} : ${bonus}`,
+    ...owned.map(({ id, model }) => {
+      const { label, price } = viewStars(state, model);
+      return `${id}. ${models[model]} : étoiles ${label} · suivante : ${price} · ${describeEffect(model, state.pearls.stars[model])}`;
+    }),
+  ].join("\n");
 }
 
 export const animations: Record<AnimationId, string> = { advertising: "Publicité", show: "Spectacle", cleanup: "Grand ménage" };
@@ -993,6 +1083,14 @@ export function describeEvent(event: GameEvent): string {
       return `Geste d'adresse : ${event.hits} sur ${GESTURE_TRIES}, +${event.points} en ${statNames[event.stat]}.`;
     case "statRaised":
       return `${statNames[event.stat]} niveau ${event.level} : ${describeStat(event.stat, event.level)}.`;
+    case "pearlRipe":
+      return `${pearlNames[event.kind]} mûre : l'huître vous attend.`;
+    case "pearlPicked":
+      return `${pearlNames[event.kind]} cueillie : +${count(event.count, "perle")}.`;
+    case "pearlLost":
+      return "Trop tôt : la perle est perdue. Une autre commence à pousser.";
+    case "starAdded":
+      return `${models[event.model]} : étoile ${event.stars} sur ${MAX_STARS}.`;
     case "seasonReady":
       return `Entrée à ${formatMoney(event.bestCents)} : vous pouvez ouvrir une nouvelle saison (Gérer, Nouvelle saison).`;
     case "seasonStarted":

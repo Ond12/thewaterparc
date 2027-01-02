@@ -23,6 +23,7 @@ import { fillStars, makeStars } from "../admin/pearls.ts";
 import { prepareBuffBar, renderBuffBar } from "./buffbar.ts";
 import { Calm, type QueueSize } from "./calm.ts";
 import { Viewpoint } from "./camera.ts";
+import { OYSTER_SPOT } from "./oyster.ts";
 import { prepareGesture } from "./gesture.ts";
 import { prepareGreeting, renderGreeting } from "./greeting.ts";
 import { MAP } from "./layout.ts";
@@ -421,6 +422,16 @@ const scene = new ParkScene(view, () => session.state, advance);
 const stage = el("stage");
 scene.isFree = (x, y) => stage.contains(document.elementFromPoint(x, y));
 
+/** À l'ouverture, l'huître et le portail sont à l'écran, entre les boutons, sur ordinateur comme sur téléphone. */
+function lookAtEntrance(): void {
+  view.goTo(project(20, 23), [0, 0], true);
+  const oyster = project(OYSTER_SPOT.x + OYSTER_SPOT.w / 2, OYSTER_SPOT.y + OYSTER_SPOT.d / 2);
+  const within = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+  const [w, h] = [innerWidth, innerHeight];
+  const [x, y] = [((oyster[0] - view.corner[0]) * view.zoom) / ratio, ((oyster[1] - view.corner[1]) * view.zoom) / ratio];
+  view.goTo(oyster, [w / 2 - within(x, Math.min(300, 0.47 * w), 0.6 * w), h / 2 - within(y, 0.3 * h, 0.62 * h)], true);
+}
+
 loadPictures().then(
   (pictures) => {
     scene.pictures = pictures;
@@ -442,7 +453,7 @@ loadPictures().then(
       game.scale.resize(innerWidth * ratio, innerHeight * ratio);
     };
     view.resize(innerWidth, innerHeight);
-    view.goTo(project(20, 23), [0, 0], true);
+    lookAtEntrance();
     view.listen(stage, (x, y) => {
       const [wx, wy] = view.toWorld(x, y);
       if (scene.touchesTip(wx, wy)) return report(session.dispatch({ type: "catchTip" }), "");

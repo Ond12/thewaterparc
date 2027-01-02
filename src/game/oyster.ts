@@ -3,10 +3,12 @@ import type { DeepReadonly, GameState } from "../core/state.ts";
 import { drawPixels, PIXEL_ICONS } from "./pixelIcons.ts";
 import { Pixels, toCanvas } from "./trophyFrames.ts";
 
-export const OYSTER_WIDTH = 76;
-export const OYSTER_HEIGHT = 56;
+/** Tout le dessin se mesure sur une huître de 76 sur 56, puis s'agrandit : ses pixels gardent la taille de ceux du décor. */
+const GROW = 1.5;
+export const OYSTER_WIDTH = 76 * GROW;
+export const OYSTER_HEIGHT = 56 * GROW;
 /** Sa place, en cases : devant la haie, à droite du portail. Le décor lui laisse ces cases. */
-export const OYSTER_SPOT = { x: 21, y: 31, w: 2, d: 2 } as const;
+export const OYSTER_SPOT = { x: 21, y: 31, w: 3, d: 2 } as const;
 
 export type OysterLook = { stage: PearlStage; kind: PearlKind };
 export const lookOf = (state: DeepReadonly<GameState>): OysterLook => ({ stage: pearlStageOf(state), kind: state.pearls.kind });
@@ -23,17 +25,19 @@ const pick = (colors: readonly string[], light: number): string => colors[Math.m
 /** Petites irrégularités, toujours les mêmes. */
 const grain = (x: number, y: number) => ((x * 7 + y * 13 + x * y * 3) % 11) / 11;
 
-function ellipse(cx: number, cy: number, rx: number, ry: number, paint: (x: number, y: number, far: number) => void): void {
-  for (let y = Math.floor(cy - ry); y <= cy + ry; y++)
-    for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
-      const far = Math.hypot((x - cx) / rx, (y - cy) / ry);
-      if (far <= 1) paint(x, y, far);
+/** Reçoit des mesures d'origine, et rend pour chaque pixel sa place puis ses mesures d'origine (v en hauteur, u en largeur). */
+function ellipse(cx: number, cy: number, rx: number, ry: number, paint: (x: number, y: number, far: number, v: number, u: number) => void): void {
+  for (let y = Math.floor((cy - ry) * GROW); y <= (cy + ry) * GROW; y++)
+    for (let x = Math.floor((cx - rx) * GROW); x <= (cx + rx) * GROW; x++) {
+      const [u, v] = [x / GROW, y / GROW];
+      const far = Math.hypot((u - cx) / rx, (v - cy) / ry);
+      if (far <= 1) paint(x, y, far, v, u);
     }
 }
 
 function pearl(pixels: Pixels, cx: number, cy: number, r: number, colors: readonly string[]): void {
   const ball = new Pixels(pixels.width, pixels.height);
-  ellipse(cx, cy, r, r, (x, y) => ball.set(x, y, pick(colors, 1.02 - Math.hypot(x - cx + r * 0.35, y - cy + r * 0.4) / (r * 1.5))));
+  ellipse(cx, cy, r, r, (x, y, _, v, u) => ball.set(x, y, pick(colors, 1.02 - Math.hypot(u - cx + r * 0.35, v - cy + r * 0.4) / (r * 1.5))));
   pixels.stamp(ball.outline(), 0, 0);
 }
 
@@ -42,15 +46,15 @@ function paint({ stage, kind }: OysterLook): Pixels {
   const all = new Pixels(OYSTER_WIDTH, OYSTER_HEIGHT);
   const cx = 37.5;
   const sand = new Pixels(OYSTER_WIDTH, OYSTER_HEIGHT);
-  ellipse(cx, 45, 35.5, 9, (x, y) => sand.set(x, y, pick(SAND, 0.9 - (y - 38) / 20 + grain(x, y) * 0.3)));
+  ellipse(cx, 45, 35.5, 9, (x, y, _, v) => sand.set(x, y, pick(SAND, 0.9 - (v - 38) / 20 + grain(x, y) * 0.3)));
   all.stamp(sand.outline(), 0, 0);
 
   /** Une coquille en éventail : des côtes partent de la charnière. */
   const fan = (cy: number, rx: number, ry: number, inside: boolean) => {
     const shell = new Pixels(OYSTER_WIDTH, OYSTER_HEIGHT);
-    for (let y = Math.floor(cy - ry * 1.1); y <= cy; y++)
+    for (let y = Math.max(0, Math.floor((cy - ry * 1.1) * GROW)); y <= cy * GROW; y++)
       for (let x = 0; x < OYSTER_WIDTH; x++) {
-        const [dx, dy] = [(x - cx) / rx, (cy - y) / ry];
+        const [dx, dy] = [(x / GROW - cx) / rx, (cy - y / GROW) / ry];
         const angle = Math.atan2(dy, dx);
         const ridge = Math.abs(Math.cos(angle * 4.5));
         const far = Math.hypot(dx, dy) / (0.92 + 0.08 * ridge);
@@ -64,12 +68,12 @@ function paint({ stage, kind }: OysterLook): Pixels {
   /** La coquille du bas, et le creux qu'on voit quand elle est ouverte. */
   const bowl = (open: boolean) => {
     const shell = new Pixels(OYSTER_WIDTH, OYSTER_HEIGHT);
-    ellipse(cx, 37, 30, 11.5, (x, y) => {
-      if (y < 37) return;
-      const ridge = Math.abs(Math.cos(((x - cx) / 30) * 7));
-      shell.set(x, y, pick(SHELL, 0.5 - ((x - cx) / 30) * 0.25 + ridge * 0.3 - (y - 37) / 26));
+    ellipse(cx, 37, 30, 11.5, (x, y, _, v, u) => {
+      if (v < 37) return;
+      const ridge = Math.abs(Math.cos(((u - cx) / 30) * 7));
+      shell.set(x, y, pick(SHELL, 0.5 - ((u - cx) / 30) * 0.25 + ridge * 0.3 - (v - 37) / 26));
     });
-    if (open) ellipse(cx, 37, 30, 6.5, (x, y, far) => shell.set(x, y, far > 0.88 ? SHELL[4]! : pick(NACRE, 0.15 + far * 0.55 + (y - 32) * 0.03)));
+    if (open) ellipse(cx, 37, 30, 6.5, (x, y, far, v) => shell.set(x, y, far > 0.88 ? SHELL[4]! : pick(NACRE, 0.15 + far * 0.55 + (v - 32) * 0.03)));
     all.stamp(shell.outline(), 0, 0);
   };
   const colors = kind === "golden" ? PEARLS.gold : PEARLS.white;

@@ -319,7 +319,7 @@ h3 { margin: 0; font-size: 21px; font-weight: 400; color: var(--title); }
 /* L'huître à gauche, sa perle et le bouton à droite : rien ne bouge quand la perle mûrit. */
 #pearls .oyster { display: grid; grid-template-columns: 152px minmax(0, 1fr) 150px; grid-template-rows: auto auto auto; align-content: center; align-items: center; gap: 4px 12px; padding: 6px 10px; border: 2px solid; border-color: var(--sand-dark) var(--sand-light) var(--sand-light) var(--sand-dark); background: #cdeaf0; }
 #pearls .oyster-picture { grid-area: 1 / 1 / 4; position: relative; height: 112px; }
-.oyster-picture canvas { position: absolute; inset: 0; width: 152px; height: 112px; image-rendering: pixelated; transition: opacity 0.5s; }
+.oyster-picture canvas { position: absolute; inset: 14px 19px; width: 114px; height: 84px; image-rendering: pixelated; transition: opacity 0.5s; }
 #pearls .oyster strong { grid-column: 2 / 4; font-size: 23px; }
 #pearls .oyster .progress { grid-column: 2 / 4; min-height: 22px; }
 #pearls .oyster progress { grid-column: 2; }
@@ -401,8 +401,8 @@ summary { min-height: 44px; padding-top: 10px; cursor: pointer; }
 }
 @media (max-width: 480px) {
   #season .gain { min-height: 110px; }
-  #pearls .oyster { grid-template-columns: 76px minmax(0, 1fr); }
-  #pearls .oyster-picture, .oyster-picture canvas { width: 76px; height: 56px; }
+  #pearls .oyster { grid-template-columns: 114px minmax(0, 1fr); }
+  #pearls .oyster-picture, .oyster-picture canvas { width: 114px; height: 84px; inset: 0; }
   #pearls .oyster-picture { grid-area: 1 / 1 / 3; }
   #pearls .oyster strong { grid-column: 2; }
   #pearls .oyster .progress { grid-column: 2; min-height: 44px; }

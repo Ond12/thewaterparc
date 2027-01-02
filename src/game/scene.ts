@@ -373,7 +373,7 @@ export class ParkScene extends Phaser.Scene {
     this.#oysterGlow.clear();
     if (look.stage !== "ripe") return;
     const wave = (Math.sin(time / 900) + 1) / 2;
-    for (const [i, alpha] of [0.16, 0.2, 0.26].entries()) this.#oysterGlow.fillStyle(0xffe58a, alpha).fillEllipse(oyster.x, oyster.y + 6, 128 - 20 * i + 10 * wave, 64 - 10 * i + 5 * wave);
+    for (const [i, alpha] of [0.16, 0.2, 0.26].entries()) this.#oysterGlow.fillStyle(0xffe58a, alpha).fillEllipse(oyster.x, oyster.y + 9, 184 - 28 * i + 12 * wave, 92 - 14 * i + 6 * wave);
   }
 
   /** De loin, la zone reste assez large pour un doigt. */

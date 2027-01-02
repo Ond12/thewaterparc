@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BORDER, drawCup, drawFrame, GROUND, MARGIN, TIER_COLORS, TROPHY_FRAMES } from "../src/game/trophyFrames.ts";
+import { BORDER, drawCup, drawFrame, GROUND, MARGIN, TIER_COLORS } from "../src/game/trophyFrames.ts";
 import { tierNames, viewTrophies } from "../src/text/fr.ts";
 import { GameSession } from "../src/core/session.ts";
 
@@ -26,12 +26,12 @@ describe("annonce d'un succès", () => {
   });
 });
 
-describe("bordures des succès", () => {
-  it("ont une couleur par palier", () => expect(TIER_COLORS).toHaveLength(tierNames.length));
+describe("bordure des succès", () => {
+  it("a une couleur par palier", () => expect(TIER_COLORS).toHaveLength(tierNames.length));
 
-  it.each(TROPHY_FRAMES)("%s entoure le texte à toutes les tailles", (frame) => {
+  it("entoure le texte à toutes les tailles", () => {
     for (const [width, height] of [[150, 70], [186, 81], [176, 96]] as const) {
-      const pixels = drawFrame(frame, TIER_COLORS[2]!, width, height);
+      const pixels = drawFrame(TIER_COLORS[2]!, width, height);
       const middle = Math.floor(height / 2);
       for (let deep = 1; deep < BORDER - 1; deep++) {
         expect(pixels.at(MARGIN + deep, middle)).not.toBeNull();
@@ -41,5 +41,5 @@ describe("bordures des succès", () => {
     }
   });
 
-  it("dessinent la coupe entière", () => expect(drawCup(TIER_COLORS[0]!).width).toBe(20));
+  it("dessine la coupe entière", () => expect(drawCup(TIER_COLORS[0]!).width).toBe(20));
 });
